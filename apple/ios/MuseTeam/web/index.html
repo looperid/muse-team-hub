@@ -109,6 +109,7 @@ const save=()=>localStorage.setItem('museteam',JSON.stringify(S));
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const accName=id=>(S.accounts.find(a=>a.id==id)||{}).name||'-';
 const accOpts=sel=>S.accounts.map(a=>`<option value="${a.id}" ${a.id==sel?'selected':''}>${esc(a.name)}</option>`).join('');
+let edChain=-1,edStep='';
 /* ---------- i18n ---------- */
 const MENUS=[
  ['gMain',[['home','🏠'],['accounts','👥'],['sessions','🪟'],['chat','💬'],['decisions','⚖️'],['monitor','📡']]],
@@ -160,7 +161,7 @@ wsSub:'Catatan teks lokal di perangkat ini.',noteName:'Nama catatan baru',create
 bcSub:'Satu pengumuman untuk beberapa akun — tersalin untuk ditempel manual ke tiap panel akun.',
 bcPh:'Tulis pesan broadcast…',bcSave:'Simpan & salin broadcast',forWord:'Untuk',
 chainSub:'Langkah berurutan antar-akun; hasil tiap langkah diteruskan manual.',
-chainName:'Nama rantai',addChain:'+ Rantai',done:'Selesai',mark:'Tandai',copy:'Salin',stepPh:'Instruksi langkah',addStep:'+ Langkah',
+chainName:'Nama rantai',addChain:'+ Rantai',done:'Selesai',mark:'Tandai',copy:'Salin',stepPh:'Instruksi langkah',addStep:'+ Langkah',edit:'Edit/Ubah',saveChanges:'Simpan perubahan',cancel:'Batal',delChainQ:'Hapus rantai tugas ini beserta semua langkahnya?',delStepQ:'Hapus langkah ini?',
 schedSub:'Pengingat penugasan terjadwal; pengiriman tetap manual/persetujuan Nova.',
 schedPh:'Judul/pesan',addSched:'+ Jadwal',noSched:'Belum ada jadwal.',
 transferSub:'Aktifkan skill dari katalog kita ke akun lain.',activateTo:'Aktifkan ke',
@@ -255,7 +256,7 @@ wsSub:'Local text notes on this device.',noteName:'New note name',create:'Create
 bcSub:'One announcement for several accounts — copied to paste manually into each account panel.',
 bcPh:'Write a broadcast message…',bcSave:'Save & copy broadcast',forWord:'For',
 chainSub:'Sequential steps across accounts; each result is forwarded manually.',
-chainName:'Chain name',addChain:'+ Chain',done:'Done',mark:'Mark',copy:'Copy',stepPh:'Step instruction',addStep:'+ Step',
+chainName:'Chain name',addChain:'+ Chain',done:'Done',mark:'Mark',copy:'Copy',stepPh:'Step instruction',addStep:'+ Step',edit:'Edit',saveChanges:'Save changes',cancel:'Cancel',delChainQ:'Delete this task chain and all its steps?',delStepQ:'Delete this step?',
 schedSub:'Scheduled assignment reminders; sending stays manual/with Nova\u2019s approval.',
 schedPh:'Title/message',addSched:'+ Schedule',noSched:'No schedules yet.',
 transferSub:'Activate a skill from our catalog on another account.',activateTo:'Activate on',
@@ -424,10 +425,16 @@ broadcast(){M.innerHTML=head('broadcast',t('bcSub'))
  +S.broadcasts.map(b=>`<div class="card">${esc(b.text)}<br><span class="sub">${t('forWord')}: ${b.to.map(accName).join(', ')}</span></div>`).join('')},
 chains(){M.innerHTML=head('chains',t('chainSub'))
  +`<div class="card"><input id="chn" placeholder="${t('chainName')}" size="34"><button class="act" onclick="addChain()">${t('addChain')}</button></div>`
- +S.chains.map((c,i)=>`<div class="card"><b>${esc(c.name)}</b>
- ${c.steps.map((s,j)=>`<p>${j+1}. <b>${esc(accName(s.acc))}</b> — ${esc(s.text)} <span class="badge ${s.done?'':'wait'}">${s.done?t('done'):t('waiting')}</span>
+ +S.chains.map((c,i)=>`<div class="card">${edChain===i
+ ?`<input id="chnEdit" value="${esc(c.name)}" size="34"><button class="mini" onclick="saveEditChain(${i})">${t('saveChanges')}</button><button class="mini" onclick="edChain=-1;views[cur]()">${t('cancel')}</button>`
+ :`<b>${esc(c.name)}</b> <button class="mini" onclick="edChain=${i};edStep='';views[cur]()">${t('edit')}</button><button class="mini" onclick="delChain(${i})">${t('del')}</button>`}
+ ${c.steps.map((s,j)=>edStep===i+'-'+j
+ ?`<p>${j+1}. <select id="csaEdit">${accOpts(s.acc)}</select><input id="cstEdit" value="${esc(s.text)}" size="34"><button class="mini" onclick="saveEditStep(${i},${j})">${t('saveChanges')}</button><button class="mini" onclick="edStep='';views[cur]()">${t('cancel')}</button></p>`
+ :`<p>${j+1}. <b>${esc(accName(s.acc))}</b> — ${esc(s.text)} <span class="badge ${s.done?'':'wait'}">${s.done?t('done'):t('waiting')}</span>
  <button class="mini" onclick="S.chains[${i}].steps[${j}].done=!S.chains[${i}].steps[${j}].done;save();views[cur]()">${t('mark')}</button>
- <button class="mini" onclick="navigator.clipboard.writeText(S.chains[${i}].steps[${j}].text);alert(t('copied'))">${t('copy')}</button></p>`).join('')}
+ <button class="mini" onclick="navigator.clipboard.writeText(S.chains[${i}].steps[${j}].text);alert(t('copied'))">${t('copy')}</button>
+ <button class="mini" onclick="edStep='${i}-${j}';edChain=-1;views[cur]()">${t('edit')}</button>
+ <button class="mini" onclick="delStep(${i},${j})">${t('del')}</button></p>`).join('')}
  <select id="csa${i}">${accOpts()}</select><input id="cst${i}" placeholder="${t('stepPh')}" size="34">
  <button class="mini" onclick="addStep(${i})">${t('addStep')}</button></div>`).join('')},
 schedules(){M.innerHTML=head('schedules',t('schedSub'))
@@ -555,6 +562,10 @@ window.addNote=()=>{if(!$('#nn').value.trim())return;S.notes.unshift({name:$('#n
 window.addChain=()=>{if(!$('#chn').value.trim())return;S.chains.unshift({name:$('#chn').value,steps:[]});save();views[cur]()};
 window.addStep=i=>{const x=document.querySelector('#cst'+i).value.trim();if(!x)return;
  S.chains[i].steps.push({acc:+document.querySelector('#csa'+i).value,text:x,done:false});save();views[cur]()};
+window.saveEditChain=i=>{const x=$('#chnEdit').value.trim();if(!x)return;S.chains[i].name=x;edChain=-1;save();views[cur]()};
+window.delChain=i=>{if(confirm(t('delChainQ'))){S.chains.splice(i,1);edChain=-1;edStep='';save();views[cur]()}};
+window.saveEditStep=(i,j)=>{const x=$('#cstEdit').value.trim();if(!x)return;S.chains[i].steps[j].text=x;S.chains[i].steps[j].acc=+$('#csaEdit').value;edStep='';save();views[cur]()};
+window.delStep=(i,j)=>{if(confirm(t('delStepQ'))){S.chains[i].steps.splice(j,1);edStep='';save();views[cur]()}};
 window.addStock=()=>{if(!$('#st').value.trim())return;S.stock.unshift({title:$('#st').value,body:$('#sb').value,status:'Draft'});save();views[cur]()};
 window.addFile=()=>{if(!$('#fn').value.trim())return;S.files.unshift({name:$('#fn').value,acc:+$('#fa').value,type:$('#ft').value});save();views[cur]()};
 window.addReport=()=>{if(!$('#rt').value.trim())return;S.reports.unshift({kind:$('#rk').value,title:$('#rt').value,body:$('#rb').value});save();views[cur]()};
@@ -594,8 +605,21 @@ window.impVpn=async inp=>{const f=inp.files[0];if(!f)return;const txt=await f.te
 window.addVpnPaste=async()=>{const txt=$('#vconf').value;if(!txt.trim())return;
  const meta=parseVpn(txt);if(!meta)return alert(t('vpnUnknown'));
  S.vpn.push({name:$('#vname').value||'Config',...meta,on:false,conf:await enc(txt)});save();views[cur]()};
-window.exportData=()=>{const b=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});
- const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='muse-team-data.json';a.click()};
+window.exportData=async()=>{const txt=JSON.stringify(S,null,2);
+ // Android WebView tidak mengunduh blob URL sendiri: kirim isi ekspor ke
+ // jembatan native untuk disimpan ke folder Download.
+ if(window.AndroidTeam&&AndroidTeam.saveExport){
+   const bytes=new TextEncoder().encode(txt);let bin='';
+   bytes.forEach(c=>bin+=String.fromCharCode(c));
+   AndroidTeam.saveExport(btoa(bin),'muse-team-data.json','application/json');return}
+ if(window.webkit&&webkit.messageHandlers&&webkit.messageHandlers.saveExport){
+   const bytes=new TextEncoder().encode(txt);let bin='';
+   bytes.forEach(c=>bin+=String.fromCharCode(c));
+   webkit.messageHandlers.saveExport.postMessage(
+     {base64:btoa(bin),fileName:'muse-team-data.json'});return}
+ const b=new Blob([txt],{type:'application/json'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='muse-team-data.json';a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
 window.impData=async inp=>{const f=inp.files[0];if(!f)return;
  try{S=JSON.parse(await f.text());save();location.reload()}catch(e){alert(t('invalidFile'))}};
 window.applyTheme=()=>document.body.classList.toggle('light',S.settings.theme=='Terang');
