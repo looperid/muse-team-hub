@@ -10,8 +10,10 @@ import konfigurasi / memakai VPN aplikasi lain.
 ### 1. Multi-akun aktif bersamaan
 - Windows: Electron/Tauri, tiap akun = session partition terpisah
   (cookie/storage terisolasi), semua jendela/panel hidup bersamaan.
-- Android: WebView per akun dengan data-directory suffix terpisah
-  (proses terpisah per akun, Android 9+), tab/panel akun.
+- Android: pool 30 proses (`:akun1`..`:akun30`), WebView per akun dengan
+  data-directory suffix terpisah (Android 9+): hingga 30 akun aktif
+  bersamaan, akun terdaftar tanpa batas, akun tidur melepas slot.
+  Batas nyata berikutnya adalah RAM perangkat.
 - Ini persis yang sudah dilakukan Muse Deck v0.4.0 (moccalatte, MIT):
   hub ratusan akun terisolasi, radar status, decision inbox, Android +
   Windows + macOS, VPN WireGuard bawaan import .conf. Panduan pasang
