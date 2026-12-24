@@ -115,7 +115,7 @@ class MainActivity : ComponentActivity() {
         wv.addJavascriptInterface(object {
             @JavascriptInterface
             private fun toastExport(ok: Boolean) {
-        Toast.makeText(this,
+        Toast.makeText(this@MainActivity,
             if (ok) "Ekspor tersimpan di folder Download / Export saved to Downloads"
             else "Ekspor gagal disimpan / Export could not be saved",
             Toast.LENGTH_LONG).show()
