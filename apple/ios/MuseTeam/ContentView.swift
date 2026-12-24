@@ -2,7 +2,7 @@ import SwiftUI
 import WebKit
 import CryptoKit
 
-// Muse Team Hub iOS v0.1.4 — kerangka orisinal SwiftUI + WKWebView.
+// Muse Team Hub iOS v0.1.5 — kerangka orisinal SwiftUI + WKWebView.
 // Layar utama memuat UI tim penuh dari bundle (web/index.html, sama dengan
 // prototipe web/Android/Windows/macOS). Tombol "buka panel" di UI web
 // memanggil window.open('https://muse.ai/#akun-<id>', 'akun-<id>'):
@@ -10,7 +10,7 @@ import CryptoKit
 // tidak diekspos WKWebView), lalu panel akun dibuka dengan
 // WKWebsiteDataStore per akun (iOS 17+; di bawahnya fallback .default()).
 // Login manual oleh pengguna; tanpa otomasi login/kirim/persetujuan.
-let museTeamVersion = "0.1.4"
+let museTeamVersion = "0.1.5"
 
 /// UUID stabil dari accountId agar data store akun yang sama selalu sama
 /// antar peluncuran (cookie/login awet per akun).
@@ -154,10 +154,13 @@ struct AccountWebView: UIViewRepresentable {
     let panel: AccountPanel
     @ObservedObject var state: LoadState
 
-    func makeCoordinator() -> WebCoordinator { WebCoordinator(state) }
+    func makeCoordinator() -> AccountCoordinator { AccountCoordinator(state) }
 
     func makeUIView(context: Context) -> WKWebView {
         let cfg = WKWebViewConfiguration()
+        cfg.preferences.javaScriptCanOpenWindowsAutomatically = true
+        cfg.allowsInlineMediaPlayback = true
+        cfg.mediaTypesRequiringUserActionForPlayback = []
         cfg.userContentController.add(context.coordinator, name: "saveExport")
         if #available(iOS 17.0, *) {
             cfg.websiteDataStore = WKWebsiteDataStore(
@@ -171,10 +174,39 @@ struct AccountWebView: UIViewRepresentable {
         // (impor .conf/.ovpn/.txt) tanpa delegate khusus; uiDelegate dipasang
         // agar window.open dari panel akun tidak hilang diam-diam.
         wv.uiDelegate = context.coordinator
+        // UA WKWebView bawaan dapat ditolak login Google/Meta; samakan
+        // dengan Safari iOS modern. Login tetap manual oleh pengguna.
+        wv.customUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) " +
+            "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
         wv.load(URLRequest(url: panel.url))
         return wv
     }
     func updateUIView(_ uiView: WKWebView, context: Context) {}
+
+    final class AccountCoordinator: WebCoordinator {
+        private var popups: [WKWebView] = []
+
+        // Popup OAuth: WKWebView anak dari configuration yang diberikan
+        // sistem berbagi data store/cookie akun; tanpa ini window.open
+        // login hilang diam-diam (return nil).
+        func webView(_ webView: WKWebView,
+                     createWebViewWith configuration: WKWebViewConfiguration,
+                              for navigationAction: WKNavigationAction,
+                              windowFeatures: WKWindowFeatures) -> WKWebView? {
+            let popup = WKWebView(frame: webView.bounds, configuration: configuration)
+            popup.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            popup.navigationDelegate = self
+            popup.uiDelegate = self
+            popup.customUserAgent = webView.customUserAgent
+            webView.addSubview(popup)
+            popups.append(popup)
+            return popup
+        }
+        func webViewDidClose(_ webView: WKWebView) {
+            webView.removeFromSuperview()
+            popups.removeAll { $0 === webView }
+        }
+    }
 }
 
 struct LoadOverlay: View {

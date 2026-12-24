@@ -22,7 +22,13 @@ import android.content.Context
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
+import android.app.Dialog
+import android.os.Message
+import android.view.ViewGroup
+import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import android.webkit.PermissionRequest
+import android.webkit.WebSettings
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -115,7 +121,7 @@ class MainActivity : ComponentActivity() {
         wv.addJavascriptInterface(object {
             @JavascriptInterface
             private fun toastExport(ok: Boolean) {
-        Toast.makeText(this@MainActivity,
+        Toast.makeText(this,
             if (ok) "Ekspor tersimpan di folder Download / Export saved to Downloads"
             else "Ekspor gagal disimpan / Export could not be saved",
             Toast.LENGTH_LONG).show()
@@ -320,7 +326,161 @@ object SlotPool {
 
 open class AccountActivity : ComponentActivity() {
     private lateinit var wv: WebView
+    private var popupWebView: WebView? = null
+    private var popupDialog: Dialog? = null
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
+
+    private fun showAccountFileChooser(callback: ValueCallback<Array<Uri>>?,
+                                       params: WebChromeClient.FileChooserParams?): Boolean {
+        fileChooserCallback?.onReceiveValue(null)
+        fileChooserCallback = callback
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_ALLOW_MULTIPLE,
+                params?.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE)
+        }
+        return try {
+            fileChooserLauncher.launch(intent); true
+        } catch (e: Exception) {
+            fileChooserCallback = null
+            callback?.onReceiveValue(null)
+            Toast.makeText(this,
+                "Pemilih berkas tidak tersedia / File picker unavailable",
+                Toast.LENGTH_LONG).show()
+            false
+        }
+    }
+
+    // Login Muse/Google/Meta gagal di WebView bawaan karena UA memuat
+    // penanda "; wv", cookie pihak ketiga mati, dan popup OAuth tidak
+    // punya jendela. Samakan perilaku panel dengan Chrome Android modern
+    // tanpa mengotomasi login: pengguna tetap masuk sendiri.
+    @Suppress("DEPRECATION")
+    private fun configureAccountWebView(view: WebView) {
+        view.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            databaseEnabled = true
+            cacheMode = WebSettings.LOAD_DEFAULT
+            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            safeBrowsingEnabled = true
+            javaScriptCanOpenWindowsAutomatically = true
+            setSupportMultipleWindows(true)
+            mediaPlaybackRequiresUserGesture = false
+            loadsImagesAutomatically = true
+            useWideViewPort = true
+            loadWithOverviewMode = true
+            builtInZoomControls = true
+            displayZoomControls = false
+            userAgentString = userAgentString
+                .replace("; wv)", ")")
+                .replace("Version/4.0 ", "")
+        }
+        CookieManager.getInstance().apply {
+            setAcceptCookie(true)
+            setAcceptThirdPartyCookies(view, true)
+        }
+        view.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+            try {
+                val name = URLUtil.guessFileName(url, contentDisposition, mimeType)
+                val req = DownloadManager.Request(Uri.parse(url))
+                    .setMimeType(mimeType)
+                    .addRequestHeader("User-Agent", userAgent)
+                    .addRequestHeader("Cookie",
+                        CookieManager.getInstance().getCookie(url) ?: "")
+                    .setNotificationVisibility(
+                        DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
+                (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(req)
+            } catch (e: Exception) {
+                Toast.makeText(this, "Unduhan gagal / Download failed",
+                    Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun accountWebViewClient(): WebViewClient = object : WebViewClient() {
+        override fun shouldOverrideUrlLoading(view: WebView?,
+                                              request: WebResourceRequest?): Boolean {
+            val uri = request?.url ?: return false
+            if (uri.scheme == "http" || uri.scheme == "https") return false
+            return try {
+                startActivity(Intent(Intent.ACTION_VIEW, uri)); true
+            } catch (e: Exception) { true }
+        }
+        override fun onPageFinished(view: WebView?, url: String?) {
+            CookieManager.getInstance().flush()
+        }
+    }
+
+    private fun closePopup() {
+        val dialog = popupDialog; popupDialog = null
+        dialog?.dismiss()
+        popupWebView?.destroy(); popupWebView = null
+        CookieManager.getInstance().flush()
+    }
+
+    private fun accountChromeClient(onProgress: ((Int) -> Unit)? = null): WebChromeClient =
+        object : WebChromeClient() {
+            override fun onShowFileChooser(view: WebView?,
+                                           callback: ValueCallback<Array<Uri>>?,
+                                           params: FileChooserParams?): Boolean =
+                showAccountFileChooser(callback, params)
+            override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                onProgress?.invoke(newProgress)
+            }
+            override fun onPermissionRequest(request: PermissionRequest?) {
+                request?.grant(request.resources)
+            }
+            override fun onGeolocationPermissionsShowPrompt(
+                origin: String?,
+                callback: android.webkit.GeolocationPermissions.Callback?) {
+                callback?.invoke(origin, true, false)
+            }
+            // Popup OAuth/login (Google/Meta/Muse): jendela anak berbagi
+            // cookie/storage akun yang sama, bukan dibuang diam-diam.
+            override fun onCreateWindow(view: WebView?, isDialog: Boolean,
+                                        isUserGesture: Boolean,
+                                        resultMsg: Message?): Boolean {
+                val transport = resultMsg?.obj as? WebView.WebViewTransport
+                    ?: return false
+                val popup = WebView(this@AccountActivity)
+                configureAccountWebView(popup)
+                popup.webViewClient = accountWebViewClient()
+                popup.webChromeClient = accountChromeClient()
+                val close = Button(this@AccountActivity).apply {
+                    text = "Tutup / Close"
+                    setOnClickListener { closePopup() }
+                }
+                val root = FrameLayout(this@AccountActivity)
+                root.addView(popup, FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT))
+                root.addView(close, FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END))
+                popupWebView = popup
+                popupDialog = Dialog(this@AccountActivity,
+                    android.R.style.Theme_Material_NoActionBar).apply {
+                    setContentView(root)
+                    window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT)
+                    setOnDismissListener {
+                        if (popupDialog === this) {
+                            popupDialog = null
+                            popupWebView?.destroy(); popupWebView = null
+                        }
+                        CookieManager.getInstance().flush()
+                    }
+                    show()
+                }
+                transport.webView = popup
+                resultMsg.sendToTarget()
+                return true
+            }
+            override fun onCloseWindow(window: WebView?) { closePopup() }
+        }
 
     // Choose File di panel akun (mis. unggah lampiran di muse.ai) juga
     // harus bisa browsing berkas HP, sama seperti layar utama.
@@ -346,8 +506,7 @@ open class AccountActivity : ComponentActivity() {
         val id = intent.getStringExtra("accountId") ?: "akun-utama"
         WebView.setDataDirectorySuffix(id) // isolasi cookie/storage per akun
         wv = WebView(this)
-        wv.settings.javaScriptEnabled = true
-        wv.settings.domStorageEnabled = true
+        configureAccountWebView(wv)
 
         val progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
         progress.isIndeterminate = true
@@ -371,35 +530,10 @@ open class AccountActivity : ComponentActivity() {
         overlay.addView(status)
         overlay.addView(retry)
 
-        wv.webChromeClient = object : WebChromeClient() {
-            override fun onShowFileChooser(
-                view: WebView?, callback: ValueCallback<Array<Uri>>?,
-                params: FileChooserParams?): Boolean {
-                fileChooserCallback?.onReceiveValue(null)
-                fileChooserCallback = callback
-                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                    addCategory(Intent.CATEGORY_OPENABLE)
-                    type = "*/*"
-                    putExtra(Intent.EXTRA_ALLOW_MULTIPLE,
-                        params?.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
-                }
-                return try {
-                    fileChooserLauncher.launch(intent)
-                    true
-                } catch (e: Exception) {
-                    fileChooserCallback = null
-                    callback?.onReceiveValue(null)
-                    Toast.makeText(this@AccountActivity,
-                        "Pemilih berkas tidak tersedia / File picker unavailable",
-                        Toast.LENGTH_LONG).show()
-                    false
-                }
-            }
-            override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                progress.isIndeterminate = false
-                progress.progress = newProgress
-                if (newProgress >= 100) progress.visibility = View.GONE
-            }
+        wv.webChromeClient = accountChromeClient { newProgress ->
+            progress.isIndeterminate = false
+            progress.progress = newProgress
+            if (newProgress >= 100) progress.visibility = View.GONE
         }
         wv.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView?, url: String?,
@@ -409,9 +543,18 @@ open class AccountActivity : ComponentActivity() {
                 status.text = "Memuat muse.ai…"
                 retry.visibility = View.GONE
             }
+            override fun shouldOverrideUrlLoading(view: WebView?,
+                                                  request: WebResourceRequest?): Boolean {
+                val uri = request?.url ?: return false
+                if (uri.scheme == "http" || uri.scheme == "https") return false
+                return try {
+                    startActivity(Intent(Intent.ACTION_VIEW, uri)); true
+                } catch (e: Exception) { true }
+            }
             override fun onPageFinished(view: WebView?, url: String?) {
                 progress.visibility = View.GONE
                 status.visibility = View.GONE
+                CookieManager.getInstance().flush()
             }
             override fun onReceivedError(view: WebView?, request: WebResourceRequest?,
                                          error: WebResourceError?) {
@@ -435,10 +578,25 @@ open class AccountActivity : ComponentActivity() {
         setContentView(root)
     }
 
+    override fun onPause() {
+        CookieManager.getInstance().flush()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        closePopup()
+        if (::wv.isInitialized) wv.destroy()
+        super.onDestroy()
+    }
+
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (::wv.isInitialized && wv.canGoBack()) wv.goBack()
-        else super.onBackPressed()
+        when {
+            popupWebView?.canGoBack() == true -> popupWebView?.goBack()
+            popupDialog != null -> closePopup()
+            ::wv.isInitialized && wv.canGoBack() -> wv.goBack()
+            else -> super.onBackPressed()
+        }
     }
 }
 
