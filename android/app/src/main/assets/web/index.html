@@ -115,7 +115,9 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const accName=id=>(S.accounts.find(a=>a.id==id)||{}).name||'-';
 const accOpts=sel=>S.accounts.map(a=>`<option value="${a.id}" ${a.id==sel?'selected':''}>${esc(a.name)}</option>`).join('');
 const pkgNameOf=p=>p.builtin?((S.settings.lang=='en'?p.nameEn:p.nameId)||p.name||''):p.name;
-let edChain=-1,edStep='',edPkg=-1;
+let edChain=-1,edStep='',edPkg=-1,ED='';
+const edDel=(key,del)=>`<button class="mini" onclick="ED='${key}';views[cur]()">${t('edit')}</button><button class="mini" onclick="${del}">${t('del')}</button>`;
+const saveCancel=fn=>`<button class="mini" onclick="${fn}">${t('saveChanges')}</button><button class="mini" onclick="ED='';views[cur]()">${t('cancel')}</button>`;
 /* ---------- i18n ---------- */
 const MENUS=[
  ['gMain',[['home','🏠'],['accounts','👥'],['sessions','🪟'],['chat','💬'],['decisions','⚖️'],['monitor','📡']]],
@@ -167,7 +169,7 @@ wsSub:'Catatan teks lokal di perangkat ini.',noteName:'Nama catatan baru',create
 bcSub:'Satu pengumuman untuk beberapa akun — tersalin untuk ditempel manual ke tiap panel akun.',
 bcPh:'Tulis pesan broadcast…',bcSave:'Simpan & salin broadcast',forWord:'Untuk',
 chainSub:'Langkah berurutan antar-akun; hasil tiap langkah diteruskan manual.',
-chainName:'Nama rantai',addChain:'+ Rantai',done:'Selesai',mark:'Tandai',copy:'Salin',stepPh:'Instruksi langkah',addStep:'+ Langkah',edit:'Edit/Ubah',saveChanges:'Simpan perubahan',cancel:'Batal',delChainQ:'Hapus rantai tugas ini beserta semua langkahnya?',delStepQ:'Hapus langkah ini?',
+chainName:'Nama rantai',addChain:'+ Rantai',done:'Selesai',mark:'Tandai',copy:'Salin',stepPh:'Instruksi langkah',addStep:'+ Langkah',edit:'Edit/Ubah',saveChanges:'Simpan perubahan',cancel:'Batal',delChainQ:'Hapus rantai tugas ini beserta semua langkahnya?',delStepQ:'Hapus langkah ini?',delItemQ:'Hapus item ini?',fillRequired:'Isi kolom wajib dulu',pairLabel:'Label perangkat/grup',deactivateFrom:'Nonaktifkan dari',newKeyOpt:'API key baru (opsional, kosong = tetap)',clearProxy:'Hapus proxy',
 schedSub:'Pengingat penugasan terjadwal; pengiriman tetap manual/persetujuan Nova.',
 schedPh:'Judul/pesan',addSched:'+ Jadwal',noSched:'Belum ada jadwal.',
 transferSub:'Aktifkan skill dari katalog kita ke akun lain.',activateTo:'Aktifkan ke',
@@ -266,7 +268,7 @@ wsSub:'Local text notes on this device.',noteName:'New note name',create:'Create
 bcSub:'One announcement for several accounts — copied to paste manually into each account panel.',
 bcPh:'Write a broadcast message…',bcSave:'Save & copy broadcast',forWord:'For',
 chainSub:'Sequential steps across accounts; each result is forwarded manually.',
-chainName:'Chain name',addChain:'+ Chain',done:'Done',mark:'Mark',copy:'Copy',stepPh:'Step instruction',addStep:'+ Step',edit:'Edit',saveChanges:'Save changes',cancel:'Cancel',delChainQ:'Delete this task chain and all its steps?',delStepQ:'Delete this step?',
+chainName:'Chain name',addChain:'+ Chain',done:'Done',mark:'Mark',copy:'Copy',stepPh:'Step instruction',addStep:'+ Step',edit:'Edit',saveChanges:'Save changes',cancel:'Cancel',delChainQ:'Delete this task chain and all its steps?',delStepQ:'Delete this step?',delItemQ:'Delete this item?',fillRequired:'Fill the required field first',pairLabel:'Device/group label',deactivateFrom:'Deactivate on',newKeyOpt:'New API key (optional, blank = keep)',clearProxy:'Clear proxy',
 schedSub:'Scheduled assignment reminders; sending stays manual/with Nova\u2019s approval.',
 schedPh:'Title/message',addSched:'+ Schedule',noSched:'No schedules yet.',
 transferSub:'Activate a skill from our catalog on another account.',activateTo:'Activate on',
@@ -333,7 +335,7 @@ function renderNav(){const q=($('#mq').value||'').toLowerCase();
    `<button class="mi ${m==cur?'on':''}" onclick="go('${m}')"><span class="ic">${ic}</span>${t(m)}${m=='accounts'?' ('+S.accounts.length+')':''}${BETA.includes(m)?' <span class="badge beta">BETA</span>':''}</button>`).join(''):''}).join('');
  $('#bottom').innerHTML=[['home','🏠'],['monitor','📡'],['sessions','🪟'],['chat','💬'],['settings','⚙️']]
   .map(([m,ic])=>`<button class="${m==cur?'on':''}" onclick="go('${m}')">${ic}<br>${t(m)}</button>`).join('');}
-window.go=m=>{cur=m;document.body.classList.remove('open');renderNav();views[m]();window.scrollTo(0,0)};
+window.go=m=>{cur=m;ED='';edChain=-1;edStep='';edPkg=-1;document.body.classList.remove('open');renderNav();views[m]();window.scrollTo(0,0)};
 window.toggleDrawer=()=>{if(innerWidth<=820){document.body.classList.remove('closed');document.body.classList.toggle('open')}
  else document.body.classList.toggle('closed')};
 window.setLang=l=>{S.settings.lang=l;save();applyChrome();renderNav();views[cur]()};
@@ -364,12 +366,16 @@ accounts(){M.innerHTML=head('accounts',t('accSub'))
  +`<div class="card"><input id="an" placeholder="${t('accName')}"><input id="ar" placeholder="${t('role')}">
  <input id="ap" placeholder="${t('plan')}"><input id="au" type="number" min="0" max="100" placeholder="${t('pctUsed')}">
  <button class="act" onclick="addAcc()">${t('addAccount')}</button></div>
- <div class="grid">${[...S.accounts].sort((a,b)=>b.pin-a.pin).map(a=>`<div class="card"><b>${a.pin?'📌 ':''}${esc(a.name)}</b>
- <span class="badge ${a.sleep?'sleep':''}">${a.sleep?t('sleeping'):stMap(a.status)}</span><br><span class="sub">${esc(a.role)}</span><br>
+ <div class="grid">${[...S.accounts].sort((a,b)=>b.pin-a.pin).map(a=>ED=='acc-'+a.id?`<div class="card">
+ <input id="e1" value="${esc(a.name)}" placeholder="${t('accName')}"><input id="e2" value="${esc(a.role)}" placeholder="${t('role')}">
+ <input id="e3" value="${esc(a.plan||'')}" placeholder="${t('plan')}"><input id="e4" type="number" min="0" max="100" value="${a.used||0}" placeholder="${t('pctUsed')}"><br>
+ ${saveCancel(`saveAcc(${a.id})`)}</div>`
+ :`<div class="card"><b>${a.pin?'📌 ':''}${esc(a.name)}</b>
+ <span class="badge ${a.sleep?'sleep':''}">${a.sleep?t('sleeping'):stMap(a.status)}</span><br><span class="sub">${esc(a.role)}${a.plan?' · '+esc(a.plan):''}</span><br>
  <button class="mini" onclick="window.open('https://muse.ai/#akun-'+${a.id},'akun-'+${a.id})">${t('openAccPanel')}</button>
  <button class="mini" onclick="tog(${a.id},'pin')">${a.pin?t('unpin'):t('pin')}</button>
  <button class="mini" onclick="tog(${a.id},'sleep')">${a.sleep?t('wake'):t('sleep')}</button>
- <button class="mini" onclick="delAcc(${a.id})">${t('del')}</button></div>`).join('')}</div>`},
+ ${edDel('acc-'+a.id,`delAcc(${a.id})`)}</div>`).join('')}</div>`},
 sessions(){const run=S.accounts.filter(a=>!a.sleep),sl=S.accounts.filter(a=>a.sleep);
  M.innerHTML=head('sessions',t('sessSub'))
  +`<div class="card"><b>${t('running')} (${run.length})</b>${run.map(a=>`<p>${esc(a.name)} <button class="mini" onclick="tog(${a.id},'sleep')">${t('sleep')}</button></p>`).join('')||`<p class="sub">${t('noRunning')}</p>`}
@@ -380,7 +386,10 @@ sessions(){const run=S.accounts.filter(a=>!a.sleep),sl=S.accounts.filter(a=>a.sl
  <label>${t('importWord')}: <input type="file" accept=".json" onchange="impData(this)"></label></div>`},
 chat(){M.innerHTML=head('chat',t('chatSub'))
  +`<div class="card"><input id="cq" placeholder="${t('searchMsg')}" value="${esc(window._cq||'')}" oninput="window._cq=this.value;views[cur]();const e=document.querySelector('#cq');e.focus();e.setSelectionRange(e.value.length,e.value.length)"></div>
- <div class="card">${S.chat.filter(c=>!window._cq||(c.from+c.text).toLowerCase().includes(window._cq.toLowerCase())).map(c=>`<p><b>${esc(c.from)}:</b> ${esc(c.text)}</p>`).join('')}</div>
+ <div class="card">${S.chat.map((c,i)=>({c,i})).filter(({c})=>!window._cq||(c.from+c.text).toLowerCase().includes(window._cq.toLowerCase())).map(({c,i})=>ED=='chat-'+i
+ ?`<p><select id="e1">${S.accounts.map(a=>`<option ${a.name==c.from?'selected':''}>${esc(a.name)}</option>`).join('')}</select>
+ <input id="e2" value="${esc(c.text)}" size="42">${saveCancel(`saveChat(${i})`)}</p>`
+ :`<p><b>${esc(c.from)}:</b> ${esc(c.text)} ${edDel('chat-'+i,`delItem('chat',${i})`)}</p>`).join('')}</div>
  <div class="card">${S.accounts.map(a=>`<button class="mini" onclick="document.querySelector('#ct').value+='@${esc(a.name)} '">@${esc(a.name)}</button>`).join('')}
  <button class="mini" onclick="document.querySelector('#ct').value+='@${t('allWord')} '">@${t('allWord')}</button><br>
  <select id="cf">${S.accounts.map(a=>`<option>${esc(a.name)}</option>`).join('')}</select>
@@ -388,9 +397,13 @@ chat(){M.innerHTML=head('chat',t('chatSub'))
 decisions(){M.innerHTML=head('decisions',t('decSub'))
  +`<div class="card"><input id="dt" placeholder="${t('decPh')}" size="40">
  <select id="da">${accOpts()}</select><button class="act" onclick="addDec()">${t('queue')}</button></div>`
- +(S.decisions.map((d,i)=>`<div class="card"><b>${esc(d.title)}</b><br><span class="sub">${t('from')} ${esc(accName(d.acc))} · ${stMap(d.status)}</span><br>
+  +(S.decisions.map((d,i)=>ED=='dec-'+i?`<div class="card"><input id="e1" value="${esc(d.title)}" size="40">
+ <select id="e2">${accOpts(d.acc)}</select><select id="e3">${['Menunggu','Disetujui Nova','Ditolak Nova'].map(x=>`<option value="${x}" ${d.status==x?'selected':''}>${stMap(x)}</option>`).join('')}</select><br>
+ ${saveCancel(`saveDec(${i})`)}</div>`
+ :`<div class="card"><b>${esc(d.title)}</b><br><span class="sub">${t('from')} ${esc(accName(d.acc))} · ${stMap(d.status)}</span><br>
  <button class="mini" onclick="S.decisions[${i}].status='Disetujui Nova';save();views[cur]()">${t('approve')}</button>
- <button class="mini" onclick="S.decisions[${i}].status='Ditolak Nova';save();views[cur]()">${t('reject')}</button></div>`).join('')
+ <button class="mini" onclick="S.decisions[${i}].status='Ditolak Nova';save();views[cur]()">${t('reject')}</button>
+ ${edDel('dec-'+i,`delItem('decisions',${i})`)}</div>`).join('')
  ||`<div class="card">${t('noneWaiting')}</div>`)},
 monitor(){const used=S.accounts.filter(a=>a.used);
  M.innerHTML=head('monitor',t('monSub'))
@@ -402,9 +415,13 @@ monitor(){const used=S.accounts.filter(a=>a.used);
 skills(){const cats=[...new Set(S.skills.map(k=>k.cat||t('others')))];
  M.innerHTML=head('skills',t('skillSub'))
  +`<div class="card"><label>${t('importSkill')}: <input type="file" accept=".md,.txt" onchange="impSkill(this)"></label></div>`
- +cats.map(c=>`<h3>${esc(c)}</h3>`+S.skills.map((k,i)=>(k.cat||t('others'))==c?`<div class="card"><b>${esc(k.name)}</b>
+ +cats.map(c=>`<h3>${esc(c)}</h3>`+S.skills.map((k,i)=>(k.cat||t('others'))==c?(ED=='skill-'+i
+ ?`<div class="card"><input id="e1" value="${esc(k.name)}"><input id="e2" value="${esc(k.cat||'')}" placeholder="Kategori/Category"><br>
+ <textarea id="e3" rows="3" cols="60">${esc(k.desc)}</textarea><br>${saveCancel(`saveSkill(${i})`)}</div>`
+ :`<div class="card"><b>${esc(k.name)}</b>
  <span class="badge">${esc(k.src)}</span><br>${esc(k.desc)}<br><span class="sub">${t('activeIn')}</span>
- ${S.accounts.map(a=>`<label><input type="checkbox" ${k.on.includes(a.id)?'checked':''} onchange="togSkill(${i},${a.id})"> ${esc(a.name)}</label>`).join(' ')}</div>`:'').join('')).join('')},
+ ${S.accounts.map(a=>`<label><input type="checkbox" ${k.on.includes(a.id)?'checked':''} onchange="togSkill(${i},${a.id})"> ${esc(a.name)}</label>`).join(' ')}<br>
+ ${edDel('skill-'+i,`delItem('skills',${i})`)}</div>`):'').join('')).join('')},
 mcp(){M.innerHTML=head('mcp',t('mcpSub'))
  +`<div class="card"><b>${t('mcpConn')}</b><br>
  <input id="mcpUrl" placeholder="${t('mcpUrlPh')}" size="38" value="${esc(S.settings.mcpUrl||'')}">
@@ -413,30 +430,47 @@ mcp(){M.innerHTML=head('mcp',t('mcpSub'))
  <p class="sub">${t('mcpNote')}</p></div>
  <div class="card"><input id="tt" placeholder="${t('taskTitle')}" size="38"><select id="ta">${accOpts()}</select>
  <input id="tc" placeholder="${t('chainPh')}"><button class="act" onclick="addTask()">${t('addTask')}</button></div>`
- +S.tasks.map(x=>`<div class="card"><b>#${x.id} ${esc(x.title)}</b><br><span class="sub">${esc(accName(x.acc))} · ${stMap(x.status)}${x.chain?' · ⛓ '+esc(x.chain):''}</span><br>
+ +S.tasks.map((x,i)=>ED=='task-'+i?`<div class="card"><input id="e1" value="${esc(x.title)}" size="38">
+ <select id="e2">${accOpts(x.acc)}</select><input id="e3" value="${esc(x.chain||'')}" placeholder="${t('chainPh')}">
+ <select id="e4">${['Antre','Berjalan','Menunggu persetujuan Nova','Selesai'].map(s=>`<option value="${s}" ${x.status==s?'selected':''}>${stMap(s)}</option>`).join('')}</select><br>
+ ${saveCancel(`saveTask(${i})`)}</div>`
+ :`<div class="card"><b>#${x.id} ${esc(x.title)}</b><br><span class="sub">${esc(accName(x.acc))} · ${stMap(x.status)}${x.chain?' · ⛓ '+esc(x.chain):''}</span><br>
  ${['Antre','Berjalan','Menunggu persetujuan Nova','Selesai'].map(s=>`<button class="mini" onclick="setTask(${x.id},'${s}')">${stMap(s)}</button>`).join('')}
- <button class="mini" onclick="navigator.clipboard.writeText('Tugas #${x.id}: ${esc(x.title)}');alert(t('copied'))">${t('copyInstr')}</button></div>`).join('')},
+ <button class="mini" onclick="navigator.clipboard.writeText('Tugas #${x.id}: '+S.tasks[${i}].title);alert(t('copied'))">${t('copyInstr')}</button>
+ ${edDel('task-'+i,`delItem('tasks',${i})`)}</div>`).join('')},
 pairing(){M.innerHTML=head('pairing',t('pairSub'))
- +`<div class="card"><button class="act" onclick="addPair()">${t('makeCode')}</button>
- ${S.pairing.map(p=>`<p><b>${esc(p.code)}</b> <span class="sub">${esc(p.when)}</span></p>`).join('')}</div>
+ +`<div class="card"><input id="pairName" placeholder="${t('pairLabel')}"><button class="act" onclick="addPair()">${t('makeCode')}</button>
+ ${S.pairing.map((p,i)=>ED=='pair-'+i?`<p><input id="e1" value="${esc(p.label||'')}" placeholder="${t('pairLabel')}">
+ <input id="e2" value="${esc(p.code)}">${saveCancel(`savePair(${i})`)}</p>`
+ :`<p>${p.label?`<b>${esc(p.label)}</b> `:''}<b>${esc(p.code)}</b> <span class="sub">${esc(p.when)}</span>
+ ${edDel('pair-'+i,`delItem('pairing',${i})`)}</p>`).join('')}</div>
  <div class="card"><b>${t('schedPerAcc')}</b>${S.accounts.map(a=>`<p>${esc(a.name)}: ${S.schedules.filter(s=>s.acc==a.id).length} ${t('schedulesWord')}</p>`).join('')}
  <button class="mini" onclick="go('schedules')">${t('setSched')}</button></div>`},
 presets(){M.innerHTML=head('presets',t('presetSub'))
  +`<div class="card"><input id="pn" placeholder="${t('presetName')}"><br><textarea id="pt" rows="4" cols="60" placeholder="${t('presetBody')}"></textarea><br>
  <button class="act" onclick="addPreset()">${t('addPreset')}</button></div>`
- +S.presets.map((p,i)=>`<div class="card"><b>${esc(p.name)}</b><pre>${esc(p.text)}</pre>
+ +S.presets.map((p,i)=>ED=='preset-'+i?`<div class="card"><input id="e1" value="${esc(p.name)}"><br>
+ <textarea id="e2" rows="4" cols="60">${esc(p.text)}</textarea><br>${saveCancel(`savePreset(${i})`)}</div>`
+ :`<div class="card"><b>${esc(p.name)}</b><pre>${esc(p.text)}</pre>
  <button class="mini" onclick="navigator.clipboard.writeText(S.presets[${i}].text);alert(t('copied'))">${t('useCopy')}</button>
- <button class="mini" onclick="S.presets.splice(${i},1);save();views[cur]()">${t('del')}</button></div>`).join('')},
+ ${edDel('preset-'+i,`delItem('presets',${i})`)}</div>`).join('')},
 workspace(){M.innerHTML=head('workspace',t('wsSub'))
  +`<div class="card"><input id="nn" placeholder="${t('noteName')}"><button class="act" onclick="addNote()">${t('create')}</button></div>`
- +(S.notes.map((n,i)=>`<div class="card"><b>${esc(n.name)}</b><br>
+ +(S.notes.map((n,i)=>ED=='note-'+i?`<div class="card"><input id="e1" value="${esc(n.name)}"><br>
+ <textarea id="e2" rows="4" cols="60">${esc(n.text)}</textarea><br>${saveCancel(`saveNote(${i})`)}</div>`
+ :`<div class="card"><b>${esc(n.name)}</b><br>
  <textarea rows="4" cols="60" onchange="S.notes[${i}].text=this.value;save()">${esc(n.text)}</textarea><br>
- <button class="mini" onclick="S.notes.splice(${i},1);save();views[cur]()">${t('del')}</button></div>`).join('')||`<p class="sub">${t('noNotes')}</p>`)},
+ ${edDel('note-'+i,`delItem('notes',${i})`)}</div>`).join('')||`<p class="sub">${t('noNotes')}</p>`)},
 broadcast(){M.innerHTML=head('broadcast',t('bcSub'))
  +`<div class="card"><textarea id="bt" rows="3" cols="60" placeholder="${t('bcPh')}"></textarea><br>
  ${S.accounts.map(a=>`<label><input type="checkbox" class="bacc" value="${a.id}" checked> ${esc(a.name)}</label>`).join(' ')}<br>
  <button class="act" onclick="bcast()">${t('bcSave')}</button></div>`
- +S.broadcasts.map(b=>`<div class="card">${esc(b.text)}<br><span class="sub">${t('forWord')}: ${b.to.map(accName).join(', ')}</span></div>`).join('')},
+ +S.broadcasts.map((b,i)=>ED=='bc-'+i?`<div class="card"><textarea id="e1" rows="3" cols="60">${esc(b.text)}</textarea><br>
+ ${S.accounts.map(a=>`<label><input type="checkbox" class="baccEdit" value="${a.id}" ${b.to.includes(a.id)?'checked':''}> ${esc(a.name)}</label>`).join(' ')}<br>
+ ${saveCancel(`saveBc(${i})`)}</div>`
+ :`<div class="card">${esc(b.text)}<br><span class="sub">${t('forWord')}: ${b.to.map(accName).join(', ')}</span><br>
+ <button class="mini" onclick="navigator.clipboard.writeText(S.broadcasts[${i}].text);alert(t('copied'))">${t('copy')}</button>
+ ${edDel('bc-'+i,`delItem('broadcasts',${i})`)}</div>`).join('')},
 chains(){M.innerHTML=head('chains',t('chainSub'))
  +`<div class="card"><input id="chn" placeholder="${t('chainName')}" size="34"><button class="act" onclick="addChain()">${t('addChain')}</button></div>`
  +S.chains.map((c,i)=>`<div class="card">${edChain===i
@@ -454,17 +488,26 @@ chains(){M.innerHTML=head('chains',t('chainSub'))
 schedules(){M.innerHTML=head('schedules',t('schedSub'))
  +`<div class="card"><input id="jt" placeholder="${t('schedPh')}"><input id="jw" type="datetime-local">
  <select id="ja">${accOpts()}</select><button class="act" onclick="addSched()">${t('addSched')}</button></div>`
- +(S.schedules.map(s=>`<div class="card"><b>${esc(s.title)}</b><br><span class="sub">${esc(s.when)} → ${esc(accName(s.acc))}</span></div>`).join('')||`<p class="sub">${t('noSched')}</p>`)},
+ +(S.schedules.map((s,i)=>ED=='sched-'+i?`<div class="card"><input id="e1" value="${esc(s.title)}">
+ <input id="e2" type="datetime-local" value="${esc(s.when||'')}"><select id="e3">${accOpts(s.acc)}</select><br>
+ ${saveCancel(`saveSched(${i})`)}</div>`
+ :`<div class="card"><b>${esc(s.title)}</b><br><span class="sub">${esc(s.when)} → ${esc(accName(s.acc))}</span><br>
+ ${edDel('sched-'+i,`delItem('schedules',${i})`)}</div>`).join('')||`<p class="sub">${t('noSched')}</p>`)},
 transfer(){M.innerHTML=head('transfer',t('transferSub'))
  +S.skills.map((k,i)=>`<div class="card"><b>${esc(k.name)}</b><br><span class="sub">${t('activeIn')} ${k.on.map(accName).join(', ')||'-'}</span><br>
- ${S.accounts.map(a=>`<button class="mini" onclick="if(!S.skills[${i}].on.includes(${a.id}))S.skills[${i}].on.push(${a.id});save();views[cur]()">${t('activateTo')} ${esc(a.name)}</button>`).join('')}</div>`).join('')},
+ ${S.accounts.map(a=>k.on.includes(a.id)
+ ?`<button class="mini" onclick="S.skills[${i}].on=S.skills[${i}].on.filter(x=>x!=${a.id});save();views[cur]()">${t('deactivateFrom')} ${esc(a.name)}</button>`
+ :`<button class="mini" onclick="S.skills[${i}].on.push(${a.id});save();views[cur]()">${t('activateTo')} ${esc(a.name)}</button>`).join('')}</div>`).join('')},
 ai(){M.innerHTML=head('ai',t('aiSub'))
  +`<div class="card">${['Gemini','ChatGPT','Claude','DeepSeek'].map(p=>`<button class="mini" onclick="document.querySelector('#aip').value='${p}'">${p}</button>`).join('')}<br>
  <input id="aip" placeholder="${t('provider')}"><input id="ain" placeholder="${t('labelName')}"><input id="aim" placeholder="${t('model')}">
  <input id="aik" type="password" placeholder="API key"><button class="act" onclick="addAI()">${t('saveRegister')}</button></div>`
- +S.ai.map((a,i)=>`<div class="card"><b>${esc(a.name)}</b> <span class="badge">${esc(a.provider)}</span>
+ +S.ai.map((a,i)=>ED=='ai-'+i?`<div class="card"><input id="e1" value="${esc(a.provider)}" placeholder="${t('provider')}">
+ <input id="e2" value="${esc(a.name)}" placeholder="${t('labelName')}"><input id="e3" value="${esc(a.model||'')}" placeholder="${t('model')}">
+ <input id="e4" type="password" placeholder="${t('newKeyOpt')}"><br>${saveCancel(`saveAI(${i})`)}</div>`
+ :`<div class="card"><b>${esc(a.name)}</b> <span class="badge">${esc(a.provider)}</span>
  <span class="sub">${esc(a.model)} · ${t('keyEnc')}</span>
- <button class="mini" onclick="S.ai.splice(${i},1);save();views[cur]()">${t('del')}</button></div>`).join('')
+ ${edDel('ai-'+i,`delItem('ai',${i})`)}</div>`).join('')
  +`<div class="card"><b>${t('webLogin')}</b><p class="sub">${t('webLoginSub')}</p>
  ${[['Gemini','https://gemini.google.com'],['ChatGPT','https://chatgpt.com'],['Claude','https://claude.ai'],['DeepSeek','https://chat.deepseek.com']]
  .map(([n,u])=>`<button class="mini" onclick="window.open('${u}','_blank')">${n}</button>`).join('')}</div>`},
@@ -474,12 +517,15 @@ vpn(){M.innerHTML=head('vpn',t('vpnSub'))
  <p class="sub">${t('orPaste')}</p><input id="vname" placeholder="${t('serverName')}">
  <textarea id="vconf" rows="4" cols="60" placeholder="[Interface]… / client\nremote …"></textarea><br>
  <button class="act" onclick="addVpnPaste()">${t('saveWg')}</button></div>`
- +S.vpn.map((v,i)=>`<div class="card"><b>${esc(v.name)}</b> <span class="badge">${esc(v.type||'WireGuard')}</span> <span class="badge ${v.on?'':'sleep'}">${v.on?t('chosenActive'):t('inactive')}</span>
+ +S.vpn.map((v,i)=>ED=='vpn-'+i?`<div class="card"><input id="e1" value="${esc(v.name)}" placeholder="${t('serverName')}"><br>
+ ${saveCancel(`saveVpn(${i})`)}</div>`
+ :`<div class="card"><b>${esc(v.name)}</b> <span class="badge">${esc(v.type||'WireGuard')}</span> <span class="badge ${v.on?'':'sleep'}">${v.on?t('chosenActive'):t('inactive')}</span>
  <br><span class="sub">${t('vpnRemote')}: ${esc(v.endpoint||'-')}${v.summary?'<br>'+esc(v.summary):''}</span><br>
  <button class="mini" onclick="S.vpn.forEach(x=>x.on=false);S.vpn[${i}].on=true;save();views[cur]()">${t('choose')}</button>
- <button class="mini" onclick="S.vpn.splice(${i},1);save();views[cur]()">${t('del')}</button></div>`).join('')
+ ${edDel('vpn-'+i,`delItem('vpn',${i})`)}</div>`).join('')
  +`<div class="card"><b>${t('proxyPerAcc')}</b>${S.accounts.map(a=>`<p>${esc(a.name)}:
- <input placeholder="http://host:port / socks5://…" value="${esc(S.proxy[a.id]||'')}" onchange="S.proxy[${a.id}]=this.value;save()"></p>`).join('')}</div>`},
+ <input placeholder="http://host:port / socks5://…" value="${esc(S.proxy[a.id]||'')}" onchange="S.proxy[${a.id}]=this.value;save()">
+ ${S.proxy[a.id]?`<button class="mini" onclick="if(confirm(t('delItemQ'))){delete S.proxy[${a.id}];save();views[cur]()}">${t('clearProxy')}</button>`:''}</p>`).join('')}</div>`},
 package(){const featBoxes=(cls,sel)=>PKG_FEATS.map(f=>`<label><input type="checkbox" class="${cls}" value="${f}" ${sel.includes(f)?'checked':''}> ${t(f)}</label>`).join(' ');
  M.innerHTML=head('package',t('pkgSub'))
  +`<div class="card"><input id="pkn" placeholder="${t('pkgNamePh')}" size="30">
@@ -510,10 +556,14 @@ analytics(){const by=s=>S.tasks.filter(x=>x.status==s).length;
 stock(){M.innerHTML=head('stock',t('stockSub'))
  +`<div class="card"><input id="st" placeholder="${t('titleWord')}"><br><textarea id="sb" rows="3" cols="60" placeholder="${t('contentBody')}"></textarea><br>
  <button class="act" onclick="addStock()">${t('addStock')}</button></div>`
- +S.stock.map((s,i)=>`<div class="card"><b>${esc(s.title)}</b> <span class="badge">${stMap(s.status)}</span><p>${esc(s.body)}</p>
+ +S.stock.map((s,i)=>ED=='stock-'+i?`<div class="card"><input id="e1" value="${esc(s.title)}"><br>
+ <textarea id="e2" rows="3" cols="60">${esc(s.body)}</textarea><br>
+ <select id="e3">${['Draft','Siap','Terpakai'].map(x=>`<option value="${x}" ${s.status==x?'selected':''}>${stMap(x)}</option>`).join('')}</select><br>
+ ${saveCancel(`saveStock(${i})`)}</div>`
+ :`<div class="card"><b>${esc(s.title)}</b> <span class="badge">${stMap(s.status)}</span><p>${esc(s.body)}</p>
  ${['Draft','Siap','Terpakai'].map(x=>`<button class="mini" onclick="S.stock[${i}].status='${x}';save();views[cur]()">${stMap(x)}</button>`).join('')}
  <button class="mini" onclick="navigator.clipboard.writeText(S.stock[${i}].body);alert(t('copied'))">${t('copy')}</button>
- <button class="mini" onclick="S.stock.splice(${i},1);save();views[cur]()">${t('del')}</button></div>`).join('')},
+ ${edDel('stock-'+i,`delItem('stock',${i})`)}</div>`).join('')},
 approval(){M.innerHTML=head('approval',t('apprSub'))
  +`<div class="card"><b>${t('broadcast')}</b> — ${t('apprBc')}</div>
  <div class="card"><b>${t('chains')}</b> — ${t('apprChain')}</div>
@@ -521,8 +571,10 @@ approval(){M.innerHTML=head('approval',t('apprSub'))
 keybank(){M.innerHTML=head('keybank',t('keySub'))
  +`<div class="card"><input id="kl" placeholder="${t('keyLabel')}"><input id="kv" type="password" placeholder="API key">
  <button class="act" onclick="addKey()">${t('saveKey')}</button></div>`
- +(S.keys.map((k,i)=>`<div class="card"><b>${esc(k.label)}</b> <span class="sub">${t('storedEnc')}</span>
- <button class="mini" onclick="S.keys.splice(${i},1);save();views[cur]()">${t('del')}</button></div>`).join('')||`<p class="sub">${t('noKeys')}</p>`)},
+ +(S.keys.map((k,i)=>ED=='key-'+i?`<div class="card"><input id="e1" value="${esc(k.label)}">
+ <input id="e2" type="password" placeholder="${t('newKeyOpt')}"><br>${saveCancel(`saveKey(${i})`)}</div>`
+ :`<div class="card"><b>${esc(k.label)}</b> <span class="sub">${t('storedEnc')}</span>
+ ${edDel('key-'+i,`delItem('keys',${i})`)}</div>`).join('')||`<p class="sub">${t('noKeys')}</p>`)},
 tools(){M.innerHTML=head('tools',t('toolsSub'))
  +[['presets','presetDesc'],['schedules','schedDesc'],['workspace','wsDesc'],['stock','stockDesc']]
  .map(([m,d])=>`<div class="card"><b>${t(m)}</b><br><span class="sub">${t(d)}</span><br><button class="mini" onclick="go('${m}')">${t('open')}</button></div>`).join('')
@@ -533,8 +585,12 @@ files(){M.innerHTML=head('files',t('fileSub'))
  +`<div class="card"><input id="fn" placeholder="${t('fileName')}"><select id="fa">${accOpts()}</select>
  <select id="ft"><option>${t('photo')}</option><option>${t('video')}</option><option>${t('doc')}</option><option>${t('other')}</option></select>
  <button class="act" onclick="addFile()">${t('addFile')}</button></div>`
- +(S.files.map(f=>`<div class="card"><b>${esc(f.name)}</b> <span class="badge">${esc(f.type)}</span>
- <span class="sub">${esc(accName(f.acc))}</span></div>`).join('')||`<div class="card">${t('noFiles')}</div>`)},
+ +(S.files.map((f,i)=>ED=='file-'+i?`<div class="card"><input id="e1" value="${esc(f.name)}">
+ <select id="e2">${accOpts(f.acc)}</select>
+ <select id="e3">${[t('photo'),t('video'),t('doc'),t('other')].map(x=>`<option ${f.type==x?'selected':''}>${x}</option>`).join('')}</select><br>
+ ${saveCancel(`saveFile(${i})`)}</div>`
+ :`<div class="card"><b>${esc(f.name)}</b> <span class="badge">${esc(f.type)}</span>
+ <span class="sub">${esc(accName(f.acc))}</span><br>${edDel('file-'+i,`delItem('files',${i})`)}</div>`).join('')||`<div class="card">${t('noFiles')}</div>`)},
 wakeall(){M.innerHTML=head('wakeall',t('wakeSub'))
  +`<div class="card">${S.accounts.map(a=>`<p>${esc(a.name)} — ${a.sleep?t('sleeping'):t('active')}</p>`).join('')}
  <button class="act" onclick="S.accounts.forEach(a=>{a.sleep=false;a.status='Aktif'});save();views[cur]()">${t('wakeAll')}</button>
@@ -550,7 +606,11 @@ report(){M.innerHTML=head('report',t('repSub'))
  <input id="rt" placeholder="${t('shortTitle')}" size="36"><br>
  <textarea id="rb" rows="4" cols="60" placeholder="${t('tellStory')}"></textarea><br>
  <button class="act" onclick="addReport()">${t('saveReport')}</button></div>`
- +S.reports.map(r=>`<div class="card"><b>[${esc(r.kind)}] ${esc(r.title)}</b><p>${esc(r.body)}</p></div>`).join('')},
+ +S.reports.map((r,i)=>ED=='rep-'+i?`<div class="card"><select id="e1">${[t('bug'),t('suggestion')].map(x=>`<option ${r.kind==x?'selected':''}>${x}</option>`).join('')}</select>
+ <input id="e2" value="${esc(r.title)}" size="36"><br><textarea id="e3" rows="4" cols="60">${esc(r.body)}</textarea><br>
+ ${saveCancel(`saveReport(${i})`)}</div>`
+ :`<div class="card"><b>[${esc(r.kind)}] ${esc(r.title)}</b><p>${esc(r.body)}</p>
+ ${edDel('rep-'+i,`delItem('reports',${i})`)}</div>`).join('')},
 about(){M.innerHTML=head('about')
  +`<div class="card hero"><b>${t('protoVer')}</b><br>${t('aboutBody')}<br>
  <span class="sub">${t('aboutNote')}</span></div>`},
@@ -605,11 +665,35 @@ window.saveEditPkg=i=>{const n=$('#pknEdit').value.trim();if(!n)return alert(t('
  edPkg=-1;save();views[cur]()};
 window.delPkg=i=>{if(S.packages[i].builtin)return;
  if(confirm(t('delPkgQ'))){S.packages.splice(i,1);edPkg=-1;save();views[cur]()}};
+window.delItem=(arr,i)=>{if(confirm(t('delItemQ'))){S[arr].splice(i,1);ED='';save();renderNav();views[cur]()}};
+const ev=id=>document.querySelector(id).value.trim();
+window.saveAcc=id=>{const a=S.accounts.find(x=>x.id==id);if(!ev('#e1'))return alert(t('fillName'));
+ Object.assign(a,{name:ev('#e1'),role:ev('#e2')||a.role,plan:ev('#e3'),used:Math.max(0,Math.min(100,+$('#e4').value||0))});
+ ED='';save();renderNav();views[cur]()};
+window.saveChat=i=>{if(!ev('#e2'))return alert(t('fillRequired'));S.chat[i].from=$('#e1').value;S.chat[i].text=ev('#e2');ED='';save();views[cur]()};
+window.saveDec=i=>{if(!ev('#e1'))return alert(t('fillRequired'));Object.assign(S.decisions[i],{title:ev('#e1'),acc:+$('#e2').value,status:$('#e3').value});ED='';save();views[cur]()};
+window.saveSkill=i=>{if(!ev('#e1'))return alert(t('fillRequired'));Object.assign(S.skills[i],{name:ev('#e1'),cat:ev('#e2')||t('others'),desc:ev('#e3')});ED='';save();views[cur]()};
+window.saveTask=i=>{if(!ev('#e1'))return alert(t('fillRequired'));Object.assign(S.tasks[i],{title:ev('#e1'),acc:+$('#e2').value,chain:ev('#e3'),status:$('#e4').value});ED='';save();views[cur]()};
+window.savePair=i=>{if(!ev('#e2'))return alert(t('fillRequired'));Object.assign(S.pairing[i],{label:ev('#e1'),code:ev('#e2')});ED='';save();views[cur]()};
+window.savePreset=i=>{if(!ev('#e1'))return alert(t('fillRequired'));Object.assign(S.presets[i],{name:ev('#e1'),text:$('#e2').value});ED='';save();views[cur]()};
+window.saveNote=i=>{if(!ev('#e1'))return alert(t('fillRequired'));Object.assign(S.notes[i],{name:ev('#e1'),text:$('#e2').value});ED='';save();views[cur]()};
+window.saveBc=i=>{if(!ev('#e1'))return alert(t('fillRequired'));S.broadcasts[i].text=ev('#e1');
+ S.broadcasts[i].to=[...document.querySelectorAll('.baccEdit:checked')].map(y=>+y.value);ED='';save();views[cur]()};
+window.saveSched=i=>{if(!ev('#e1'))return alert(t('fillRequired'));Object.assign(S.schedules[i],{title:ev('#e1'),when:$('#e2').value,acc:+$('#e3').value});ED='';save();views[cur]()};
+window.saveAI=async i=>{if(!ev('#e2'))return alert(t('fillRequired'));const a=S.ai[i];
+ Object.assign(a,{provider:ev('#e1')||t('other'),name:ev('#e2'),model:ev('#e3')});
+ if($('#e4').value)a.key=await enc($('#e4').value);ED='';save();views[cur]()};
+window.saveVpn=i=>{if(!ev('#e1'))return alert(t('fillRequired'));S.vpn[i].name=ev('#e1');ED='';save();views[cur]()};
+window.saveStock=i=>{if(!ev('#e1'))return alert(t('fillRequired'));Object.assign(S.stock[i],{title:ev('#e1'),body:$('#e2').value,status:$('#e3').value});ED='';save();views[cur]()};
+window.saveKey=async i=>{if(!ev('#e1'))return alert(t('fillRequired'));S.keys[i].label=ev('#e1');
+ if($('#e2').value)S.keys[i].value=await enc($('#e2').value);ED='';save();views[cur]()};
+window.saveFile=i=>{if(!ev('#e1'))return alert(t('fillRequired'));Object.assign(S.files[i],{name:ev('#e1'),acc:+$('#e2').value,type:$('#e3').value});ED='';save();views[cur]()};
+window.saveReport=i=>{if(!ev('#e2'))return alert(t('fillRequired'));Object.assign(S.reports[i],{kind:$('#e1').value,title:ev('#e2'),body:$('#e3').value});ED='';save();views[cur]()};
 window.addStock=()=>{if(!$('#st').value.trim())return;S.stock.unshift({title:$('#st').value,body:$('#sb').value,status:'Draft'});save();views[cur]()};
 window.addFile=()=>{if(!$('#fn').value.trim())return;S.files.unshift({name:$('#fn').value,acc:+$('#fa').value,type:$('#ft').value});save();views[cur]()};
 window.addReport=()=>{if(!$('#rt').value.trim())return;S.reports.unshift({kind:$('#rk').value,title:$('#rt').value,body:$('#rb').value});save();views[cur]()};
 window.addPair=()=>{const c='TIM-'+Math.random().toString(36).slice(2,6).toUpperCase()+'-'+Math.random().toString(36).slice(2,6).toUpperCase();
- S.pairing.unshift({code:c,when:new Date().toLocaleString(S.settings.lang=='en'?'en-GB':'id-ID')});save();views[cur]()};
+ S.pairing.unshift({label:($('#pairName')||{}).value||'',code:c,when:new Date().toLocaleString(S.settings.lang=='en'?'en-GB':'id-ID')});save();views[cur]()};
 async function enc(txt){let k=localStorage.getItem('museteam-key');
  if(!k){const key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},true,['encrypt','decrypt']);
   k=btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.exportKey('raw',key))));localStorage.setItem('museteam-key',k)}

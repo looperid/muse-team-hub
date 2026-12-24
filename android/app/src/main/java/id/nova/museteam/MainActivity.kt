@@ -318,8 +318,28 @@ object SlotPool {
     }
 }
 
-open class AccountActivity : Activity() {
+open class AccountActivity : ComponentActivity() {
     private lateinit var wv: WebView
+    private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
+
+    // Choose File di panel akun (mis. unggah lampiran di muse.ai) juga
+    // harus bisa browsing berkas HP, sama seperti layar utama.
+    private val fileChooserLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()) { result ->
+        val callback = fileChooserCallback
+        fileChooserCallback = null
+        if (result.resultCode != RESULT_OK) {
+            callback?.onReceiveValue(null)
+            return@registerForActivityResult
+        }
+        val data = result.data
+        val uris = mutableListOf<Uri>()
+        data?.clipData?.let { clip ->
+            for (i in 0 until clip.itemCount) clip.getItemAt(i).uri?.let(uris::add)
+        }
+        if (uris.isEmpty()) data?.data?.let(uris::add)
+        callback?.onReceiveValue(if (uris.isEmpty()) null else uris.toTypedArray())
+    }
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -352,6 +372,29 @@ open class AccountActivity : Activity() {
         overlay.addView(retry)
 
         wv.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(
+                view: WebView?, callback: ValueCallback<Array<Uri>>?,
+                params: FileChooserParams?): Boolean {
+                fileChooserCallback?.onReceiveValue(null)
+                fileChooserCallback = callback
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "*/*"
+                    putExtra(Intent.EXTRA_ALLOW_MULTIPLE,
+                        params?.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
+                }
+                return try {
+                    fileChooserLauncher.launch(intent)
+                    true
+                } catch (e: Exception) {
+                    fileChooserCallback = null
+                    callback?.onReceiveValue(null)
+                    Toast.makeText(this@AccountActivity,
+                        "Pemilih berkas tidak tersedia / File picker unavailable",
+                        Toast.LENGTH_LONG).show()
+                    false
+                }
+            }
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
                 progress.isIndeterminate = false
                 progress.progress = newProgress
