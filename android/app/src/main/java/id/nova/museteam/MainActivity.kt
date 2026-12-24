@@ -345,7 +345,7 @@ open class AccountActivity : ComponentActivity() {
         } catch (e: Exception) {
             fileChooserCallback = null
             callback?.onReceiveValue(null)
-            Toast.makeText(this@MainActivity,
+            Toast.makeText(this@AccountActivity,
                 "Pemilih berkas tidak tersedia / File picker unavailable",
                 Toast.LENGTH_LONG).show()
             false
@@ -394,7 +394,7 @@ open class AccountActivity : ComponentActivity() {
                     .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
                 (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(req)
             } catch (e: Exception) {
-                Toast.makeText(this@MainActivity, "Unduhan gagal / Download failed",
+                Toast.makeText(this@AccountActivity, "Unduhan gagal / Download failed",
                     Toast.LENGTH_LONG).show()
             }
         }
