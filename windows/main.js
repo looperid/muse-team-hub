@@ -64,7 +64,7 @@ function buildMenu() {
     { label: 'Help', submenu: [
       { label: 'Muse Team Hub di GitHub',
         click: () => shell.openExternal('https://github.com/looperid/muse-team-hub') },
-      { label: 'Tentang / About v0.1.2', enabled: false }
+      { label: 'Tentang / About v0.1.3', enabled: false }
     ] }
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
