@@ -6,9 +6,40 @@
             <intent-filter><action android:name="android.intent.action.MAIN"/>
             <category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity>
-        <!-- Pool proses akun: tambah entri proses untuk akun aktif bersamaan
-             lebih banyak; jumlah akun terdaftar tidak dibatasi 15. -->
-        <activity android:name=".AccountActivity" android:process=":akun1" android:exported="false"/>
+        <!-- Pool 30 proses akun: hingga 30 akun aktif bersamaan, tiap akun
+             proses + WebView data-directory sendiri. Akun terdaftar tanpa
+             batas; akun tidur melepas slotnya untuk akun lain. Batas nyata
+             berikutnya adalah RAM perangkat. -->
+        <activity android:name=".AccountActivity1" android:process=":akun1" android:exported="false"/>
+        <activity android:name=".AccountActivity2" android:process=":akun2" android:exported="false"/>
+        <activity android:name=".AccountActivity3" android:process=":akun3" android:exported="false"/>
+        <activity android:name=".AccountActivity4" android:process=":akun4" android:exported="false"/>
+        <activity android:name=".AccountActivity5" android:process=":akun5" android:exported="false"/>
+        <activity android:name=".AccountActivity6" android:process=":akun6" android:exported="false"/>
+        <activity android:name=".AccountActivity7" android:process=":akun7" android:exported="false"/>
+        <activity android:name=".AccountActivity8" android:process=":akun8" android:exported="false"/>
+        <activity android:name=".AccountActivity9" android:process=":akun9" android:exported="false"/>
+        <activity android:name=".AccountActivity10" android:process=":akun10" android:exported="false"/>
+        <activity android:name=".AccountActivity11" android:process=":akun11" android:exported="false"/>
+        <activity android:name=".AccountActivity12" android:process=":akun12" android:exported="false"/>
+        <activity android:name=".AccountActivity13" android:process=":akun13" android:exported="false"/>
+        <activity android:name=".AccountActivity14" android:process=":akun14" android:exported="false"/>
+        <activity android:name=".AccountActivity15" android:process=":akun15" android:exported="false"/>
+        <activity android:name=".AccountActivity16" android:process=":akun16" android:exported="false"/>
+        <activity android:name=".AccountActivity17" android:process=":akun17" android:exported="false"/>
+        <activity android:name=".AccountActivity18" android:process=":akun18" android:exported="false"/>
+        <activity android:name=".AccountActivity19" android:process=":akun19" android:exported="false"/>
+        <activity android:name=".AccountActivity20" android:process=":akun20" android:exported="false"/>
+        <activity android:name=".AccountActivity21" android:process=":akun21" android:exported="false"/>
+        <activity android:name=".AccountActivity22" android:process=":akun22" android:exported="false"/>
+        <activity android:name=".AccountActivity23" android:process=":akun23" android:exported="false"/>
+        <activity android:name=".AccountActivity24" android:process=":akun24" android:exported="false"/>
+        <activity android:name=".AccountActivity25" android:process=":akun25" android:exported="false"/>
+        <activity android:name=".AccountActivity26" android:process=":akun26" android:exported="false"/>
+        <activity android:name=".AccountActivity27" android:process=":akun27" android:exported="false"/>
+        <activity android:name=".AccountActivity28" android:process=":akun28" android:exported="false"/>
+        <activity android:name=".AccountActivity29" android:process=":akun29" android:exported="false"/>
+        <activity android:name=".AccountActivity30" android:process=":akun30" android:exported="false"/>
         <service android:name=".TeamVpnService" android:permission="android.permission.BIND_VPN_SERVICE" android:exported="false">
             <intent-filter><action android:name="android.net.VpnService"/></intent-filter>
         </service>
