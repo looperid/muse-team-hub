@@ -7,10 +7,31 @@
 // Login manual oleh pengguna; tidak ada otomasi login/kirim/persetujuan.
 // VPN: proxy per akun via session.setProxy; tunnel dari .conf/.ovpn impor
 // pengguna butuh native helper. VPN tidak mengubah kuota akun.
-const { app, BrowserWindow, Menu, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, session, shell, dialog } = require('electron');
 const path = require('path');
 
 const accountWindows = new Map();
+// Ekspor/unduhan (blob JSON tim dsb.): tawarkan dialog simpan, bawaan folder
+// Download; tanpa ini Electron mengunduh diam-diam tanpa umpan balik.
+function hookDownloads(ses) {
+  if (ses.__museDownloadsHooked) return;
+  ses.__museDownloadsHooked = true;
+  ses.on('will-download', (event, item) => {
+    const win = BrowserWindow.getFocusedWindow();
+    const target = dialog.showSaveDialogSync(win || undefined, {
+      defaultPath: path.join(app.getPath('downloads'), item.getFilename()) });
+    if (!target) { item.cancel(); return; }
+    item.setSavePath(target);
+    item.once('done', (e, state) => {
+      if (win && !win.isDestroyed()) dialog.showMessageBox(win, {
+        type: state === 'completed' ? 'info' : 'error',
+        message: state === 'completed'
+          ? 'Ekspor tersimpan / Export saved: ' + target
+          : 'Ekspor gagal / Export failed' });
+    });
+  });
+}
+
 
 function errorPage(win, url) {
   const html = '<meta charset=utf-8><body style="font-family:sans-serif;padding:2em">' +
@@ -25,6 +46,7 @@ function openAccount(accountId, url) {
   const existing = accountWindows.get(id);
   if (existing && !existing.isDestroyed()) { existing.focus(); return existing; }
   const ses = session.fromPartition('persist:' + id);
+  hookDownloads(ses);
   const win = new BrowserWindow({ width: 1100, height: 800,
     title: 'Muse Team — ' + id, webPreferences: { session: ses } });
   accountWindows.set(id, win);
@@ -64,13 +86,14 @@ function buildMenu() {
     { label: 'Help', submenu: [
       { label: 'Muse Team Hub di GitHub',
         click: () => shell.openExternal('https://github.com/looperid/muse-team-hub') },
-      { label: 'Tentang / About v0.1.3', enabled: false }
+      { label: 'Tentang / About v0.1.4', enabled: false }
     ] }
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
 app.whenReady().then(() => {
+  hookDownloads(session.defaultSession);
   buildMenu();
   const main = new BrowserWindow({ width: 1200, height: 850, title: 'Muse Team Hub' });
   attachWindowOpenHandler(main);
