@@ -35,7 +35,7 @@ final class LoadState: ObservableObject {
     @Published var loadError: String?
 }
 
-final class WebCoordinator: NSObject, WKNavigationDelegate {
+class WebCoordinator: NSObject, WKNavigationDelegate {
     let state: LoadState
     init(_ state: LoadState) { self.state = state }
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
