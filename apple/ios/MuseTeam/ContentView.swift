@@ -126,7 +126,7 @@ struct TeamWebView: UIViewRepresentable {
     }
     func updateUIView(_ uiView: WKWebView, context: Context) {}
 
-    final class Coordinator: WebCoordinator, WKUIDelegate {
+    final class Coordinator: WebCoordinator {
         let parent: TeamWebView
         init(_ parent: TeamWebView) { self.parent = parent; super.init(parent.state) }
 
