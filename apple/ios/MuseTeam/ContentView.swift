@@ -2,7 +2,7 @@ import SwiftUI
 import WebKit
 import CryptoKit
 
-// Muse Team Hub iOS v0.1.2 — kerangka orisinal SwiftUI + WKWebView.
+// Muse Team Hub iOS v0.1.4 — kerangka orisinal SwiftUI + WKWebView.
 // Layar utama memuat UI tim penuh dari bundle (web/index.html, sama dengan
 // prototipe web/Android/Windows/macOS). Tombol "buka panel" di UI web
 // memanggil window.open('https://muse.ai/#akun-<id>', 'akun-<id>'):
@@ -10,7 +10,7 @@ import CryptoKit
 // tidak diekspos WKWebView), lalu panel akun dibuka dengan
 // WKWebsiteDataStore per akun (iOS 17+; di bawahnya fallback .default()).
 // Login manual oleh pengguna; tanpa otomasi login/kirim/persetujuan.
-let museTeamVersion = "0.1.2"
+let museTeamVersion = "0.1.4"
 
 /// UUID stabil dari accountId agar data store akun yang sama selalu sama
 /// antar peluncuran (cookie/login awet per akun).
@@ -35,7 +35,7 @@ final class LoadState: ObservableObject {
     @Published var loadError: String?
 }
 
-class WebCoordinator: NSObject, WKNavigationDelegate {
+class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, WKScriptMessageHandler {
     let state: LoadState
     init(_ state: LoadState) { self.state = state }
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
@@ -51,6 +51,56 @@ class WebCoordinator: NSObject, WKNavigationDelegate {
                  withError error: Error) {
         state.isLoading = false; state.loadError = error.localizedDescription
     }
+    // Ekspor/unduhan (blob JSON tim): jadikan WKDownload, simpan ke Documents.
+    func webView(_ webView: WKWebView,
+                 decidePolicyFor navigationResponse: WKNavigationResponse,
+                 decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+        if navigationResponse.canShowMIMEType {
+            decisionHandler(.allow)
+        } else {
+            decisionHandler(.download)
+        }
+    }
+    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse,
+                 didBecome download: WKDownload) {
+        download.delegate = self
+    }
+    func download(_ download: WKDownload,
+                  decideDestinationUsing response: URLResponse,
+                  suggestedFilename: String,
+                  completionHandler: @escaping (URL?) -> Void) {
+        let docs = FileManager.default.urls(for: .documentDirectory,
+                                            in: .userDomainMask).first!
+        let dest = docs.appendingPathComponent(suggestedFilename)
+        try? FileManager.default.removeItem(at: dest)
+        completionHandler(dest)
+    }
+    func downloadDidFinish(_ download: WKDownload) {
+        state.loadError = "Ekspor tersimpan di Documents / Export saved to Documents"
+    }
+    // Jembatan ekspor JSON tim dari UI web -> Documents.
+    func userContentController(_ userContentController: WKUserContentController,
+                               didReceive message: WKScriptMessage) {
+        guard message.name == "saveExport",
+              let body = message.body as? [String: Any],
+              let b64 = body["base64"] as? String,
+              let data = Data(base64Encoded: b64) else {
+            state.loadError = "Ekspor gagal / Export failed"; return
+        }
+        let name = (body["fileName"] as? String) ?? "muse-team-data.json"
+        let docs = FileManager.default.urls(for: .documentDirectory,
+                                            in: .userDomainMask).first!
+        do {
+            try data.write(to: docs.appendingPathComponent(name))
+            state.loadError = "Ekspor tersimpan di Documents / Export saved to Documents"
+        } catch {
+            state.loadError = "Ekspor gagal / Export failed: \(error.localizedDescription)"
+        }
+    }
+    func download(_ download: WKDownload, didFailWithError error: Error,
+                  resumeData: Data?) {
+        state.loadError = "Ekspor gagal / Export failed: \(error.localizedDescription)"
+    }
 }
 
 struct TeamWebView: UIViewRepresentable {
@@ -61,6 +111,7 @@ struct TeamWebView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> WKWebView {
         let cfg = WKWebViewConfiguration()
+        cfg.userContentController.add(context.coordinator, name: "saveExport")
         cfg.websiteDataStore = .default()
         let wv = WKWebView(frame: .zero, configuration: cfg)
         wv.navigationDelegate = context.coordinator
@@ -107,6 +158,7 @@ struct AccountWebView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> WKWebView {
         let cfg = WKWebViewConfiguration()
+        cfg.userContentController.add(context.coordinator, name: "saveExport")
         if #available(iOS 17.0, *) {
             cfg.websiteDataStore = WKWebsiteDataStore(
                 forIdentifier: stableUUID(for: panel.id))
@@ -115,6 +167,10 @@ struct AccountWebView: UIViewRepresentable {
         }
         let wv = WKWebView(frame: .zero, configuration: cfg)
         wv.navigationDelegate = context.coordinator
+        // WKWebView menampilkan document picker bawaan untuk <input type=file>
+        // (impor .conf/.ovpn/.txt) tanpa delegate khusus; uiDelegate dipasang
+        // agar window.open dari panel akun tidak hilang diam-diam.
+        wv.uiDelegate = context.coordinator
         wv.load(URLRequest(url: panel.url))
         return wv
     }
