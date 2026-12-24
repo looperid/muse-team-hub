@@ -97,9 +97,60 @@ S.accounts??=[{id:1,name:'Winova (utama)',role:'Koordinator',pin:true,sleep:fals
  {id:3,name:'Akun Produksi 3',role:'GIS & Dashboard',pin:false,sleep:true,status:'Tidur',plan:'',used:0}];
 S.tasks??=[{id:1,title:'Contoh: bedah dashboard lalu tempa skill',acc:3,status:'Berjalan',chain:''},
  {id:2,title:'Contoh: paket konten minggu ini',acc:2,status:'Antre',chain:'Setelah tugas 1'}];
-S.skills??=[{name:'satellite-to-decision-webgis',desc:'Citra satelit → indikator → prioritas wilayah → simulasi intervensi',src:'Katalog orisinal',cat:'GIS & Peta',on:[1,3]},
- {name:'spatial-scenario-simulator',desc:'Simulator skenario tata ruang: ubah zonasi, hitung konsekuensi',src:'Katalog orisinal',cat:'GIS & Peta',on:[1,3]},
- {name:'bedah-adaptasi-skillforge',desc:'Bedah karya orang, ambil prinsipnya, tempa jadi skill kita',src:'Katalog orisinal',cat:'Metode',on:[1,2,3]}];
+const SKILL_CATALOG=[{name:'satellite-to-decision-webgis',desc:'Citra satelit → indikator → prioritas wilayah → simulasi intervensi',descEn:'Satellite imagery to indicators, area priority and intervention simulation',cat:'gis',builtin:true},
+ {name:'spatial-scenario-simulator',desc:'Simulator skenario tata ruang: ubah zonasi, hitung konsekuensi',descEn:'Spatial planning scenario simulator: change zoning, compute consequences',cat:'gis',builtin:true},
+ {name:'rest-atlas-arcgis',desc:'Enumerasi layanan REST ArcGIS, verifikasi layer dan unduh aman',descEn:'Enumerate ArcGIS REST services, verify layers and download safely',cat:'gis',builtin:true},
+ {name:'batas-administrasi-big',desc:'Ambil batas kecamatan/desa resmi dan cocokkan kode wilayah',descEn:'Fetch official district/village boundaries and match area codes',cat:'gis',builtin:true},
+ {name:'uhi-landsat-pipeline',desc:'Pipeline Landsat untuk panas permukaan, NDVI dan prioritas kelurahan',descEn:'Landsat pipeline for surface heat, NDVI and neighbourhood priority',cat:'gis',builtin:true},
+ {name:'digitasi-footprint-qa',desc:'Digitasi footprint bangunan dan audit silang jalan, air, runway',descEn:'Building footprint digitising and cross-audit against roads, water, runway',cat:'gis',builtin:true},
+ {name:'peta-cetak-resmi',desc:'Layout peta cetak resmi: legenda, skala, inset, kop dan utara',descEn:'Official print map layout: legend, scale, inset, header and north arrow',cat:'gis',builtin:true},
+ {name:'kkop-kebisingan-bandara',desc:'Analisis KKOP dan kontur kebisingan kawasan bandara',descEn:'Airport obstacle limitation surfaces and noise contour analysis',cat:'gis',builtin:true},
+ {name:'itbx-kesesuaian-kegiatan',desc:'Cek kesesuaian kegiatan terhadap matriks ITBX per subzona',descEn:'Check activity suitability against the ITBX matrix per subzone',cat:'gis',builtin:true},
+ {name:'deteksi-objek-ortofoto',desc:'Deteksi objek pada ortofoto dengan validasi akurasi lapangan',descEn:'Object detection on orthophotos with field accuracy validation',cat:'gis',builtin:true},
+ {name:'dashboard-keputusan-spasial',desc:'Dashboard keputusan spasial per kawasan dengan KPI dan skenario',descEn:'Per-area spatial decision dashboard with KPIs and scenarios',cat:'dashboard',builtin:true},
+ {name:'scene-3d-kawasan',desc:'Scene 3D kawasan dari footprint, terrain dan layer konteks',descEn:'Area 3D scene from footprints, terrain and context layers',cat:'dashboard',builtin:true},
+ {name:'katalog-layer-ukur',desc:'Katalog layer bersumber jelas plus alat ukur dan impor GeoJSON',descEn:'Clearly sourced layer catalog plus measure tools and GeoJSON import',cat:'dashboard',builtin:true},
+ {name:'basemap-gallery-adaptasi',desc:'Pilihan basemap berthumbnail dengan atribusi dan fallback aman',descEn:'Thumbnail basemap choices with attribution and safe fallback',cat:'dashboard',builtin:true},
+ {name:'panel-transparan-peta',desc:'Panel peta frosted transparan yang tidak menutupi isi peta',descEn:'Frosted transparent map panels that do not hide the map',cat:'dashboard',builtin:true},
+ {name:'dashboard-dwibahasa',desc:'Dashboard ID/EN dengan toggle bahasa dan format angka lokal',descEn:'ID/EN dashboard with language toggle and local number formats',cat:'dashboard',builtin:true},
+ {name:'qa-perangkat-nyata',desc:'QA dashboard di HP/laptop nyata: cache, tile, panel dan tombol',descEn:'Real-device dashboard QA: cache, tiles, panels and buttons',cat:'dashboard',builtin:true},
+ {name:'paket-clay-harian',desc:'Paket clay harian: naskah, prompt Flow, caption dan jadwal',descEn:'Daily clay package: script, Flow prompts, caption and schedule',cat:'content',builtin:true},
+ {name:'miniatur-asmr-shorts',desc:'Shorts miniatur ASMR berbasis gambar referensi',descEn:'Reference-image based miniature ASMR Shorts',cat:'content',builtin:true},
+ {name:'robot-generik-shorts',desc:'Seri robot generik tanpa merek, prompt dan pin komentar',descEn:'Unbranded generic robot series, prompts and pinned comments',cat:'content',builtin:true},
+ {name:'prompt-video-referensi',desc:'Prompt video yang mengacu gambar referensi agar mirip subjek',descEn:'Video prompts anchored to a reference image for subject likeness',cat:'content',builtin:true},
+ {name:'caption-siap-salin',desc:'Caption siap salin ID/EN untuk tiap kanal dan slot tayang',descEn:'Copy-ready ID/EN captions per channel and time slot',cat:'content',builtin:true},
+ {name:'jadwal-konten-mingguan',desc:'Rundown konten mingguan dan review performa kanal',descEn:'Weekly content rundown and channel performance review',cat:'content',builtin:true},
+ {name:'video-demo-produk',desc:'Video demo produk: naskah pendek dan lengkap, narasi jelas',descEn:'Product demo video: short and full scripts, clear narration',cat:'content',builtin:true},
+ {name:'thumbnail-judul-shorts',desc:'Judul dan thumbnail Shorts yang jujur dan menarik klik',descEn:'Honest, clickable Shorts titles and thumbnails',cat:'content',builtin:true},
+ {name:'ebook-qgis-ai-agent',desc:'Ebook QGIS dipandu agen AI: kerangka, bab dan sampul',descEn:'AI-agent-driven QGIS ebook: outline, chapters and cover',cat:'ebook',builtin:true},
+ {name:'buku-peta-3d-interaktif',desc:'Buku peta 3D interaktif untuk perencanaan wilayah',descEn:'Interactive 3D maps book for spatial planning',cat:'ebook',builtin:true},
+ {name:'paket-kdp-gumroad-lynk',desc:'Paket terbit KDP, Gumroad dan Lynk.id tanpa klaim berlebih',descEn:'KDP, Gumroad and Lynk.id publishing package without overclaiming',cat:'ebook',builtin:true},
+ {name:'harga-produk-digital',desc:'Riset harga dan tangga paket jasa/template yang masuk akal',descEn:'Price research and sensible service/template package ladder',cat:'ebook',builtin:true},
+ {name:'pengumuman-produk',desc:'Pengumuman produk multi-kanal siap salin, tautan terverifikasi',descEn:'Copy-ready multi-channel product announcements, verified links',cat:'ebook',builtin:true},
+ {name:'kit-balas-dm-lead',desc:'Kit balas DM lead: kualifikasi, demo dan tindak lanjut',descEn:'Lead DM reply kit: qualification, demo and follow-up',cat:'ebook',builtin:true},
+ {name:'bedah-adaptasi-skillforge',desc:'Bedah karya orang, ambil prinsipnya, tempa jadi skill kita',descEn:'Dissect others work, take the principles, forge our own skill',cat:'research',builtin:true},
+ {name:'bedah-repo-skill',desc:'Bedah repo: lisensi, keamanan, relevansi, copy-only bila disetujui',descEn:'Dissect repos: licence, safety, relevance, copy-only when approved',cat:'research',builtin:true},
+ {name:'verifikasi-fakta-angka',desc:'Verifikasi angka, tautan dan harga saat dipakai, tandai ragu',descEn:'Verify figures, links and prices at time of use, flag doubt',cat:'research',builtin:true},
+ {name:'riset-kompetitor-harga',desc:'Riset kompetitor dan harga terbit sebagai bahan keputusan',descEn:'Competitor and published-price research for decisions',cat:'research',builtin:true},
+ {name:'ringkasan-jurnal-metode',desc:'Ringkas jurnal/metode jadi langkah kerja yang bisa diuji',descEn:'Summarise journals/methods into testable working steps',cat:'research',builtin:true},
+ {name:'audit-aplikasi-web',desc:'Audit aplikasi web: alur, data, UX, kelemahan dan prinsip',descEn:'Web app audit: flow, data, UX, weaknesses and principles',cat:'research',builtin:true},
+ {name:'cv-jujur-tertarget',desc:'CV jujur tertarget, tandai belum terkonfirmasi, tanpa karangan',descEn:'Honest targeted CV, flag unconfirmed items, no fabrication',cat:'jobs',builtin:true},
+ {name:'surat-lamaran-spesifik',desc:'Surat lamaran spesifik per lowongan dan perusahaan',descEn:'Specific cover letter per vacancy and company',cat:'jobs',builtin:true},
+ {name:'bedah-lowongan-kecocokan',desc:'Bedah lowongan: kecocokan, celah, tenggat dan risiko',descEn:'Dissect vacancies: fit, gaps, deadline and risk',cat:'jobs',builtin:true},
+ {name:'negosiasi-fee-konsultan',desc:'Negosiasi fee konsultan berbasis angka nyata dan tertulis',descEn:'Consultant fee negotiation based on real figures, in writing',cat:'jobs',builtin:true},
+ {name:'latihan-artikulasi-gis',desc:'Latihan artikulasi pilihan tool GIS untuk sertifikasi',descEn:'GIS tool-choice articulation practice for certification',cat:'jobs',builtin:true},
+ {name:'delegasi-subagen-paralel',desc:'Delegasi subagen paralel dengan brief mandiri dan sintesis',descEn:'Parallel subagent delegation with self-contained briefs and synthesis',cat:'agents',builtin:true},
+ {name:'papan-tugas-tim',desc:'Papan tugas tim: penugasan, status dan rantai antar-akun',descEn:'Team task board: assignment, status and cross-account chains',cat:'agents',builtin:true},
+ {name:'pustaka-prompt-bersama',desc:'Pustaka prompt bersama agar akun tidak diajari satu-satu',descEn:'Shared prompt library so accounts are not taught one by one',cat:'agents',builtin:true},
+ {name:'memori-keputusan-tim',desc:'Catat keputusan, batas dan status menunggu secara ringkas',descEn:'Record decisions, boundaries and waiting status concisely',cat:'agents',builtin:true},
+ {name:'persetujuan-manual-aman',desc:'Persetujuan manual untuk kirim, publish dan tindakan keluar',descEn:'Manual approval for sends, publishing and outward actions',cat:'agents',builtin:true},
+ {name:'vpn-proxy-per-akun',desc:'Impor VPN .conf/.ovpn dan proxy per akun, simpan terenkripsi',descEn:'Import VPN .conf/.ovpn and per-account proxy, stored encrypted',cat:'agents',builtin:true}];
+S.skills??=[];
+if(S.skillCatalogV!==2){const catMap={'GIS & Peta':'gis','Metode':'research','Impor':'imported','Lainnya':'others'};
+ S.skills.forEach(k=>{k.cat=catMap[k.cat]||k.cat||'others';k.on??=[]});
+ for(const c of SKILL_CATALOG)if(!S.skills.some(k=>k.name==c.name))
+  S.skills.push({...c,src:'Katalog orisinal Nova–Winova',on:['satellite-to-decision-webgis','spatial-scenario-simulator'].includes(c.name)?[1,3]:c.name=='bedah-adaptasi-skillforge'?[1,2,3]:[]});
+ S.skillCatalogV=2}
 S.chat??=[{from:'Winova (utama)',text:'Selamat datang di Ruang Obrolan tim.'}];
 S.presets??=[{name:'Delegasi standar',text:'Tugas: …\nKonteks: …\nHasil yang diminta: …\nBatas: jangan kirim/publish tanpa persetujuan Nova.'},
  {name:'Ringkasan keputusan',text:'Ringkas materi berikut untuk pengambilan keputusan: …'}];
@@ -115,9 +166,34 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const accName=id=>(S.accounts.find(a=>a.id==id)||{}).name||'-';
 const accOpts=sel=>S.accounts.map(a=>`<option value="${a.id}" ${a.id==sel?'selected':''}>${esc(a.name)}</option>`).join('');
 const pkgNameOf=p=>p.builtin?((S.settings.lang=='en'?p.nameEn:p.nameId)||p.name||''):p.name;
-let edChain=-1,edStep='',edPkg=-1,ED='';
+let edChain=-1,edStep='',edPkg=-1,ED='',skillQ='',skillCat='';
 const edDel=(key,del)=>`<button class="mini" onclick="ED='${key}';views[cur]()">${t('edit')}</button><button class="mini" onclick="${del}">${t('del')}</button>`;
 const saveCancel=fn=>`<button class="mini" onclick="${fn}">${t('saveChanges')}</button><button class="mini" onclick="ED='';views[cur]()">${t('cancel')}</button>`;
+const catLabel=c=>t('cat_'+(c||'others'))||c;
+const skillDesc=k=>S.settings.lang=='en'?(k.descEn||k.desc):k.desc;
+const skillCats=()=>[...new Set(S.skills.map(k=>k.cat||'others'))];
+const skillFiltered=()=>S.skills.map((k,i)=>[k,i]).filter(([k])=>(!skillCat||(k.cat||'others')==skillCat)&&(!skillQ||(k.name+' '+k.desc+' '+(k.descEn||'')+' '+catLabel(k.cat)).toLowerCase().includes(skillQ.toLowerCase())));
+const skillTools=mode=>`<div class="card"><b>${S.skills.length} ${t('skillCount')}</b><br>
+ <input placeholder="${t('searchSkill')}" value="${esc(skillQ)}" oninput="skillQ=this.value;renderSkillList('${mode}')">
+ <select onchange="skillCat=this.value;views[cur]()"><option value="">${t('allCats')}</option>
+ ${skillCats().map(c=>`<option value="${esc(c)}" ${skillCat==c?'selected':''}>${esc(catLabel(c))} (${S.skills.filter(k=>(k.cat||'others')==c).length})</option>`).join('')}</select><br>
+ <label>${t('importSkill')}: <input type="file" accept=".md,.txt" multiple onchange="impSkill(this)"></label><br>
+ <input id="skn" placeholder="${t('skillName')}"><select id="skc">${['gis','dashboard','content','ebook','research','jobs','agents','others'].map(c=>`<option value="${c}">${catLabel(c)}</option>`).join('')}</select>
+ <input id="skd" placeholder="${t('skillDesc')}" size="34"><button class="act" onclick="addSkill()">${t('addSkill')}</button></div>
+ <div id="skillList"></div>`;
+const skillCard=(k,i,mode)=>ED=='skill-'+i
+ ?`<div class="card"><input id="e1" value="${esc(k.name)}"><select id="e2">${[...new Set([...skillCats(),'gis','dashboard','content','ebook','research','jobs','agents','imported','others'])].map(c=>`<option value="${esc(c)}" ${(k.cat||'others')==c?'selected':''}>${esc(catLabel(c))}</option>`).join('')}</select><br>
+ <textarea id="e3" rows="3" cols="60">${esc(k.desc)}</textarea><br>${saveCancel(`saveSkill(${i})`)}</div>`
+ :`<div class="card"><b>${esc(k.name)}</b> <span class="badge">${esc(catLabel(k.cat))}</span> <span class="badge">${esc(k.builtin?t('builtinSrc'):k.src||'')}</span><br>${esc(skillDesc(k))}<br>
+ <span class="sub">${t('activeIn')} ${k.on.map(accName).join(', ')||'-'}</span><br>
+ ${mode=='transfer'?S.accounts.map(a=>k.on.includes(a.id)
+  ?`<button class="mini" onclick="S.skills[${i}].on=S.skills[${i}].on.filter(x=>x!=${a.id});save();views[cur]()">${t('deactivateFrom')} ${esc(a.name)}</button>`
+  :`<button class="mini" onclick="S.skills[${i}].on.push(${a.id});save();views[cur]()">${t('activateTo')} ${esc(a.name)}</button>`).join('')
+ :S.accounts.map(a=>`<label><input type="checkbox" ${k.on.includes(a.id)?'checked':''} onchange="togSkill(${i},${a.id})"> ${esc(a.name)}</label>`).join(' ')}
+ <br>${edDel('skill-'+i,`delItem('skills',${i})`)}</div>`;
+window.renderSkillList=mode=>{const el=document.querySelector('#skillList');if(!el)return;
+ const list=skillFiltered();el.innerHTML=list.length?list.map(([k,i])=>skillCard(k,i,mode)).join(''):`<div class="card">${t('noSkill')}</div>`};
+
 /* ---------- i18n ---------- */
 const MENUS=[
  ['gMain',[['home','🏠'],['accounts','👥'],['sessions','🪟'],['chat','💬'],['decisions','⚖️'],['monitor','📡']]],
@@ -154,7 +230,7 @@ approved:'Disetujui Nova',rejected:'Ditolak Nova',
 monSub:'Status tiap akun. Persentase pemakaian dicatat manual dari panel akun (prototipe tidak membaca kuota server).',
 summary:'Ringkasan',needAtt:'perlu perhatian (≥80%)',pctLabel:'% terpakai:',
 skillSub:'Katalog skill orisinal Nova–Winova + impor milikmu. Aktifkan per akun agar tim tidak diajari satu-satu.',
-importSkill:'Impor SKILL.md',activeIn:'Aktif di:',others:'Lainnya',imported:'Impor',userImport:'Impor milik pengguna',
+importSkill:'Impor SKILL.md (bisa banyak sekaligus)',activeIn:'Aktif di:',others:'Lainnya',imported:'Impor',userImport:'Impor milik pengguna',searchSkill:'Cari skill…',allCats:'Semua kategori',addSkill:'+ Tambah skill',skillName:'Nama skill',skillDesc:'Deskripsi singkat',skillCatPh:'Kategori',cat_gis:'GIS & Peta',cat_dashboard:'Dashboard & WebGIS',cat_content:'Konten & Video',cat_ebook:'Ebook & Produk Digital',cat_research:'Riset & Data',cat_jobs:'Lamaran & Proyek',cat_agents:'Tim Agen & Metode',cat_imported:'Impor',cat_others:'Lainnya',noSkill:'Tidak ada skill yang cocok.',skillCount:'skill di katalog',importedN:'skill terimpor',builtinSrc:'Katalog orisinal Nova–Winova',
 mcpSub:'Papan catatan bersama agen: perintah, penugasan, dan status dalam satu tempat.',
 mcpConn:'Koneksi server catatan (opsional, milik sendiri)',mcpUrlPh:'https://server-catatan-kamu.example',agentKey:'Kunci agen',
 saveAddr:'Simpan alamat',mcpNote:'Tanpa server pun papan tugas lokal di bawah tetap jalan.',
@@ -253,7 +329,7 @@ approved:'Approved by Nova',rejected:'Rejected by Nova',
 monSub:'Status of each account. Usage percentage is noted manually from the account panel (the prototype does not read server quota).',
 summary:'Summary',needAtt:'need attention (≥80%)',pctLabel:'% used:',
 skillSub:'Original Nova–Winova skill catalog + your imports. Activate per account so the team is not taught one by one.',
-importSkill:'Import SKILL.md',activeIn:'Active on:',others:'Others',imported:'Imported',userImport:'User import',
+importSkill:'Import SKILL.md (multiple at once)',activeIn:'Active on:',others:'Others',imported:'Imported',userImport:'User import',searchSkill:'Search skills…',allCats:'All categories',addSkill:'+ Add skill',skillName:'Skill name',skillDesc:'Short description',skillCatPh:'Category',cat_gis:'GIS & Maps',cat_dashboard:'Dashboard & WebGIS',cat_content:'Content & Video',cat_ebook:'Ebooks & Digital Products',cat_research:'Research & Data',cat_jobs:'Jobs & Projects',cat_agents:'Agent Team & Methods',cat_imported:'Imported',cat_others:'Others',noSkill:'No matching skills.',skillCount:'skills in catalog',importedN:'skills imported',builtinSrc:'Original Nova–Winova catalog',
 mcpSub:'Shared agent board: commands, assignments, and status in one place.',
 mcpConn:'Note-server connection (optional, your own)',mcpUrlPh:'https://your-note-server.example',agentKey:'Agent key',
 saveAddr:'Save address',mcpNote:'The local task board below works without a server.',
@@ -412,16 +488,7 @@ monitor(){const used=S.accounts.filter(a=>a.used);
  <br><span class="sub">${esc(a.role)}${a.plan?' · '+esc(a.plan):''}</span>
  <div class="bar"><i style="width:${Math.min(100,a.used||0)}%"></i></div>
  <label class="sub">${t('pctLabel')} <input type="number" min="0" max="100" value="${a.used||0}" style="width:70px" onchange="setUsed(${a.id},this.value)"></label></div>`).join('')},
-skills(){const cats=[...new Set(S.skills.map(k=>k.cat||t('others')))];
- M.innerHTML=head('skills',t('skillSub'))
- +`<div class="card"><label>${t('importSkill')}: <input type="file" accept=".md,.txt" onchange="impSkill(this)"></label></div>`
- +cats.map(c=>`<h3>${esc(c)}</h3>`+S.skills.map((k,i)=>(k.cat||t('others'))==c?(ED=='skill-'+i
- ?`<div class="card"><input id="e1" value="${esc(k.name)}"><input id="e2" value="${esc(k.cat||'')}" placeholder="Kategori/Category"><br>
- <textarea id="e3" rows="3" cols="60">${esc(k.desc)}</textarea><br>${saveCancel(`saveSkill(${i})`)}</div>`
- :`<div class="card"><b>${esc(k.name)}</b>
- <span class="badge">${esc(k.src)}</span><br>${esc(k.desc)}<br><span class="sub">${t('activeIn')}</span>
- ${S.accounts.map(a=>`<label><input type="checkbox" ${k.on.includes(a.id)?'checked':''} onchange="togSkill(${i},${a.id})"> ${esc(a.name)}</label>`).join(' ')}<br>
- ${edDel('skill-'+i,`delItem('skills',${i})`)}</div>`):'').join('')).join('')},
+skills(){M.innerHTML=head('skills',t('skillSub'))+skillTools('skills');renderSkillList('skills')},
 mcp(){M.innerHTML=head('mcp',t('mcpSub'))
  +`<div class="card"><b>${t('mcpConn')}</b><br>
  <input id="mcpUrl" placeholder="${t('mcpUrlPh')}" size="38" value="${esc(S.settings.mcpUrl||'')}">
@@ -493,11 +560,7 @@ schedules(){M.innerHTML=head('schedules',t('schedSub'))
  ${saveCancel(`saveSched(${i})`)}</div>`
  :`<div class="card"><b>${esc(s.title)}</b><br><span class="sub">${esc(s.when)} → ${esc(accName(s.acc))}</span><br>
  ${edDel('sched-'+i,`delItem('schedules',${i})`)}</div>`).join('')||`<p class="sub">${t('noSched')}</p>`)},
-transfer(){M.innerHTML=head('transfer',t('transferSub'))
- +S.skills.map((k,i)=>`<div class="card"><b>${esc(k.name)}</b><br><span class="sub">${t('activeIn')} ${k.on.map(accName).join(', ')||'-'}</span><br>
- ${S.accounts.map(a=>k.on.includes(a.id)
- ?`<button class="mini" onclick="S.skills[${i}].on=S.skills[${i}].on.filter(x=>x!=${a.id});save();views[cur]()">${t('deactivateFrom')} ${esc(a.name)}</button>`
- :`<button class="mini" onclick="S.skills[${i}].on.push(${a.id});save();views[cur]()">${t('activateTo')} ${esc(a.name)}</button>`).join('')}</div>`).join('')},
+transfer(){M.innerHTML=head('transfer',t('transferSub'))+skillTools('transfer');renderSkillList('transfer')},
 ai(){M.innerHTML=head('ai',t('aiSub'))
  +`<div class="card">${['Gemini','ChatGPT','Claude','DeepSeek'].map(p=>`<button class="mini" onclick="document.querySelector('#aip').value='${p}'">${p}</button>`).join('')}<br>
  <input id="aip" placeholder="${t('provider')}"><input id="ain" placeholder="${t('labelName')}"><input id="aim" placeholder="${t('model')}">
@@ -636,10 +699,17 @@ window.addTask=()=>{const x=$('#tt').value.trim();if(!x)return;
  S.tasks.push({id:Math.max(0,...S.tasks.map(y=>y.id))+1,title:x,acc:+$('#ta').value,status:'Antre',chain:$('#tc').value});save();views[cur]()};
 window.setTask=(id,s)=>{S.tasks.find(x=>x.id==id).status=s;save();views[cur]()};
 window.togSkill=(i,id)=>{const k=S.skills[i];k.on=k.on.includes(id)?k.on.filter(x=>x!=id):[...k.on,id];save()};
-window.impSkill=async inp=>{const f=inp.files[0];if(!f)return;const txt=await f.text();
- const name=(txt.match(/^name:\s*(.+)$/m)||[])[1]||f.name.replace(/\.md$/,'');
- const desc=(txt.match(/^description:\s*(.+)$/m)||[])[1]||txt.split('\n').find(l=>l.trim()&&!l.startsWith('#'))||t('userImport');
- S.skills.push({name:name.trim(),desc:desc.trim().slice(0,220),src:t('userImport'),cat:t('imported'),on:S.accounts.map(a=>a.id)});save();views[cur]()};
+window.addSkill=()=>{const n=$('#skn').value.trim();if(!n)return alert(t('fillRequired'));
+ S.skills.unshift({name:n,desc:$('#skd').value.trim(),cat:$('#skc').value,src:t('userImport'),on:[]});save();views[cur]()};
+window.impSkill=async inp=>{const files=[...inp.files];if(!files.length)return;let added=0;
+ for(const f of files){const txt=await f.text();
+  const name=((txt.match(/^name:\s*(.+)$/m)||[])[1]||f.name.replace(/\.(md|txt)$/i,'')).trim();
+  if(S.skills.some(k=>k.name.toLowerCase()==name.toLowerCase()))continue;
+  const desc=((txt.match(/^description:\s*(.+)$/m)||[])[1]||txt.split('\n').find(l=>l.trim()&&!l.startsWith('#')&&!l.startsWith('---'))||t('userImport')).trim();
+  const catRaw=((txt.match(/^(?:category|kategori):\s*(.+)$/mi)||[])[1]||'').trim().toLowerCase();
+  const cat=['gis','dashboard','content','ebook','research','jobs','agents'].find(c=>catRaw.includes(c))||'imported';
+  S.skills.push({name,desc:desc.slice(0,220),src:t('userImport'),cat,on:S.accounts.map(a=>a.id)});added++}
+ save();views[cur]();alert(added+' '+t('importedN'))};
 window.sendChat=()=>{const x=$('#ct').value.trim();if(!x)return;S.chat.push({from:$('#cf').value,text:x});save();views[cur]()};
 window.bcast=()=>{const x=$('#bt').value.trim();if(!x)return;
  const to=[...document.querySelectorAll('.bacc:checked')].map(y=>+y.value);
