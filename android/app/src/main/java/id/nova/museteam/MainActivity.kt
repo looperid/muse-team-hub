@@ -186,8 +186,7 @@ open class AccountActivity : Activity() {
                     progress.visibility = View.GONE
                     status.visibility = View.VISIBLE
                     status.text = "Gagal memuat muse.ai. Periksa koneksi internet/VPN, lalu coba lagi." +
-                        (error?.description?.let { "
-($it)" } ?: "")
+                        (error?.description?.let { " ($it)" } ?: "")
                     retry.visibility = View.VISIBLE
                 }
             }
