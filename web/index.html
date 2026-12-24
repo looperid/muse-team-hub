@@ -334,7 +334,7 @@ const accCard=a=>`<div class="card"><b>${a.pin?'📌 ':''}${esc(a.name)}</b>
  <span class="badge ${a.sleep?'sleep':''}">${a.sleep?t('sleeping'):stMap(a.status)}</span><br>
  <span class="sub">${esc(a.role)}${a.plan?' · '+esc(a.plan):''}</span>
  ${a.used?`<div class="bar"><i style="width:${Math.min(100,a.used)}%"></i></div><span class="sub">${a.used}${t('usedManual')}</span>`:''}<br>
- <button class="mini" onclick="window.open('https://muse.ai','_blank')">${t('openPanel')}</button>
+ <button class="mini" onclick="window.open('https://muse.ai/#akun-'+${a.id},'akun-'+${a.id})">${t('openPanel')}</button>
  <button class="mini" onclick="go('accounts')">${t('manage')}</button></div>`;
 const views={
 home(){M.innerHTML=head('home',t('homeSub')(S.accounts.length))
@@ -351,7 +351,7 @@ accounts(){M.innerHTML=head('accounts',t('accSub'))
  <button class="act" onclick="addAcc()">${t('addAccount')}</button></div>
  <div class="grid">${[...S.accounts].sort((a,b)=>b.pin-a.pin).map(a=>`<div class="card"><b>${a.pin?'📌 ':''}${esc(a.name)}</b>
  <span class="badge ${a.sleep?'sleep':''}">${a.sleep?t('sleeping'):stMap(a.status)}</span><br><span class="sub">${esc(a.role)}</span><br>
- <button class="mini" onclick="window.open('https://muse.ai','_blank')">${t('openAccPanel')}</button>
+ <button class="mini" onclick="window.open('https://muse.ai/#akun-'+${a.id},'akun-'+${a.id})">${t('openAccPanel')}</button>
  <button class="mini" onclick="tog(${a.id},'pin')">${a.pin?t('unpin'):t('pin')}</button>
  <button class="mini" onclick="tog(${a.id},'sleep')">${a.sleep?t('wake'):t('sleep')}</button>
  <button class="mini" onclick="delAcc(${a.id})">${t('del')}</button></div>`).join('')}</div>`},
