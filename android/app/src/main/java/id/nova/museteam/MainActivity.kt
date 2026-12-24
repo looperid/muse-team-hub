@@ -10,6 +10,13 @@ package id.nova.museteam
 // Login dilakukan pengguna sendiri; aplikasi TIDAK mengotomasi login/kirim/
 // persetujuan atas nama akun.
 import android.app.Activity
+import android.app.DownloadManager
+import android.content.ContentValues
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import android.util.Base64
+import android.webkit.URLUtil
 import android.content.Intent
 import android.content.Context
 import android.os.Bundle
@@ -21,10 +28,50 @@ import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.net.Uri
+import android.webkit.ValueCallback
+import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
 import android.widget.*
 
-class MainActivity : Activity() {
+class MainActivity : ComponentActivity() {
     private lateinit var wv: WebView
+    private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
+    private var pendingExport: Pair<ByteArray, String>? = null
+
+    // Android 9 (API 28) belum punya MediaStore Downloads: pengguna memilih
+    // lokasi simpan lewat SAF CreateDocument.
+    private val createDocumentLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()) { result ->
+        val pending = pendingExport; pendingExport = null
+        val uri = result.data?.data
+        if (result.resultCode != RESULT_OK || uri == null || pending == null) {
+            if (pending != null) toastExport(false)
+            return@registerForActivityResult
+        }
+        toastExport(try {
+            contentResolver.openOutputStream(uri)?.use { it.write(pending.first) } != null
+        } catch (e: Exception) { false })
+    }
+
+    // WebView tidak membuka pemilih berkas sendiri: hasil ACTION_OPEN_DOCUMENT
+    // diteruskan ke <input type=file> (impor .conf/.ovpn/.txt, skill, data).
+    private val fileChooserLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()) { result ->
+        val callback = fileChooserCallback
+        fileChooserCallback = null
+        if (result.resultCode != RESULT_OK) {
+            callback?.onReceiveValue(null)
+            return@registerForActivityResult
+        }
+        val data = result.data
+        val uris = mutableListOf<Uri>()
+        data?.clipData?.let { clip ->
+            for (i in 0 until clip.itemCount) clip.getItemAt(i).uri?.let(uris::add)
+        }
+        if (uris.isEmpty()) data?.data?.let(uris::add)
+        callback?.onReceiveValue(if (uris.isEmpty()) null else uris.toTypedArray())
+    }
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -32,13 +79,92 @@ class MainActivity : Activity() {
         wv.settings.javaScriptEnabled = true
         wv.settings.domStorageEnabled = true
         wv.webViewClient = WebViewClient()
-        wv.webChromeClient = WebChromeClient()
+        wv.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(
+                view: WebView?, callback: ValueCallback<Array<Uri>>?,
+                params: FileChooserParams?): Boolean {
+                fileChooserCallback?.onReceiveValue(null)
+                fileChooserCallback = callback
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    // Ekstensi .conf/.ovpn sering tidak punya MIME terdaftar di
+                    // Android; */* menjaga berkas tetap bisa
+                    // dipilih, validasi isi dilakukan UI web.
+                    type = "*/*"
+                    // Jangan batasi EXTRA_MIME_TYPES: provider berkas memberi
+                    // MIME tak konsisten untuk .conf/.ovpn sehingga berkas bisa
+                    // tampil abu-abu; isi berkas divalidasi UI web setelah dipilih.
+                    putExtra(Intent.EXTRA_ALLOW_MULTIPLE,
+                        params?.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
+                }
+                return try {
+                    fileChooserLauncher.launch(intent)
+                    true
+                } catch (e: Exception) {
+                    fileChooserCallback = null
+                    callback?.onReceiveValue(null)
+                    Toast.makeText(this@MainActivity,
+                        "Pemilih berkas tidak tersedia / File picker unavailable",
+                        Toast.LENGTH_LONG).show()
+                    false
+                }
+            }
+        }
         // Tombol "buka panel" di UI web memanggil window.open(muse.ai):
         // arahkan ke AccountActivity slot proses terpisah, bukan jendela kosong.
         wv.addJavascriptInterface(object {
             @JavascriptInterface
-            fun openAccount(accountId: String) {
+            private fun toastExport(ok: Boolean) {
+        Toast.makeText(this,
+            if (ok) "Ekspor tersimpan di folder Download / Export saved to Downloads"
+            else "Ekspor gagal disimpan / Export could not be saved",
+            Toast.LENGTH_LONG).show()
+    }
+
+    private fun saveToDownloads(bytes: ByteArray, fileName: String, mimeType: String) {
+        if (bytes.isEmpty()) { toastExport(false); return }
+        val safeName = fileName.substringAfterLast('/').ifBlank { "muse-team-data.json" }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, safeName)
+                put(MediaStore.Downloads.MIME_TYPE, mimeType.ifBlank { "application/octet-stream" })
+                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                put(MediaStore.Downloads.IS_PENDING, 1)
+            }
+            val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            if (uri == null) { toastExport(false); return }
+            val ok = try {
+                contentResolver.openOutputStream(uri)?.use { it.write(bytes) } != null
+            } catch (e: Exception) { false }
+            if (ok) {
+                values.clear(); values.put(MediaStore.Downloads.IS_PENDING, 0)
+                contentResolver.update(uri, values, null, null)
+            } else contentResolver.delete(uri, null, null)
+            toastExport(ok)
+        } else {
+            pendingExport = bytes to safeName
+            try {
+                createDocumentLauncher.launch(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = mimeType.ifBlank { "application/octet-stream" }
+                    putExtra(Intent.EXTRA_TITLE, safeName)
+                })
+            } catch (e: Exception) { pendingExport = null; toastExport(false) }
+        }
+    }
+
+    fun openAccount(accountId: String) {
                 runOnUiThread { this@MainActivity.openAccount(accountId) }
+            }
+            // Ekspor JSON tim dari UI web (blob tidak bisa diunduh WebView).
+            @JavascriptInterface
+            fun saveExport(base64: String, fileName: String, mimeType: String) {
+                runOnUiThread {
+                    try {
+                        saveToDownloads(Base64.decode(base64, Base64.DEFAULT),
+                            fileName, mimeType)
+                    } catch (e: Exception) { toastExport(false) }
+                }
             }
         }, "AndroidTeam")
         wv.webViewClient = object : WebViewClient() {
@@ -49,6 +175,31 @@ class MainActivity : Activity() {
                     "return null;};", null)
             }
         }
+        // Unduhan lain: blob/data diambil isinya lewat fetch di halaman lalu
+        // dikirim ke jembatan saveExport; http(s) diserahkan ke DownloadManager.
+        wv.setDownloadListener { url, _, contentDisposition, mimeType, _ ->
+            val name = URLUtil.guessFileName(url, contentDisposition, mimeType)
+            when {
+                url.startsWith("blob:") || url.startsWith("data:") ->
+                    wv.evaluateJavascript(
+                        "(async()=>{try{const r=await fetch(" + org.json.JSONObject.quote(url) +
+                        ");const buf=new Uint8Array(await r.arrayBuffer());let bin='';" +
+                        "buf.forEach(c=>bin+=String.fromCharCode(c));" +
+                        "AndroidTeam.saveExport(btoa(bin)," + org.json.JSONObject.quote(name) +
+                        "," + org.json.JSONObject.quote(mimeType ?: "application/octet-stream") +
+                        ")}catch(e){AndroidTeam.saveExport('','','')}})()", null)
+                url.startsWith("http") -> try {
+                    val req = DownloadManager.Request(Uri.parse(url))
+                        .setNotificationVisibility(
+                            DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                        .setDestinationInExternalPublicDir(
+                            Environment.DIRECTORY_DOWNLOADS, name)
+                    (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(req)
+                    toastExport(true)
+                } catch (e: Exception) { toastExport(false) }
+                else -> toastExport(false)
+            }
+        }
         wv.loadUrl("file:///android_asset/web/index.html")
         setContentView(wv)
     }
@@ -57,6 +208,45 @@ class MainActivity : Activity() {
     override fun onBackPressed() {
         if (::wv.isInitialized && wv.canGoBack()) wv.goBack()
         else super.onBackPressed()
+    }
+
+    private fun toastExport(ok: Boolean) {
+        Toast.makeText(this,
+            if (ok) "Ekspor tersimpan di folder Download / Export saved to Downloads"
+            else "Ekspor gagal disimpan / Export could not be saved",
+            Toast.LENGTH_LONG).show()
+    }
+
+    private fun saveToDownloads(bytes: ByteArray, fileName: String, mimeType: String) {
+        if (bytes.isEmpty()) { toastExport(false); return }
+        val safeName = fileName.substringAfterLast('/').ifBlank { "muse-team-data.json" }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, safeName)
+                put(MediaStore.Downloads.MIME_TYPE, mimeType.ifBlank { "application/octet-stream" })
+                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                put(MediaStore.Downloads.IS_PENDING, 1)
+            }
+            val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            if (uri == null) { toastExport(false); return }
+            val ok = try {
+                contentResolver.openOutputStream(uri)?.use { it.write(bytes) } != null
+            } catch (e: Exception) { false }
+            if (ok) {
+                values.clear(); values.put(MediaStore.Downloads.IS_PENDING, 0)
+                contentResolver.update(uri, values, null, null)
+            } else contentResolver.delete(uri, null, null)
+            toastExport(ok)
+        } else {
+            pendingExport = bytes to safeName
+            try {
+                createDocumentLauncher.launch(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = mimeType.ifBlank { "application/octet-stream" }
+                    putExtra(Intent.EXTRA_TITLE, safeName)
+                })
+            } catch (e: Exception) { pendingExport = null; toastExport(false) }
+        }
     }
 
     fun openAccount(accountId: String) {
@@ -186,7 +376,7 @@ open class AccountActivity : Activity() {
                     progress.visibility = View.GONE
                     status.visibility = View.VISIBLE
                     status.text = "Gagal memuat muse.ai. Periksa koneksi internet/VPN, lalu coba lagi." +
-                        (error?.description?.let { " ($it)" } ?: "")
+                        (error?.description?.let { "\n($it)" } ?: "")
                     retry.visibility = View.VISIBLE
                 }
             }
