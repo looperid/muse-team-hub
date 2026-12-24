@@ -7,7 +7,11 @@ struct AccountWebView: UIViewRepresentable {
     let accountId: String
     func makeUIView(context: Context) -> WKWebView {
         let cfg = WKWebViewConfiguration()
-        cfg.websiteDataStore = WKWebsiteDataStore(forIdentifier: UUID(uuidString: accountId) ?? UUID())
+        if #available(iOS 17.0, *) {
+            cfg.websiteDataStore = WKWebsiteDataStore(forIdentifier: UUID(uuidString: accountId) ?? UUID())
+        } else {
+            cfg.websiteDataStore = .default()
+        }
         let wv = WKWebView(frame: .zero, configuration: cfg)
         wv.load(URLRequest(url: URL(string: "https://muse.ai")!))
         return wv
