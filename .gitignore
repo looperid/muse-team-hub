@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.apk
+*.exe
+*.dmg
+.gradle/
+build/
+local.properties
+*.ovpn
+*.conf
+.env
+.DS_Store

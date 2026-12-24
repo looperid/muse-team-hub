@@ -1,0 +1,13 @@
+name: iOS simulator (no signing)
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile Swift sources for simulator (syntax/type check)
+        run: |
+          xcrun -sdk iphonesimulator swiftc -typecheck \
+            -target arm64-apple-ios16.0-simulator \
+            apple/ios/MuseTeam/*.swift
+# Build device/TestFlight butuh Apple Developer + signing (langkah Nova).

@@ -1,0 +1,16 @@
+name: macOS dmg (unsigned)
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: macos-latest
+    defaults: {run: {working-directory: apple/macos}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '20'}
+      - run: npm install
+      - run: npm run dist:mac
+      - uses: actions/upload-artifact@v4
+        with: {name: muse-team-macos-unsigned, path: apple/macos/dist/*.dmg}
+# Catatan: dmg unsigned; Gatekeeper akan memperingatkan. Klik kanan > Open,
+# atau signing/notarization dengan Apple Developer ID milik Nova.

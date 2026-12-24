@@ -1,0 +1,5 @@
+plugins{id 'com.android.application';id 'org.jetbrains.kotlin.android'}
+android{namespace 'id.nova.museteam';compileSdk 34
+defaultConfig{applicationId 'id.nova.museteam';minSdk 28;targetSdk 34;versionCode 1;versionName '0.1.0'}
+buildTypes{debug{};release{minifyEnabled false}}}
+dependencies{}
