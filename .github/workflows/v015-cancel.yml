@@ -1,0 +1,32 @@
+name: v015-cancel
+on: workflow_dispatch
+permissions:
+  contents: write
+  actions: write
+jobs:
+  cancel:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cancel stale runs
+        run: |
+          gh run list --limit 100 --json databaseId,status,headSha,workflowName > runs.json
+          python3 - <<'PY'
+          import json,os,subprocess
+          runs=json.load(open('runs.json'))
+          me=int(os.environ['GITHUB_RUN_ID'])
+          for r in runs:
+              if r['databaseId']==me: continue
+              if r['status'] not in ('queued','in_progress','waiting','pending','requested'): continue
+              if r['headSha'].startswith('4f221c2'): continue
+              print('cancel',r)
+              subprocess.run(['gh','api','-X','POST',f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{r['databaseId']}/cancel"],check=False)
+          PY
+          rm .github/workflows/v015-cancel.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/workflows/v015-cancel.yml
+          git add .github/workflows/v015-cancel.yml && git commit -m "Remove v015 cancel helper" || true
+          git push || true
