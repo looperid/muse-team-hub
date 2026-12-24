@@ -594,8 +594,21 @@ window.impVpn=async inp=>{const f=inp.files[0];if(!f)return;const txt=await f.te
 window.addVpnPaste=async()=>{const txt=$('#vconf').value;if(!txt.trim())return;
  const meta=parseVpn(txt);if(!meta)return alert(t('vpnUnknown'));
  S.vpn.push({name:$('#vname').value||'Config',...meta,on:false,conf:await enc(txt)});save();views[cur]()};
-window.exportData=()=>{const b=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});
- const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='muse-team-data.json';a.click()};
+window.exportData=async()=>{const txt=JSON.stringify(S,null,2);
+ // Android WebView tidak mengunduh blob URL sendiri: kirim isi ekspor ke
+ // jembatan native untuk disimpan ke folder Download.
+ if(window.AndroidTeam&&AndroidTeam.saveExport){
+   const bytes=new TextEncoder().encode(txt);let bin='';
+   bytes.forEach(c=>bin+=String.fromCharCode(c));
+   AndroidTeam.saveExport(btoa(bin),'muse-team-data.json','application/json');return}
+ if(window.webkit&&webkit.messageHandlers&&webkit.messageHandlers.saveExport){
+   const bytes=new TextEncoder().encode(txt);let bin='';
+   bytes.forEach(c=>bin+=String.fromCharCode(c));
+   webkit.messageHandlers.saveExport.postMessage(
+     {base64:btoa(bin),fileName:'muse-team-data.json'});return}
+ const b=new Blob([txt],{type:'application/json'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='muse-team-data.json';a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
 window.impData=async inp=>{const f=inp.files[0];if(!f)return;
  try{S=JSON.parse(await f.text());save();location.reload()}catch(e){alert(t('invalidFile'))}};
 window.applyTheme=()=>document.body.classList.toggle('light',S.settings.theme=='Terang');
