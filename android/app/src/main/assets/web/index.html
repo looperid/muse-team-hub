@@ -104,12 +104,18 @@ S.chat??=[{from:'Winova (utama)',text:'Selamat datang di Ruang Obrolan tim.'}];
 S.presets??=[{name:'Delegasi standar',text:'Tugas: …\nKonteks: …\nHasil yang diminta: …\nBatas: jangan kirim/publish tanpa persetujuan Nova.'},
  {name:'Ringkasan keputusan',text:'Ringkas materi berikut untuk pengambilan keputusan: …'}];
 for(const k of['schedules','broadcasts','vpn','notes','stock','files','decisions','chains','ai','keys','reports','pairing'])S[k]??=[];
+const PKG_FEATS=['skills','broadcast','chains','transfer','stock','keybank','vpn','mcp','analytics','presets','schedules','ai'];
+const builtinPkg=()=>({id:1,builtin:true,name:'Paket Tim Nova–Winova',nameId:'Paket Tim Nova–Winova',
+ nameEn:'Nova–Winova Team Package',limit:0,features:[...PKG_FEATS]});
+if(!Array.isArray(S.packages))S.packages=[builtinPkg()];
+else if(!S.packages.some(p=>p.builtin))S.packages.unshift(builtinPkg());
 S.proxy??={};S.settings??={theme:'Gelap',lang:'id',notify:false};
 const save=()=>localStorage.setItem('museteam',JSON.stringify(S));
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const accName=id=>(S.accounts.find(a=>a.id==id)||{}).name||'-';
 const accOpts=sel=>S.accounts.map(a=>`<option value="${a.id}" ${a.id==sel?'selected':''}>${esc(a.name)}</option>`).join('');
-let edChain=-1,edStep='';
+const pkgNameOf=p=>p.builtin?((S.settings.lang=='en'?p.nameEn:p.nameId)||p.name||''):p.name;
+let edChain=-1,edStep='',edPkg=-1;
 /* ---------- i18n ---------- */
 const MENUS=[
  ['gMain',[['home','🏠'],['accounts','👥'],['sessions','🪟'],['chat','💬'],['decisions','⚖️'],['monitor','📡']]],
@@ -172,9 +178,12 @@ vpnSub:'Impor konfigurasi WireGuard (.conf) / OpenVPN (.ovpn) / proxy per akun.'
 vpnWarn:'Prototipe web: konfigurasi tersimpan terenkripsi lokal (AES-GCM); tunnel asli di aplikasi native (Android VpnService — satu VPN sistem aktif, VPN lain yang menyala otomatis dilewati trafik; Windows WireGuard per aplikasi). VPN tidak menjamin akses wilayah/fitur dan tidak mengubah kuota/limit akun.',
 impConf:'Impor WireGuard .conf / OpenVPN .ovpn',orPaste:'Atau tempel isi .conf / .ovpn:',serverName:'Nama server/config',saveWg:'Simpan konfigurasi VPN',vpnType:'Jenis',vpnRemote:'Server remote',vpnProto:'Protokol',vpnCipher:'Cipher',vpnAuth:'Autentikasi',vpnLogin:'login pengguna/sandi',vpnCert:'sertifikat/kunci tertanam (tersimpan terenkripsi, tidak ditampilkan)',vpnUnknown:'Berkas tidak dikenali sebagai WireGuard .conf atau OpenVPN .ovpn',
 chosenActive:'Dipilih aktif (prototipe)',inactive:'Nonaktif',endpoint:'Endpoint',choose:'Pilih',proxyPerAcc:'Proxy per akun',
-pkgSub:'Aplikasi tim kita: semua fitur terbuka untuk Nova, tanpa slot berbayar dan tanpa batas 15 akun.',
+pkgSub:'Kelola paket tim kita: tambah, ubah, dan hapus paket. Semua fitur terbuka untuk Nova, tanpa slot berbayar dan tanpa batas 15 akun.',
 pkgName:'Paket Tim Nova–Winova',pkgBody:'Akun tak terbatas · Skill, Broadcast, Rantai Tugas, Transfer Skill, Stok Konten, Bank API Key — semua aktif.',
 pkgNote:'Batas yang tetap berlaku adalah kuota/limit tiap akun Muse itu sendiri.',
+pkgAdd:'+ Tambah paket',pkgNamePh:'Nama paket',pkgLimit:'Batas akun',pkgLimitPh:'Batas akun (0 = tak terbatas)',
+pkgUnlimited:'Akun tak terbatas',pkgFeatures:'Fitur',pkgBuiltin:'Bawaan',pkgNoFeat:'Tidak ada fitur dipilih',
+fillPkgName:'Isi nama paket',delPkgQ:'Hapus paket ini?',
 anaSub:'Aktivitas tim di perangkat ini.',accWord:'Akun',taskWord:'Tugas',finished:'selesai',runningW:'berjalan',queuedW:'antre',
 chatMsgs:'Pesan ruang obrolan',bcSaved:'Broadcast tersimpan',skillCat:'Skill katalog',vpnProfiles:'Profil VPN',tasksPerAcc:'Tugas per akun',
 stockSub:'Stok item konten tim, tanpa batas jumlah.',titleWord:'Judul',contentBody:'Isi konten',addStock:'+ Tambah stok',
@@ -211,6 +220,7 @@ chains:'Langkah berurutan antar-akun; hasil tiap langkah diteruskan manual oleh 
 transfer:'Aktifkan skill yang sama ke akun lain dari katalog kita.',
 ai:'Daftar penyedia AI lain dengan API key milik sendiri; kunci tersimpan terenkripsi lokal.',
 vpn:'Impor konfigurasi WireGuard (.conf) / OpenVPN (.ovpn) / proxy. Ringkasan aman hanya server/protokol/cipher; sertifikat & kunci tidak ditampilkan. Tunnel asli di aplikasi native; VPN tidak mengubah kuota/limit akun.',
+package:'Daftar paket tim tersimpan lokal: tambah paket (nama, batas akun, fitur), edit/ubah, dan hapus dengan konfirmasi. Paket bawaan Nova–Winova tetap ada dan bisa diedit.',
 approval:'Pengganti Auto Approve: persetujuan penting selalu manual oleh Nova.',
 keybank:'Simpan API key berlabel, terenkripsi lokal. Jangan bagikan berkas ekspor berisi kunci.'}},
 en:{gMain:'MAIN MENU',gTeam:'TEAMWORK',gTools:'TOOLS',gSystem:'SYSTEM',
@@ -267,9 +277,12 @@ vpnSub:'Import WireGuard (.conf) / OpenVPN (.ovpn) / proxy configuration per acc
 vpnWarn:'Web prototype: configurations are stored locally encrypted (AES-GCM); the real tunnel runs in the native app (Android VpnService — one active system VPN, traffic automatically passes through another running VPN; Windows per-app WireGuard). A VPN does not guarantee region/feature access and does not change account quota/limits.',
 impConf:'Import WireGuard .conf / OpenVPN .ovpn',orPaste:'Or paste the .conf / .ovpn content:',serverName:'Server/config name',saveWg:'Save VPN configuration',vpnType:'Type',vpnRemote:'Remote server',vpnProto:'Protocol',vpnCipher:'Cipher',vpnAuth:'Authentication',vpnLogin:'username/password sign-in',vpnCert:'embedded certificate/key (stored encrypted, never shown)',vpnUnknown:'File not recognised as a WireGuard .conf or OpenVPN .ovpn',
 chosenActive:'Selected active (prototype)',inactive:'Inactive',endpoint:'Endpoint',choose:'Select',proxyPerAcc:'Proxy per account',
-pkgSub:'Our team app: all features open for Nova, no paid slots and no 15-account limit.',
+pkgSub:'Manage our team packages: add, edit, and delete packages. All features open for Nova, no paid slots and no 15-account limit.',
 pkgName:'Nova–Winova Team Package',pkgBody:'Unlimited accounts · Skills, Broadcast, Task Chains, Transfer Skills, Content Stock, API Key Bank — all active.',
 pkgNote:'The limits that still apply are each Muse account\u2019s own quota/limits.',
+pkgAdd:'+ Add package',pkgNamePh:'Package name',pkgLimit:'Account limit',pkgLimitPh:'Account limit (0 = unlimited)',
+pkgUnlimited:'Unlimited accounts',pkgFeatures:'Features',pkgBuiltin:'Built-in',pkgNoFeat:'No features selected',
+fillPkgName:'Enter a package name',delPkgQ:'Delete this package?',
 anaSub:'Team activity on this device.',accWord:'Accounts',taskWord:'Tasks',finished:'done',runningW:'running',queuedW:'queued',
 chatMsgs:'Chat room messages',bcSaved:'Saved broadcasts',skillCat:'Catalog skills',vpnProfiles:'VPN profiles',tasksPerAcc:'Tasks per account',
 stockSub:'Team content stock, no quantity limit.',titleWord:'Title',contentBody:'Content',addStock:'+ Add stock',
@@ -306,6 +319,7 @@ chains:'Sequential steps across accounts; each result is forwarded manually by N
 transfer:'Activate the same skill on other accounts from our catalog.',
 ai:'List of other AI providers with your own API key; keys stored locally encrypted.',
 vpn:'Import WireGuard (.conf) / OpenVPN (.ovpn) / proxy configuration. Safe summary shows server/protocol/cipher only; certificates & keys are never shown. Real tunnel in the native app; a VPN does not change account quota/limits.',
+package:'Locally stored team package list: add a package (name, account limit, features), edit it, and delete it with confirmation. The built-in Nova–Winova package always remains and can be edited.',
 approval:'Replacement for Auto Approve: important approvals are always manual by Nova.',
 keybank:'Store labeled API keys, locally encrypted. Never share an export file containing keys.'}}};
 const t=k=>L[S.settings.lang]?.[k]??L.id[k]??k;
@@ -466,9 +480,24 @@ vpn(){M.innerHTML=head('vpn',t('vpnSub'))
  <button class="mini" onclick="S.vpn.splice(${i},1);save();views[cur]()">${t('del')}</button></div>`).join('')
  +`<div class="card"><b>${t('proxyPerAcc')}</b>${S.accounts.map(a=>`<p>${esc(a.name)}:
  <input placeholder="http://host:port / socks5://…" value="${esc(S.proxy[a.id]||'')}" onchange="S.proxy[${a.id}]=this.value;save()"></p>`).join('')}</div>`},
-package(){M.innerHTML=head('package',t('pkgSub'))
- +`<div class="card hero"><b>${t('pkgName')}</b><br>${t('pkgBody')}<br>
- <span class="sub">${t('pkgNote')}</span></div>`},
+package(){const featBoxes=(cls,sel)=>PKG_FEATS.map(f=>`<label><input type="checkbox" class="${cls}" value="${f}" ${sel.includes(f)?'checked':''}> ${t(f)}</label>`).join(' ');
+ M.innerHTML=head('package',t('pkgSub'))
+ +`<div class="card"><input id="pkn" placeholder="${t('pkgNamePh')}" size="30">
+ <input id="pkl" type="number" min="0" step="1" placeholder="${t('pkgLimitPh')}" style="width:210px"><br>
+ <span class="sub">${t('pkgFeatures')}:</span><br>${featBoxes('pkgFeat',PKG_FEATS)}<br>
+ <button class="act" onclick="addPkg()">${t('pkgAdd')}</button></div>`
+ +S.packages.map((p,i)=>`<div class="card ${p.builtin?'hero':''}">${edPkg===i
+ ?`<input id="pknEdit" value="${esc(pkgNameOf(p))}" size="30">
+ <input id="pklEdit" type="number" min="0" step="1" value="${p.limit||0}" style="width:210px"><br>
+ <span class="sub">${t('pkgFeatures')}:</span><br>${featBoxes('pkgFeatEdit',p.features||[])}<br>
+ <button class="mini" onclick="saveEditPkg(${i})">${t('saveChanges')}</button>
+ <button class="mini" onclick="edPkg=-1;views[cur]()">${t('cancel')}</button>`
+ :`<b>${esc(pkgNameOf(p))}</b>${p.builtin?` <span class="badge">${t('pkgBuiltin')}</span>`:''}<br>
+ ${p.limit>0?`${t('pkgLimit')}: ${p.limit}`:t('pkgUnlimited')}<br>
+ <span class="sub">${t('pkgFeatures')}: ${(p.features||[]).length?(p.features||[]).map(f=>'✓ '+t(f)).join(' · '):t('pkgNoFeat')}</span>
+ ${p.builtin?`<br><span class="sub">${t('pkgNote')}</span>`:''}<br>
+ <button class="mini" onclick="edPkg=${i};views[cur]()">${t('edit')}</button>
+ ${p.builtin?'':`<button class="mini" onclick="delPkg(${i})">${t('del')}</button>`}`}</div>`).join('')},
 analytics(){const by=s=>S.tasks.filter(x=>x.status==s).length;
  M.innerHTML=head('analytics',t('anaSub'))
  +`<div class="grid"><div class="card"><div class="big">${S.accounts.length}</div>${t('accWord')} (${S.accounts.filter(a=>!a.sleep).length} ${t('active')})</div>
@@ -566,6 +595,16 @@ window.saveEditChain=i=>{const x=$('#chnEdit').value.trim();if(!x)return;S.chain
 window.delChain=i=>{if(confirm(t('delChainQ'))){S.chains.splice(i,1);edChain=-1;edStep='';save();views[cur]()}};
 window.saveEditStep=(i,j)=>{const x=$('#cstEdit').value.trim();if(!x)return;S.chains[i].steps[j].text=x;S.chains[i].steps[j].acc=+$('#csaEdit').value;edStep='';save();views[cur]()};
 window.delStep=(i,j)=>{if(confirm(t('delStepQ'))){S.chains[i].steps.splice(j,1);edStep='';save();views[cur]()}};
+window.addPkg=()=>{const n=$('#pkn').value.trim();if(!n)return alert(t('fillPkgName'));
+ S.packages.push({id:Date.now(),name:n,limit:Math.max(0,parseInt($('#pkl').value)||0),
+ features:[...document.querySelectorAll('.pkgFeat:checked')].map(x=>x.value)});save();views[cur]()};
+window.saveEditPkg=i=>{const n=$('#pknEdit').value.trim();if(!n)return alert(t('fillPkgName'));
+ const p=S.packages[i];p.name=n;if(p.builtin){if(S.settings.lang=='en')p.nameEn=n;else p.nameId=n}
+ p.limit=Math.max(0,parseInt($('#pklEdit').value)||0);
+ p.features=[...document.querySelectorAll('.pkgFeatEdit:checked')].map(x=>x.value);
+ edPkg=-1;save();views[cur]()};
+window.delPkg=i=>{if(S.packages[i].builtin)return;
+ if(confirm(t('delPkgQ'))){S.packages.splice(i,1);edPkg=-1;save();views[cur]()}};
 window.addStock=()=>{if(!$('#st').value.trim())return;S.stock.unshift({title:$('#st').value,body:$('#sb').value,status:'Draft'});save();views[cur]()};
 window.addFile=()=>{if(!$('#fn').value.trim())return;S.files.unshift({name:$('#fn').value,acc:+$('#fa').value,type:$('#ft').value});save();views[cur]()};
 window.addReport=()=>{if(!$('#rt').value.trim())return;S.reports.unshift({kind:$('#rk').value,title:$('#rt').value,body:$('#rb').value});save();views[cur]()};
