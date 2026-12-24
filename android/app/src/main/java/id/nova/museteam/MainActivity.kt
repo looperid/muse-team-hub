@@ -13,28 +13,50 @@ import android.app.Activity
 import android.content.Intent
 import android.content.Context
 import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.*
 
 class MainActivity : Activity() {
+    private lateinit var wv: WebView
+
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        val menus = listOf("Akun Tim","MCP / Papan Tugas","Skill","Ruang Obrolan",
-            "Broadcast","Preset Prompt","Jadwal Kirim","Analitik","VPN & Proxy","Pengaturan")
-        val list = ListView(this)
-        list.adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, menus)
-        list.setOnItemClickListener { _,_,i,_ ->
-            if (menus[i]=="Akun Tim") openAccount("akun-utama")
-            else Toast.makeText(this, menus[i]+" — lihat prototipe web", Toast.LENGTH_SHORT).show()
+        wv = WebView(this)
+        wv.settings.javaScriptEnabled = true
+        wv.settings.domStorageEnabled = true
+        wv.webViewClient = WebViewClient()
+        wv.webChromeClient = WebChromeClient()
+        // Tombol "buka panel" di UI web memanggil window.open(muse.ai):
+        // arahkan ke AccountActivity slot proses terpisah, bukan jendela kosong.
+        wv.addJavascriptInterface(object {
+            @JavascriptInterface
+            fun openAccount(accountId: String) {
+                runOnUiThread { this@MainActivity.openAccount(accountId) }
+            }
+        }, "AndroidTeam")
+        wv.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView?, url: String?) {
+                view?.evaluateJavascript(
+                    "window.open=function(u,n){if(u&&u.indexOf('muse.ai')>=0)" +
+                    "{var f=(u.split('#')[1]||'');AndroidTeam.openAccount(n&&n!='_blank'?n:(f.indexOf('akun-')==0?f:'akun-utama'));return null;}" +
+                    "return null;};", null)
+            }
         }
-        list.setOnItemLongClickListener { _,_,i,_ ->
-            if (menus[i]=="Akun Tim") {
-                SlotPool.release(this, "akun-utama")
-                Toast.makeText(this, "Akun utama tidur, slot dilepas", Toast.LENGTH_SHORT).show()
-                true
-            } else false
-        }
-        setContentView(list)
+        wv.loadUrl("file:///android_asset/web/index.html")
+        setContentView(wv)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (::wv.isInitialized && wv.canGoBack()) wv.goBack()
+        else super.onBackPressed()
     }
 
     fun openAccount(accountId: String) {
@@ -107,15 +129,83 @@ object SlotPool {
 }
 
 open class AccountActivity : Activity() {
+    private lateinit var wv: WebView
+
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         val id = intent.getStringExtra("accountId") ?: "akun-utama"
         WebView.setDataDirectorySuffix(id) // isolasi cookie/storage per akun
-        val wv = WebView(this)
+        wv = WebView(this)
         wv.settings.javaScriptEnabled = true
         wv.settings.domStorageEnabled = true
+
+        val progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+        progress.isIndeterminate = true
+        val status = TextView(this)
+        status.gravity = Gravity.CENTER
+        status.text = "Memuat muse.ai…"
+        val retry = Button(this)
+        retry.text = "Coba lagi"
+        retry.visibility = View.GONE
+        retry.setOnClickListener {
+            retry.visibility = View.GONE
+            status.visibility = View.VISIBLE
+            status.text = "Memuat muse.ai…"
+            progress.visibility = View.VISIBLE
+            wv.reload()
+        }
+        val overlay = LinearLayout(this)
+        overlay.orientation = LinearLayout.VERTICAL
+        overlay.gravity = Gravity.CENTER
+        overlay.addView(progress)
+        overlay.addView(status)
+        overlay.addView(retry)
+
+        wv.webChromeClient = object : WebChromeClient() {
+            override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                progress.isIndeterminate = false
+                progress.progress = newProgress
+                if (newProgress >= 100) progress.visibility = View.GONE
+            }
+        }
+        wv.webViewClient = object : WebViewClient() {
+            override fun onPageStarted(view: WebView?, url: String?,
+                                       favicon: android.graphics.Bitmap?) {
+                progress.visibility = View.VISIBLE
+                status.visibility = View.VISIBLE
+                status.text = "Memuat muse.ai…"
+                retry.visibility = View.GONE
+            }
+            override fun onPageFinished(view: WebView?, url: String?) {
+                progress.visibility = View.GONE
+                status.visibility = View.GONE
+            }
+            override fun onReceivedError(view: WebView?, request: WebResourceRequest?,
+                                         error: WebResourceError?) {
+                if (request?.isForMainFrame == true) {
+                    progress.visibility = View.GONE
+                    status.visibility = View.VISIBLE
+                    status.text = "Gagal memuat muse.ai. Periksa koneksi internet/VPN, lalu coba lagi." +
+                        (error?.description?.let { " ($it)" } ?: "")
+                    retry.visibility = View.VISIBLE
+                }
+            }
+        }
+
+        val root = FrameLayout(this)
+        root.addView(wv, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        root.addView(overlay, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.TOP))
         wv.loadUrl("https://muse.ai") // login manual oleh pengguna
-        setContentView(wv)
+        setContentView(root)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (::wv.isInitialized && wv.canGoBack()) wv.goBack()
+        else super.onBackPressed()
     }
 }
 
