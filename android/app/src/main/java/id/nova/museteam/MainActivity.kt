@@ -121,7 +121,7 @@ class MainActivity : ComponentActivity() {
         wv.addJavascriptInterface(object {
             @JavascriptInterface
             private fun toastExport(ok: Boolean) {
-        Toast.makeText(this,
+        Toast.makeText(this@MainActivity,
             if (ok) "Ekspor tersimpan di folder Download / Export saved to Downloads"
             else "Ekspor gagal disimpan / Export could not be saved",
             Toast.LENGTH_LONG).show()
@@ -217,7 +217,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun toastExport(ok: Boolean) {
-        Toast.makeText(this,
+        Toast.makeText(this@MainActivity,
             if (ok) "Ekspor tersimpan di folder Download / Export saved to Downloads"
             else "Ekspor gagal disimpan / Export could not be saved",
             Toast.LENGTH_LONG).show()
@@ -258,7 +258,7 @@ class MainActivity : ComponentActivity() {
     fun openAccount(accountId: String) {
         val slot = SlotPool.acquire(this, accountId)
         if (slot == null) {
-            Toast.makeText(this, "30 slot akun aktif penuh — tidurkan akun lain dulu",
+            Toast.makeText(this@MainActivity, "30 slot akun aktif penuh — tidurkan akun lain dulu",
                 Toast.LENGTH_LONG).show()
             return
         }
@@ -345,7 +345,7 @@ open class AccountActivity : ComponentActivity() {
         } catch (e: Exception) {
             fileChooserCallback = null
             callback?.onReceiveValue(null)
-            Toast.makeText(this,
+            Toast.makeText(this@MainActivity,
                 "Pemilih berkas tidak tersedia / File picker unavailable",
                 Toast.LENGTH_LONG).show()
             false
@@ -394,7 +394,7 @@ open class AccountActivity : ComponentActivity() {
                     .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
                 (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(req)
             } catch (e: Exception) {
-                Toast.makeText(this, "Unduhan gagal / Download failed",
+                Toast.makeText(this@MainActivity, "Unduhan gagal / Download failed",
                     Toast.LENGTH_LONG).show()
             }
         }
