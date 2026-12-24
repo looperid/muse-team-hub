@@ -1,20 +1,20 @@
 # Muse Team Hub — Aplikasi Tim Muse Nova–Winova
 
 Aplikasi tim orisinal untuk membuka banyak akun Muse aktif bersamaan
-(tanpa batas 15 akun), papan tugas/MCP, menu Skill, ruang obrolan,
+(Android: hingga 30 akun aktif bersamaan lewat pool 30 proses; akun terdaftar tanpa batas, batas nyata RAM perangkat), papan tugas/MCP, menu Skill, ruang obrolan,
 broadcast, preset prompt, jadwal kirim, analitik, dan VPN & proxy
 (impor konfigurasi WireGuard `.conf` / OpenVPN `.ovpn` milik pengguna).
 Dwibahasa Indonesia–Inggris, side menu penuh setinggi jendela.
 
 *Original team app to keep many Muse accounts active side by side
-(no 15-account limit), with a task board/MCP, Skill menu, chat room,
+(Android: up to 30 accounts active at once via a 30-process pool; unlimited registered accounts, real limit is device RAM), with a task board/MCP, Skill menu, chat room,
 broadcast, prompt presets, scheduling, analytics, and VPN & proxy
 (import your own WireGuard `.conf` / OpenVPN `.ovpn`). Bilingual
 Indonesian–English, full-height side menu.*
 
 ## Platform
 - `web/` — prototipe web, buka `web/index.html` di browser.
-- `android/` — Kotlin, WebView multi-proses per akun + VpnService.
+- `android/` — Kotlin, pool 30 proses WebView per akun (`:akun1`..`:akun30`, slot konsisten per accountId, akun tidur melepas slot) + VpnService.
   Build APK debug: GitHub Actions `android.yml`.
 - `windows/` — Electron, session partition per akun. Installer:
   Actions `windows.yml`.
