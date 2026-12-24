@@ -5,6 +5,7 @@
 // VPN: tunnel WireGuard per aplikasi dari .conf impor pengguna (native helper),
 // atau proxy per akun via session.setProxy. VPN tidak mengubah kuota akun.
 const { app, BrowserWindow, session } = require('electron');
+const path = require('path');
 
 function openAccount(account) {
   const ses = session.fromPartition(`persist:akun-${account.id}`);
@@ -17,9 +18,9 @@ function openAccount(account) {
 
 app.whenReady().then(() => {
   // Menu tim (Akun, Papan Tugas, Skill, Obrolan, Broadcast, Preset, Jadwal,
-  // Analitik, VPN, Pengaturan) dimuat dari ../../web/index.html sebagai jendela utama;
+  // Analitik, VPN, Pengaturan) dimuat dari web/index.html (terpaket di dalam aplikasi) sebagai jendela utama;
   // panel akun dibuka lewat openAccount() per akun terdaftar.
   const main = new BrowserWindow({ width: 1200, height: 850, title: 'Muse Team' });
-  main.loadFile('../../web/index.html');
+  main.loadFile(path.join(__dirname, 'web', 'index.html'));
 });
 module.exports = { openAccount };
