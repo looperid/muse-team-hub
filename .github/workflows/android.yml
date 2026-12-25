@@ -9,9 +9,10 @@ jobs:
         with: {distribution: temurin, java-version: '17'}
       - uses: gradle/actions/setup-gradle@v4
         with: {gradle-version: '8.9'}
+      - name: Keystore tetap (bila secret ada)
+        env: {KS: "${{ secrets.MUSETEAM_KEYSTORE_B64 }}"}
+        run: |
+          if [ -n "$KS" ]; then echo "$KS" | base64 -d > ~/.android/debug.keystore; mkdir -p ~/.android; echo "$KS" | base64 -d > ~/.android/debug.keystore; echo "keystore tetap dipakai"; else echo "secret belum ada, debug keystore runner"; fi
       - run: gradle -p android assembleDebug
-      - run: |
-          version=$(sed -n "s/.*versionName[[:space:]]*['\"]\([^'\"]*\)['\"].*/\1/p" android/app/build.gradle | head -n 1)
-          mv android/app/build/outputs/apk/debug/app-debug.apk "android/app/build/outputs/apk/debug/Muse-Team-Hub-${version}.apk"
       - uses: actions/upload-artifact@v4
-        with: {name: muse-team-android-debug, path: android/app/build/outputs/apk/debug/Muse-Team-Hub-*.apk}
+        with: {name: muse-team-android-debug, path: android/app/build/outputs/apk/debug/*.apk}
