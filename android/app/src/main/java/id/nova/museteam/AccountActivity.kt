@@ -15,6 +15,12 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebResourceResponse
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
@@ -36,6 +42,7 @@ import androidx.core.content.ContextCompat
 import androidx.webkit.ProxyConfig
 import androidx.webkit.ProxyController
 import androidx.webkit.WebViewFeature
+import androidx.webkit.WebSettingsCompat
 import org.json.JSONObject
 import org.json.JSONTokener
 import java.util.concurrent.Executors
@@ -44,6 +51,10 @@ open class AccountActivity : ComponentActivity() {
     private lateinit var accountId: String
     private lateinit var tabBar: LinearLayout
     private lateinit var contentBox: FrameLayout
+    private lateinit var progressBar: ProgressBar
+    private lateinit var errorBox: LinearLayout
+    private lateinit var errorText: TextView
+    private lateinit var statusText: TextView
     private val handler = Handler(Looper.getMainLooper())
 
     private class Tab(val label: String, val webView: WebView, val button: Button)
@@ -86,6 +97,15 @@ open class AccountActivity : ComponentActivity() {
     // ---------- konfigurasi WebView akun ----------
     @Suppress("DEPRECATION")
     private fun configure(view: WebView) {
+        // v0.2.2 anti-layar-hitam: latar putih + matikan force/algorithmic
+        // dark (tema gelap membuat muse.ai dirender hitam total di sebagian
+        // perangkat), akselerasi hardware, zoom teks normal.
+        view.setBackgroundColor(Color.WHITE)
+        view.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.FORCE_DARK))
+            WebSettingsCompat.setForceDark(view.settings, WebSettingsCompat.FORCE_DARK_OFF)
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING))
+            WebSettingsCompat.setAlgorithmicDarkeningAllowed(view.settings, false)
         view.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -101,6 +121,9 @@ open class AccountActivity : ComponentActivity() {
             loadWithOverviewMode = true
             builtInZoomControls = true
             displayZoomControls = false
+            textZoom = 100
+            layoutAlgorithm = WebSettings.LayoutAlgorithm.NORMAL
+            offscreenPreRaster = true
             userAgentString = userAgentString
                 .replace("; wv)", ")")
                 .replace("Version/4.0 ", "")
@@ -136,7 +159,12 @@ open class AccountActivity : ComponentActivity() {
             return try { startActivity(Intent(Intent.ACTION_VIEW, uri)); true }
             catch (e: Exception) { true }
         }
+        override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+            if (isMain) { progressBar.visibility = View.VISIBLE; errorBox.visibility = View.GONE
+                statusText.text = "Memuat muse.ai…" }
+        }
         override fun onPageFinished(view: WebView?, url: String?) {
+            if (isMain) { progressBar.visibility = View.GONE; statusText.text = "muse.ai" }
             CookieManager.getInstance().flush()
             if (isMain && view != null && (url?.contains("muse.ai") == true)) {
                 mainLoaded = true
@@ -148,15 +176,38 @@ open class AccountActivity : ComponentActivity() {
         override fun onReceivedError(view: WebView?, request: WebResourceRequest?,
                                      error: WebResourceError?) {
             if (isMain && request?.isForMainFrame == true) {
-                Toast.makeText(this@AccountActivity,
-                    "Gagal memuat muse.ai. Periksa koneksi/VPN lalu coba lagi." +
-                        (error?.description?.let { "\n($it)" } ?: ""),
-                    Toast.LENGTH_LONG).show()
+                showError("Gagal memuat muse.ai. Periksa koneksi/VPN lalu coba lagi." +
+                    (error?.description?.let { "\n($it)" } ?: ""))
             }
+        }
+        override fun onReceivedHttpError(view: WebView?, request: WebResourceRequest?,
+                                         response: WebResourceResponse?) {
+            if (isMain && request?.isForMainFrame == true && (response?.statusCode ?: 0) >= 500)
+                showError("Server muse.ai bermasalah (HTTP ${response?.statusCode}). Coba muat ulang.")
+        }
+        override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
+            // Renderer crash: jangan biarkan layar hitam; tampilkan pemulihan.
+            if (isMain) showError("Proses tampilan berhenti. Tekan Muat ulang untuk memulihkan panel akun.")
+            return true
+        }
+    }
+
+    private fun showError(message: String) {
+        runOnUiThread {
+            progressBar.visibility = View.GONE
+            errorText.text = message
+            errorBox.visibility = View.VISIBLE
+            statusText.text = "Tidak termuat"
         }
     }
 
     private fun chromeClient(): WebChromeClient = object : WebChromeClient() {
+        override fun onProgressChanged(view: WebView?, newProgress: Int) {
+            if (view === tabs.firstOrNull()?.webView) {
+                progressBar.progress = newProgress
+                progressBar.visibility = if (newProgress in 1..99) View.VISIBLE else View.GONE
+            }
+        }
         override fun onShowFileChooser(view: WebView?, callback: ValueCallback<Array<Uri>>?,
                                        params: FileChooserParams?): Boolean {
             fileChooserCallback?.onReceiveValue(null)
@@ -412,20 +463,107 @@ open class AccountActivity : ComponentActivity() {
         WebView.setDataDirectorySuffix(accountId) // isolasi cookie/storage per akun
         readDecisionExtra(intent)
 
-        tabBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val tabScroll = HorizontalScrollView(this).apply { addView(tabBar) }
-        contentBox = FrameLayout(this)
-        val root = LinearLayout(this).apply {
+        // Header menyerupai aplikasi Muse: avatar inisial, nama akun,
+        // status, tombol kembali + muat ulang. Latar terang (anti hitam).
+        val dp = resources.displayMetrics.density
+        fun px(v: Int) = (v * dp).toInt()
+        val avatar = TextView(this).apply {
+            text = accountId.removePrefix("akun-").take(1).uppercase().ifBlank { "M" }
+            setTextColor(Color.WHITE); textSize = 18f; typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL; setColor(Color.rgb(13, 148, 136)) }
+            layoutParams = LinearLayout.LayoutParams(px(42), px(42))
+        }
+        val titleBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(tabScroll, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            addView(contentBox, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            addView(TextView(this@AccountActivity).apply {
+                text = accountId.replaceFirstChar { it.uppercase() }
+                setTextColor(Color.rgb(17, 24, 39)); textSize = 17f
+                typeface = Typeface.DEFAULT_BOLD })
+            statusText = TextView(this@AccountActivity).apply {
+                text = "muse.ai"; setTextColor(Color.rgb(107, 114, 128)); textSize = 12f }
+            addView(statusText)
+        }
+        fun headerButton(label: String, action: () -> Unit) = Button(this).apply {
+            text = label; setTextColor(Color.rgb(17, 24, 39))
+            setBackgroundColor(Color.TRANSPARENT); textSize = 18f
+            layoutParams = LinearLayout.LayoutParams(px(48), px(48))
+            setOnClickListener { action() }
+        }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(Color.WHITE); setPadding(px(12), px(8), px(4), px(8))
+            addView(avatar)
+            addView(Space(this@AccountActivity).apply {
+                layoutParams = LinearLayout.LayoutParams(px(10), 1) })
+            addView(titleBox)
+            addView(headerButton("‹") { onBackPressed() })
+            addView(headerButton("⟳") {
+                errorBox.visibility = View.GONE
+                tabs.getOrNull(activeTab)?.webView?.reload() })
+        }
+        progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100; visibility = View.GONE }
+        tabBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; setBackgroundColor(Color.WHITE) }
+        val tabScroll = HorizontalScrollView(this).apply {
+            setBackgroundColor(Color.WHITE); addView(tabBar) }
+        contentBox = FrameLayout(this).apply { setBackgroundColor(Color.WHITE) }
+        // Overlay kesalahan: pesan jelas + muat ulang + hapus cache
+        // (cookie login TIDAK dihapus).
+        errorText = TextView(this).apply {
+            setTextColor(Color.rgb(55, 65, 81)); textSize = 15f; gravity = Gravity.CENTER }
+        errorBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            setBackgroundColor(Color.WHITE); setPadding(px(32), px(32), px(32), px(32))
+            visibility = View.GONE
+            addView(TextView(this@AccountActivity).apply {
+                text = "Panel akun tidak termuat"; textSize = 19f
+                typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
+                setTextColor(Color.rgb(17, 24, 39)) })
+            addView(errorText)
+            addView(Button(this@AccountActivity).apply {
+                text = "Muat ulang"
+                setOnClickListener {
+                    errorBox.visibility = View.GONE
+                    tabs.firstOrNull()?.webView?.loadUrl("https://muse.ai") } })
+            addView(Button(this@AccountActivity).apply {
+                text = "Hapus cache lalu muat ulang"
+                setOnClickListener {
+                    errorBox.visibility = View.GONE
+                    tabs.forEach { it.webView.clearCache(true) }
+                    tabs.firstOrNull()?.webView?.loadUrl("https://muse.ai") } })
+        }
+        val root = FrameLayout(this).apply {
+            setBackgroundColor(Color.WHITE)
+            val column = LinearLayout(this@AccountActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(header)
+                addView(progressBar, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, px(3)))
+                addView(tabScroll, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                addView(contentBox, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            }
+            addView(column, FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            addView(errorBox, FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
         val main = WebView(this)
         configure(main)
         main.webViewClient = webViewClient(isMain = true)
         main.webChromeClient = chromeClient()
+        // Sekali di v0.2.2: bersihkan cache/service-worker lama yang bisa
+        // menyajikan halaman hitam; cookie sesi login dipertahankan.
+        val prefs = getSharedPreferences("panel-akun", MODE_PRIVATE)
+        if (!prefs.getBoolean("cache-bersih-022", false)) {
+            main.clearCache(true)
+            prefs.edit().putBoolean("cache-bersih-022", true).apply()
+        }
         addTab("Akun: $accountId", main, select = true)
         setContentView(root)
         applyProxyThenLoad(main) // login manual oleh pengguna
