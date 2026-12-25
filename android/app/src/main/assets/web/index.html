@@ -81,7 +81,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}pre{white-space:pre-wrap}
 </header>
 <div id="scrim" onclick="document.body.classList.remove('open')"></div>
 <div class="layout">
- <nav id="drawer"><div class="dhead"><div class="dbrand"><div class="brandmark">🤝</div><div><div class="dtitle">Muse Team</div><div class="dsub">Nova–Winova · v0.3.5</div></div></div><input id="mq" oninput="renderNav()"></div><div id="nav"></div><div class="dfoot">Nova–Winova · v0.3.5</div></nav>
+ <nav id="drawer"><div class="dhead"><div class="dbrand"><div class="brandmark">🤝</div><div><div class="dtitle">Muse Team</div><div class="dsub">Nova–Winova · v0.3.6</div></div></div><input id="mq" oninput="renderNav()"></div><div id="nav"></div><div class="dfoot">Nova–Winova · v0.3.6</div></nav>
  <main id="main"></main>
 </div>
 <footer>Aplikasi ini dibuat oleh Nova Teddy C (087741406981) &amp; Winova (AI agent/assistant)</footer>
@@ -89,7 +89,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}pre{white-space:pre-wrap}
 <dialog id="infoDlg"><h3 id="infoT"></h3><p id="infoB"></p><button class="act" id="infoOk" onclick="infoDlg.close()"></button></dialog>
 <script>
 const $=s=>document.querySelector(s);
-try{const _r=localStorage.getItem('museteam');if(_r&&!localStorage.getItem('museteam-backup-0.3.5'))localStorage.setItem('museteam-backup-0.3.5',_r)}catch(e){}
+try{const _r=localStorage.getItem('museteam');if(_r&&!localStorage.getItem('museteam-backup-0.3.6'))localStorage.setItem('museteam-backup-0.3.6',_r)}catch(e){}
 let S=JSON.parse(localStorage.getItem('museteam')||'null')||{};
 S.accounts??=[{id:1,name:'Winova (utama)',role:'Koordinator',pin:true,sleep:false,status:'Aktif',plan:'',used:0},
  {id:2,name:'Akun Produksi 2',role:'Konten & Video',pin:false,sleep:false,status:'Aktif',plan:'',used:0},
@@ -420,8 +420,8 @@ package:'Locally stored team package list: add a package (name, account limit, f
 approval:'Replacement for Auto Approve: important approvals are always manual by Nova.',
 keybank:'Store labeled API keys, locally encrypted. Never share an export file containing keys.'}}};
 
-Object.assign(L.id,{protoVer:'Muse Team v0.3.5',
-hsub:'Tim produksi Muse · multi-akun tanpa batas · semua fitur terbuka · data lokal · v0.3.5',
+Object.assign(L.id,{protoVer:'Muse Team v0.3.6',
+hsub:'Tim produksi Muse · multi-akun tanpa batas · semua fitur terbuka · data lokal · v0.3.6',
 monSub:'Status nyata dari probe native (login, kuota, avatar). Tanpa bridge native / belum terbaca dinyatakan jujur; % manual hanya cadangan.',
 bcSub:'Satu pesan ke akun terpilih. Dengan bridge native: kirim terverifikasi lewat antrean, selalu dialog konfirmasi Nova dulu. Tanpa native: salin-tempel manual (dinyatakan jujur).',
 chatSub:'Ruang bersama + relay: sebut @Nama/@semua lalu kirim — dengan bridge native diteruskan ke akun tujuan setelah dialog konfirmasi Nova (maks 3 ronde relay). Tanpa native: catatan lokal, teruskan manual.',
@@ -469,8 +469,8 @@ highest:'Tertinggi',unreadN:'belum terbaca',loggedN:'sudah login',dl7:'Unduhan 7
 decWaitN:'keputusan menunggu',refresh:'Segarkan',manualNote:'Catatan manual',detectedNone:'Tidak ada kartu izin terdeteksi.',
 sysVer:'Versi',sysQueue:'Antrean kirim',sysDl:'Log unduhan',sysProbe:'Probe terbaca',sysIp:'IP',
 aiLogClear:'Bersihkan transkrip',relayTo:'Relay ke',manualFiles:'Catatan berkas manual'});
-Object.assign(L.en,{protoVer:'Muse Team v0.3.5',
-hsub:'Muse production team · unlimited accounts · all features open · local data · v0.3.5',
+Object.assign(L.en,{protoVer:'Muse Team v0.3.6',
+hsub:'Muse production team · unlimited accounts · all features open · local data · v0.3.6',
 monSub:'Real status from the native probe (sign-in, quota, avatar). Without the native bridge / not yet read is stated honestly; manual % is only a fallback.',
 bcSub:'One message to selected accounts. With the native bridge: verified send via the queue, always after Nova\u2019s confirmation dialog. Without native: manual copy-paste (stated honestly).',
 chatSub:'Shared room + relay: mention @Name/@all and send — with the native bridge it is forwarded to the target accounts after Nova\u2019s confirmation dialog (max 3 relay rounds). Without native: local notes, forward manually.',
@@ -549,7 +549,7 @@ const accCard=a=>{const p=probeOf(a);const used=(p&&p.used!=null)?p.used:(a.used
  <button class="mini" onclick="window.open('https://muse.ai/#akun-'+${a.id},'akun-'+${a.id})">${t('openPanel')}</button>
  <button class="mini" onclick="go('accounts')">${t('manage')}</button></div>`};
 /* ---------- v0.2.0 native bridge (AndroidTeam / teamNative) ---------- */
-const APP_VER='0.3.5';
+const APP_VER='0.3.6';
 const NAT=()=>window.AndroidTeam||window.teamNative||null;
 let NS={probes:{},downloads:[],decisions:[],queue:[],vpn:{},ip:{}};
 function refreshNative(){const n=NAT();if(!n||!n.getNativeState)return false;

@@ -1,4 +1,4 @@
-// Muse Team Hub Electron v0.2.0 — orisinal Nova-Winova.
+// Muse Team Hub Electron v0.3.6 — orisinal Nova-Winova.
 // Panel akun session partition persisten; probe/antrean/jadwal/keputusan
 // hanya berjalan atas tindakan pengguna di UI (kirim selalu konfirmasi UI).
 const {app,BrowserWindow,Menu,session,shell,dialog,ipcMain,Notification}=require('electron');
@@ -30,22 +30,22 @@ const PROBE_JS=`(()=>{const t=document.body?document.body.innerText:'';const url
  const m=t.match(/(?:usage|kuota|quota|token)[^%]{0,80}?(\d{1,3})\s*%/i)||t.match(/(\d{1,3})\s*%\s*(?:used|terpakai)/i);
  const plan=(t.match(/\b(Free|Pro|Max|Team|Enterprise)\b/)||[])[1]||'';
  const btns=[...document.querySelectorAll('button')].map(b=>b.innerText.trim()).filter(x=>/izinkan|allow|setuju|approve|tolak|deny|reject/i.test(x));
- return {loggedIn:!!composer&&!loginBtn,avatar,quotaPct:m?+m[1]:null,quotaText:m?m[0]:'belum terbaca',plan,decisions:btns,url};})()`;
+ const pick=re=>{const mm=t.match(re);if(!mm)return null;let v=+mm[1];if(/sisa|remaining|left/i.test(mm[0]))v=100-v;return v};const weeklyPct=pick(/(?:mingguan|weekly|gratis|free)[^%]{0,80}?(\d{1,3})\s*%/i);const redeemPct=pick(/(?:redeem|kredit|credit|bonus)[^%]{0,80}?(\d{1,3})\s*%/i);return {loggedIn:!!composer&&!loginBtn,avatar,quotaPct:m?+m[1]:null,quotaText:m?m[0]:'belum terbaca',weeklyPct,redeemPct,plan,decisions:btns,url};})()`;
 async function probe(id,win){try{const r=await win.webContents.executeJavaScript(PROBE_JS);
- ST.probes[id]={loggedIn:r.loggedIn,quotaPct:r.quotaPct,quotaText:r.quotaText,avatar:r.avatar,plan:r.plan,ts:Date.now()};
+ ST.probes[id]={loggedIn:r.loggedIn,quotaPct:r.quotaPct,quotaText:r.quotaText,weeklyPct:r.weeklyPct,redeemPct:r.redeemPct,avatar:r.avatar,plan:r.plan,ts:Date.now()};
  (r.decisions||[]).forEach((txt,i)=>{const did=id+'-'+txt;if(!ST.decisions.find(d=>d.id===did))
   ST.decisions.unshift({id:did,accountId:id,text:txt,ts:Date.now(),status:'menunggu'});});
  saveState();}catch(e){}}
 function errorPage(win,url){win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent('<meta charset=utf-8><body style="font-family:sans-serif;padding:2em"><h2>Gagal memuat / Failed</h2><p><a href="'+url+'">Coba lagi / Retry</a></p></body>'));}
 function openAccount(accountId,url){
- const id=String(accountId||'akun-utama').replace(/[^A-Za-z0-9_-]/g,'-');
+ let id=String(accountId||'utama').replace(/[^A-Za-z0-9_-]/g,'-'); if(!id.startsWith('akun-'))id='akun-'+id;
  const ex=accountWindows.get(id); if(ex&&!ex.isDestroyed()){ex.focus();probe(id,ex);return ex;}
  const ses=session.fromPartition('persist:'+id); configureSession(ses,id);
  if(ST.proxies[id])ses.setProxy({proxyRules:ST.proxies[id]}).catch(()=>{});
  const win=new BrowserWindow({width:1100,height:800,title:'Muse Team — '+id,
   webPreferences:{session:ses,contextIsolation:true,nodeIntegration:false,sandbox:true}});
  accountWindows.set(id,win); win.on('closed',()=>accountWindows.delete(id));
- win.webContents.on('did-finish-load',()=>setTimeout(()=>probe(id,win),1500));
+ win.webContents.on('did-finish-load',()=>{win.webContents.executeJavaScript(`(()=>{if(document.getElementById('mt-bar'))return;const b=document.createElement('div');b.id='mt-bar';b.style.cssText='position:fixed;top:6px;right:6px;z-index:99999;display:flex;gap:6px';b.innerHTML='<button title="Beranda Muse Team" style="width:34px;height:34px;border-radius:50%;border:1px solid #ccc;background:#fff;cursor:pointer">⌂</button><button title="Refresh" style="width:34px;height:34px;border-radius:50%;border:1px solid #ccc;background:#fff;cursor:pointer">⟳</button>';b.children[0].onclick=()=>window.close();b.children[1].onclick=()=>location.reload();document.body.appendChild(b)})()`).catch(()=>{});setTimeout(()=>probe(id,win),1500);});
  win.webContents.on('did-fail-load',(_e,c,_d,u,main)=>{if(main&&c!==-3)errorPage(win,u||url);});
  attachOpen(win,id); win.loadURL(url||'https://muse.ai').catch(()=>errorPage(win,url||'https://muse.ai'));
  return win;}
@@ -101,7 +101,7 @@ function menu(){const mac=process.platform==='darwin';
  Menu.setApplicationMenu(Menu.buildFromTemplate([...(mac?[{role:'appMenu'}]:[]),
  {label:'File',submenu:[mac?{role:'close'}:{role:'quit'}]},{role:'editMenu'},{role:'viewMenu'},{role:'windowMenu'},
  {label:'Help',submenu:[{label:'GitHub',click:()=>shell.openExternal('https://github.com/looperid/muse-team-hub')},
- {label:'Tentang / About v0.2.0',enabled:false}]}]));}
+ {label:'Tentang / About v0.3.6',enabled:false}]}]));}
 function createMain(){mainWin=new BrowserWindow({width:1200,height:850,title:'Muse Team Hub',
  webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
  attachOpen(mainWin);mainWin.loadFile(path.join(__dirname,'web','index.html'));}
