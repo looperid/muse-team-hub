@@ -81,7 +81,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}pre{white-space:pre-wrap}
 </header>
 <div id="scrim" onclick="document.body.classList.remove('open')"></div>
 <div class="layout">
- <nav id="drawer"><div class="dhead"><div class="dbrand"><div class="brandmark">🤝</div><div><div class="dtitle">Muse Team</div><div class="dsub">Nova–Winova · v0.3.6</div></div></div><input id="mq" oninput="renderNav()"></div><div id="nav"></div><div class="dfoot">Nova–Winova · v0.3.6</div></nav>
+ <nav id="drawer"><div class="dhead"><div class="dbrand"><div class="brandmark">🤝</div><div><div class="dtitle">Muse Team</div><div class="dsub">Nova–Winova · v0.4.0</div></div></div><input id="mq" oninput="renderNav()"></div><div id="nav"></div><div class="dfoot">Nova–Winova · v0.4.0</div></nav>
  <main id="main"></main>
 </div>
 <footer>Aplikasi ini dibuat oleh Nova Teddy C (087741406981) &amp; Winova (AI agent/assistant)</footer>
@@ -89,7 +89,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}pre{white-space:pre-wrap}
 <dialog id="infoDlg"><h3 id="infoT"></h3><p id="infoB"></p><button class="act" id="infoOk" onclick="infoDlg.close()"></button></dialog>
 <script>
 const $=s=>document.querySelector(s);
-try{const _r=localStorage.getItem('museteam');if(_r&&!localStorage.getItem('museteam-backup-0.3.6'))localStorage.setItem('museteam-backup-0.3.6',_r)}catch(e){}
+try{const _r=localStorage.getItem('museteam');if(_r&&!localStorage.getItem('museteam-backup-0.4.0'))localStorage.setItem('museteam-backup-0.4.0',_r)}catch(e){}
 let S=JSON.parse(localStorage.getItem('museteam')||'null')||{};
 S.accounts??=[{id:1,name:'Winova (utama)',role:'Koordinator',pin:true,sleep:false,status:'Aktif',plan:'',used:0},
  {id:2,name:'Akun Produksi 2',role:'Konten & Video',pin:false,sleep:false,status:'Aktif',plan:'',used:0},
@@ -158,7 +158,8 @@ if(!S.skillCatalogV||S.skillCatalogV<3){for(const [name,cat,desc] of EXAMPLE_CAT
 S.chat??=[{from:'Winova (utama)',text:'Selamat datang di Ruang Obrolan tim.'}];
 S.presets??=[{name:'Delegasi standar',text:'Tugas: …\nKonteks: …\nHasil yang diminta: …\nBatas: jangan kirim/publish tanpa persetujuan Nova.'},
  {name:'Ringkasan keputusan',text:'Ringkas materi berikut untuk pengambilan keputusan: …'}];
-for(const k of['schedules','broadcasts','vpn','notes','stock','files','decisions','chains','ai','keys','reports','pairing'])S[k]??=[];
+for(const k of['schedules','broadcasts','vpn','notes','stock','files','decisions','chains','ai','keys','reports','pairing','rooms','projects','folders'])S[k]??=[];
+S.supabase??={url:'',keyEnc:''};
 const PKG_FEATS=['skills','broadcast','chains','transfer','stock','keybank','vpn','mcp','analytics','presets','schedules','ai'];
 const builtinPkg=()=>({id:1,builtin:true,name:'Paket Tim Nova–Winova',nameId:'Paket Tim Nova–Winova',
  nameEn:'Nova–Winova Team Package',limit:0,features:[...PKG_FEATS]});
@@ -216,14 +217,14 @@ window.renderSkillList=mode=>{const el=document.querySelector('#skillList');if(!
 /* ---------- i18n ---------- */
 const MENUS=[
  ['gMain',[['home','🏠'],['accounts','👥'],['sessions','🪟'],['chat','💬'],['decisions','⚖️'],['monitor','📡']]],
- ['gTeam',[['skills','🧩'],['mcp','🗂️'],['pairing','🔗'],['presets','📝'],['workspace','🗒️'],['broadcast','📣'],['chains','⛓️'],['schedules','⏰'],['transfer','🔁']]],
+ ['gTeam',[['rooms','🏠'],['projects','🗂️'],['skills','🧩'],['mcp','🗂️'],['pairing','🔗'],['presets','📝'],['workspace','🗒️'],['broadcast','📣'],['chains','⛓️'],['schedules','⏰'],['transfer','🔁']]],
  ['gTools',[['ai','🤖'],['vpn','🛡️'],['package','📦'],['analytics','📊'],['stock','🗄️'],['approval','✅'],['keybank','🔑'],['tools','🧰'],['files','📁'],['wakeall','⚡'],['sysstatus','🩺']]],
  ['gSystem',[['report','🐞'],['about','ℹ️'],['settings','⚙️']]]];
 const BETA=['mcp','pairing','ai','vpn'];
 const L={
 id:{gMain:'MENU UTAMA',gTeam:'KERJA TIM',gTools:'ALAT',gSystem:'SISTEM',
 home:'Beranda',accounts:'Akun',sessions:'Sesi Akun',chat:'Ruang Obrolan',decisions:'Keputusan',monitor:'Monitor',
-skills:'Skill Tim',mcp:'MCP Hub',pairing:'Pairing & Grup',presets:'Preset Prompt',workspace:'Workspace',
+rooms:'Rooms',projects:'Projects',skills:'Skill Tim',mcp:'MCP Hub',pairing:'Pairing & Grup',presets:'Preset Prompt',workspace:'Workspace',
 broadcast:'Broadcast',chains:'Rantai Tugas',schedules:'Jadwal Kirim',transfer:'Transfer Skill',ai:'AI Lain',
 vpn:'VPN & Proxy',package:'Paket',analytics:'Analitik',stock:'Stok Konten',approval:'Persetujuan',
 keybank:'Bank API Key',tools:'Alat Bantu',files:'File',wakeall:'Aktifkan Semua Akun',sysstatus:'Status Sistem',
@@ -308,7 +309,7 @@ notify:'Notifikasi pesan akun (prototipe: penanda saja)',
 dataSource:'Sumber Data',dataSourceSub:'Impor data tim JSON untuk Skill/MCP. Jangan bagikan berkas berisi kunci.',impFile:'Impor berkas',
 dataSess:'Data & Sesi',dataSessSub:'Data tersimpan lokal, terpisah per akun. Kata sandi tidak pernah disimpan.',
 exportJson:'Ekspor data tim (JSON)',resetProto:'Reset prototipe',resetQ:'Hapus semua data prototipe?',invalidFile:'Berkas tidak valid',
-info:{home:'Ringkasan tim dan kartu akun.',sessions:'Sesi aktif/tidur tiap akun; ekspor-impor data tim antarperangkat (bukan cookie login).',
+info:{rooms:'Ruang lokal/Supabase milik sendiri, @mention, commander, batas ronde.',projects:'Folder akun, side chat berlabel, status dan catatan keputusan.',home:'Ringkasan tim dan kartu akun.',sessions:'Sesi aktif/tidur tiap akun; ekspor-impor data tim antarperangkat (bukan cookie login).',
 decisions:'Antrean hal yang menunggu keputusan Nova. Tidak ada yang terkirim sebelum Nova memutuskan.',
 mcp:'Papan catatan & tugas bersama tim. Instruksi disalin manual ke panel akun.',
 pairing:'Kode pairing lokal untuk menandai perangkat/grup tim; sinkronisasi nyata butuh server milik sendiri.',
@@ -322,7 +323,7 @@ approval:'Pengganti Auto Approve: persetujuan penting selalu manual oleh Nova.',
 keybank:'Simpan API key berlabel, terenkripsi lokal. Jangan bagikan berkas ekspor berisi kunci.'}},
 en:{gMain:'MAIN MENU',gTeam:'TEAMWORK',gTools:'TOOLS',gSystem:'SYSTEM',
 home:'Home',accounts:'Accounts',sessions:'Account Sessions',chat:'Chat Room',decisions:'Decisions',monitor:'Monitor',
-skills:'Team Skills',mcp:'MCP Hub',pairing:'Pairing & Groups',presets:'Prompt Presets',workspace:'Workspace',
+rooms:'Rooms',projects:'Projects',skills:'Team Skills',mcp:'MCP Hub',pairing:'Pairing & Groups',presets:'Prompt Presets',workspace:'Workspace',
 broadcast:'Broadcast',chains:'Task Chains',schedules:'Scheduled Sends',transfer:'Transfer Skills',ai:'Other AI',
 vpn:'VPN & Proxy',package:'Package',analytics:'Analytics',stock:'Content Stock',approval:'Approval',
 keybank:'API Key Bank',tools:'Utilities',files:'Files',wakeall:'Activate All Accounts',sysstatus:'System Status',
@@ -407,7 +408,7 @@ notify:'Account message notifications (prototype: marker only)',
 dataSource:'Data Source',dataSourceSub:'Import team-data JSON for Skills/MCP. Never share a file containing keys.',impFile:'Import file',
 dataSess:'Data & Sessions',dataSessSub:'Data stored locally, separated per account. Passwords are never stored.',
 exportJson:'Export team data (JSON)',resetProto:'Reset prototype',resetQ:'Delete all prototype data?',invalidFile:'Invalid file',
-info:{home:'Team summary and account cards.',sessions:'Active/sleeping sessions per account; team-data export/import across devices (not login cookies).',
+info:{rooms:'Local/own-Supabase rooms, @mentions, commander, round cap.',projects:'Account folders, labeled side chats, status and decision notes.',home:'Team summary and account cards.',sessions:'Active/sleeping sessions per account; team-data export/import across devices (not login cookies).',
 decisions:'Queue of items waiting for Nova\u2019s decision. Nothing is sent before Nova decides.',
 mcp:'Shared team note & task board. Instructions are copied manually to the account panel.',
 pairing:'Local pairing code to tag team devices/groups; real sync needs your own server.',
@@ -420,8 +421,9 @@ package:'Locally stored team package list: add a package (name, account limit, f
 approval:'Replacement for Auto Approve: important approvals are always manual by Nova.',
 keybank:'Store labeled API keys, locally encrypted. Never share an export file containing keys.'}}};
 
-Object.assign(L.id,{protoVer:'Muse Team v0.3.6',
-hsub:'Tim produksi Muse · multi-akun tanpa batas · semua fitur terbuka · data lokal · v0.3.6',
+Object.assign(L.id,{roomsSub:'Ruang bersama tim: lokal di perangkat ini, atau server Supabase milikmu sendiri. Broadcast selalu konfirmasi Nova, relay dibatasi ronde.',roomName:'Nama ruang',addRoom:'+ Ruang',members:'Anggota',commander:'Commander',roundCap:'Batas ronde',roomMsg:'Pesan ke ruang… (@nama / @semua)',sendRoomMsg:'Kirim ke ruang',supaTitle:'Server Supabase milikmu (opsional)',supaUrl:'URL proyek Supabase',supaKey:'Anon key (disimpan terenkripsi)',supaSave:'Simpan server',supaSaved:'Server tersimpan, anon key terenkripsi lokal.',supaNote:'Tanpa server pun ruang lokal tetap jalan. Tabel yang dibutuhkan: rooms_messages (room, sender, text, ts).',supaPush:'Kirim pesan ruang ke Supabase',supaPull:'Tarik pesan dari Supabase',projSub:'Folder akun + proyek: side chat berlabel, status, catatan keputusan.',folderName:'Nama folder akun',addFolder:'+ Folder',projName:'Nama proyek',addProj:'+ Proyek',sideLabel:'Label side chat',decisionNote:'Catatan keputusan',stRunning:'Running',stDone:'Done',stStuck:'Stuck',accFolder:'Folder akun',noFolder:'Tanpa folder',weeklyLeft:'sisa mingguan',infoRooms:'Ruang lokal/Supabase milik sendiri, @mention, commander, batas ronde.',infoProjects:'Folder akun, side chat berlabel, status dan catatan keputusan.'});
+Object.assign(L.id,{protoVer:'Muse Team v0.4.0',
+hsub:'Tim produksi Muse · multi-akun tanpa batas · semua fitur terbuka · data lokal · v0.4.0',
 monSub:'Status nyata dari probe native (login, kuota, avatar). Tanpa bridge native / belum terbaca dinyatakan jujur; % manual hanya cadangan.',
 bcSub:'Satu pesan ke akun terpilih. Dengan bridge native: kirim terverifikasi lewat antrean, selalu dialog konfirmasi Nova dulu. Tanpa native: salin-tempel manual (dinyatakan jujur).',
 chatSub:'Ruang bersama + relay: sebut @Nama/@semua lalu kirim — dengan bridge native diteruskan ke akun tujuan setelah dialog konfirmasi Nova (maks 3 ronde relay). Tanpa native: catatan lokal, teruskan manual.',
@@ -469,8 +471,9 @@ highest:'Tertinggi',unreadN:'belum terbaca',loggedN:'sudah login',dl7:'Unduhan 7
 decWaitN:'keputusan menunggu',refresh:'Segarkan',manualNote:'Catatan manual',detectedNone:'Tidak ada kartu izin terdeteksi.',
 sysVer:'Versi',sysQueue:'Antrean kirim',sysDl:'Log unduhan',sysProbe:'Probe terbaca',sysIp:'IP',
 aiLogClear:'Bersihkan transkrip',relayTo:'Relay ke',manualFiles:'Catatan berkas manual'});
-Object.assign(L.en,{protoVer:'Muse Team v0.3.6',
-hsub:'Muse production team · unlimited accounts · all features open · local data · v0.3.6',
+Object.assign(L.en,{roomsSub:'Shared team rooms: local on this device, or your own Supabase server. Broadcast always needs Nova confirmation, relay is round-capped.',roomName:'Room name',addRoom:'+ Room',members:'Members',commander:'Commander',roundCap:'Round cap',roomMsg:'Message to room… (@name / @all)',sendRoomMsg:'Send to room',supaTitle:'Your own Supabase server (optional)',supaUrl:'Supabase project URL',supaKey:'Anon key (stored encrypted)',supaSave:'Save server',supaSaved:'Server saved, anon key encrypted locally.',supaNote:'Local rooms work without a server. Required table: rooms_messages (room, sender, text, ts).',supaPush:'Push room messages to Supabase',supaPull:'Pull messages from Supabase',projSub:'Account folders + projects: labeled side chats, status, decision notes.',folderName:'Account folder name',addFolder:'+ Folder',projName:'Project name',addProj:'+ Project',sideLabel:'Side chat label',decisionNote:'Decision note',stRunning:'Running',stDone:'Done',stStuck:'Stuck',accFolder:'Account folder',noFolder:'No folder',weeklyLeft:'weekly left',infoRooms:'Local/own-Supabase rooms, @mentions, commander, round cap.',infoProjects:'Account folders, labeled side chats, status and decision notes.'});
+Object.assign(L.en,{protoVer:'Muse Team v0.4.0',
+hsub:'Muse production team · unlimited accounts · all features open · local data · v0.4.0',
 monSub:'Real status from the native probe (sign-in, quota, avatar). Without the native bridge / not yet read is stated honestly; manual % is only a fallback.',
 bcSub:'One message to selected accounts. With the native bridge: verified send via the queue, always after Nova\u2019s confirmation dialog. Without native: manual copy-paste (stated honestly).',
 chatSub:'Shared room + relay: mention @Name/@all and send — with the native bridge it is forwarded to the target accounts after Nova\u2019s confirmation dialog (max 3 relay rounds). Without native: local notes, forward manually.',
@@ -545,11 +548,11 @@ const accCard=a=>{const p=probeOf(a);const used=(p&&p.used!=null)?p.used:(a.used
  return `<div class="card"><div class="acchead">${avatarHtml(a,p)}<span class="accname">${a.pin?'📌 ':''}${esc(a.name)}</span>
  <span class="badge ${a.sleep?'sleep':''}">${a.sleep?t('sleeping'):stMap(a.status)}</span></div>
  <span class="sub">${esc(a.role)}${(p&&p.plan)||a.plan?' · '+esc((p&&p.plan)||a.plan):''}</span>
- ${tokenHtml(a)}${probeHtml(a)}<br>
+ ${weeklyLeftHtml(a)}${tokenHtml(a)}${probeHtml(a)}<br>
  <button class="mini" onclick="window.open('https://muse.ai/#akun-'+${a.id},'akun-'+${a.id})">${t('openPanel')}</button>
  <button class="mini" onclick="go('accounts')">${t('manage')}</button></div>`};
 /* ---------- v0.2.0 native bridge (AndroidTeam / teamNative) ---------- */
-const APP_VER='0.3.6';
+const APP_VER='0.4.0';
 const NAT=()=>window.AndroidTeam||window.teamNative||null;
 let NS={probes:{},downloads:[],decisions:[],queue:[],vpn:{},ip:{}};
 function refreshNative(){const n=NAT();if(!n||!n.getNativeState)return false;
@@ -569,6 +572,8 @@ const avatarHtml=(a,p)=>p&&p.avatar&&/^(https?:|data:image)/.test(p.avatar)
 const tokBar=(label,used,manual)=>used==null
  ?`<div class="sub">🪙 ${label}: ${t('probeUnread')}</div>`
  :`<div class="sub">🪙 ${label}${manual?' ('+t('tokManual')+')':''}: <b>${used}%</b> ${t('tokUsed')} · <b>${Math.round((100-used)*10)/10}%</b> ${t('tokLeft')}</div><div class="bar"><i style="width:${Math.min(100,Math.max(0,used))}%"></i></div>`;
+const weeklyLeftHtml=a=>{const p=probeOf(a);const w=(p&&p.weeklyPct!=null)?+p.weeklyPct:(a.weeklyUsed!=null?a.weeklyUsed:null);
+ return w==null?'':`<div><span class="badge">🪙 ${Math.round((100-w)*10)/10}% ${t('weeklyLeft')}</span>${a.folder?` <span class="badge">📁 ${esc(a.folder)}</span>`:''}</div>`};
 function tokenHtml(a){const p=probeOf(a);
  const w=(p&&p.weeklyPct!=null)?+p.weeklyPct:(a.weeklyUsed!=null?a.weeklyUsed:null);
  const rd=(p&&p.redeemPct!=null)?+p.redeemPct:(a.redeemUsed!=null?a.redeemUsed:null);
@@ -977,6 +982,53 @@ report(){M.innerHTML=head('report',t('repSub'))
 about(){M.innerHTML=head('about')
  +`<div class="card hero"><b>${t('protoVer')}</b><br>${t('aboutBody')}<br>
  <span class="sub">${t('aboutNote')}</span></div>`},
+rooms(){M.innerHTML=head('rooms',t('roomsSub'))
+ +`<div class="card"><input id="rmn" placeholder="${t('roomName')}"><label class="sub">${t('commander')}: <select id="rmc">${accOpts()}</select></label>
+ <label class="sub">${t('roundCap')}: <input id="rmcap" type="number" min="1" max="10" value="3" style="width:56px"></label><br>
+ <span class="sub">${t('members')}:</span> ${S.accounts.map(a=>`<label><input type="checkbox" class="rmem" value="${a.id}" checked> ${esc(a.name)}</label>`).join(' ')}
+ <button class="act" onclick="addRoom()">${t('addRoom')}</button></div>
+ <div class="card"><b>${t('supaTitle')}</b><p class="sub">${t('supaNote')}</p>
+ <input id="spu" placeholder="${t('supaUrl')}" value="${esc(S.supabase.url||'')}" size="36">
+ <input id="spk" type="password" placeholder="${t('supaKey')}" size="28">
+ <button class="mini" onclick="saveSupabase()">${t('supaSave')}</button>
+ <span class="sub">${S.supabase.keyEnc?'🔐 '+t('storedEnc'):''}</span></div>`
+ +S.rooms.map((r,i)=>ED=='room-'+i?`<div class="card"><input id="e1" value="${esc(r.name)}">
+ <label class="sub">${t('commander')}: <select id="e2">${accOpts(r.commander)}</select></label>
+ <label class="sub">${t('roundCap')}: <input id="e3" type="number" min="1" max="10" value="${r.cap||3}" style="width:56px"></label><br>
+ ${S.accounts.map(a=>`<label><input type="checkbox" class="rmemEdit" value="${a.id}" ${(r.members||[]).includes(a.id)?'checked':''}> ${esc(a.name)}</label>`).join(' ')}
+ <br>${saveCancel(`saveRoom(${i})`)}</div>`
+ :`<div class="card"><b>🏠 ${esc(r.name)}</b> <span class="badge">👑 ${t('commander')}: ${esc(accName(r.commander))}</span>
+ <span class="badge ${((r.round||0)>=(r.cap||3))?'wait':''}">${t('relayRound')}: ${r.round||0}/${r.cap||3}</span>
+ <button class="mini" onclick="S.rooms[${i}].round=0;save();views[cur]()">${t('resetRound')}</button>
+ ${edDel('room-'+i,`delItem('rooms',${i})`)}<br>
+ <span class="sub">${t('members')}: ${(r.members||[]).map(accName).join(', ')||'-'}</span>
+ ${(r.msgs||[]).map((m,j)=>`<p><b>${esc(m.from)}:</b> ${esc(m.text)} <span class="sub">${fmtTs(m.ts)}</span> <button class="mini" onclick="S.rooms[${i}].msgs.splice(${j},1);save();views[cur]()">${t('del')}</button></p>`).join('')}
+ <br>${(r.members||[]).map(id=>`<button class="mini" onclick="document.querySelector('#rmt${i}').value+='@${esc(accName(id))} '">@${esc(accName(id))}</button>`).join('')}
+ <button class="mini" onclick="document.querySelector('#rmt${i}').value+='@${t('allWord')} '">@${t('allWord')}</button><br>
+ <select id="rmf${i}">${S.accounts.map(a=>`<option>${esc(a.name)}</option>`).join('')}</select>
+ <input id="rmt${i}" placeholder="${t('roomMsg')}" size="40">
+ <button class="act" onclick="sendRoom(${i})">${t('sendRoomMsg')}</button>
+ <button class="mini" onclick="supaPush(${i})">${t('supaPush')}</button>
+ <button class="mini" onclick="supaPull(${i})">${t('supaPull')}</button></div>`).join('')},
+projects(){M.innerHTML=head('projects',t('projSub'))
+ +`<div class="card"><b>📁 ${t('accFolder')}</b><br><input id="fdn" placeholder="${t('folderName')}">
+ <button class="act" onclick="addFolder()">${t('addFolder')}</button><br>
+ ${S.folders.map((f,i)=>ED=='folder-'+i?`<span><input id="e1" value="${esc(f)}">${saveCancel(`saveFolder(${i})`)}</span>`
+  :`<span class="badge">📁 ${esc(f)} (${S.accounts.filter(a=>a.folder==f).length})</span> ${edDel('folder-'+i,`delFolder(${i})`)}`).join(' ')}
+ <br>${S.accounts.map(a=>`<div class="qrow"><b>${esc(a.name)}</b> <select onchange="S.accounts.find(x=>x.id==${a.id}).folder=this.value;save();views[cur]()">
+ <option value="">${t('noFolder')}</option>${S.folders.map(f=>`<option ${a.folder==f?'selected':''}>${esc(f)}</option>`).join('')}</select>${weeklyLeftHtml(a)}</div>`).join('')}</div>
+ <div class="card"><input id="pjn" placeholder="${t('projName')}"><input id="pjl" placeholder="${t('sideLabel')}">
+ <select id="pja">${accOpts()}</select><select id="pjs"><option>Running</option><option>Done</option><option>Stuck</option></select>
+ <input id="pjd" placeholder="${t('decisionNote')}" size="30"><button class="act" onclick="addProject()">${t('addProj')}</button></div>`
+ +S.projects.map((pr,i)=>ED=='proj-'+i?`<div class="card"><input id="e1" value="${esc(pr.name)}"><input id="e2" value="${esc(pr.label||'')}" placeholder="${t('sideLabel')}">
+ <select id="e3">${accOpts(pr.acc)}</select><select id="e4">${['Running','Done','Stuck'].map(x=>`<option ${pr.status==x?'selected':''}>${x}</option>`).join('')}</select>
+ <input id="e5" value="${esc(pr.note||'')}" placeholder="${t('decisionNote')}" size="30"><br>${saveCancel(`saveProject(${i})`)}</div>`
+ :`<div class="card"><b>🗂️ ${esc(pr.name)}</b> <span class="badge ${pr.status=='Stuck'?'wait':pr.status=='Done'?'sleep':''}">${t('st'+pr.status)||pr.status}</span>
+ ${pr.label?`<span class="badge">${esc(pr.label)}</span>`:''}<br>
+ <span class="sub">${esc(accName(pr.acc))}${pr.note?' · '+esc(pr.note):''} · ${fmtTs(pr.ts)}</span><br>
+ ${['Running','Done','Stuck'].map(x=>`<button class="mini" onclick="S.projects[${i}].status='${x}';save();views[cur]()">${t('st'+x)}</button>`).join('')}
+ ${edDel('proj-'+i,`delItem('projects',${i})`)}</div>`).join('')},
+
 settings(){M.innerHTML=head('settings')
  +`<div class="card"><b>${t('appearance')}</b><p>${t('themeWord')}: <select onchange="S.settings.theme=this.value;save();applyTheme()">
  <option value="Gelap" ${S.settings.theme=='Gelap'?'selected':''}>${t('dark')}</option>
@@ -1062,6 +1114,48 @@ window.saveEditPkg=i=>{const n=$('#pknEdit').value.trim();if(!n)return alert(t('
 window.delPkg=i=>{if(S.packages[i].builtin)return;
  if(confirm(t('delPkgQ'))){S.packages.splice(i,1);edPkg=-1;save();views[cur]()}};
 window.delItem=(arr,i)=>{if(confirm(t('delItemQ'))){S[arr].splice(i,1);ED='';save();renderNav();views[cur]()}};
+
+window.addRoom=()=>{const n=$('#rmn').value.trim();if(!n)return alert(t('fillRequired'));
+ S.rooms.unshift({id:Date.now(),name:n,commander:+$('#rmc').value,cap:Math.max(1,Math.min(10,+$('#rmcap').value||3)),round:0,
+ members:[...document.querySelectorAll('.rmem:checked')].map(x=>+x.value),msgs:[]});save();views[cur]()};
+window.saveRoom=i=>{if(!ev('#e1'))return alert(t('fillRequired'));const r=S.rooms[i];
+ Object.assign(r,{name:ev('#e1'),commander:+$('#e2').value,cap:Math.max(1,Math.min(10,+$('#e3').value||3)),
+ members:[...document.querySelectorAll('.rmemEdit:checked')].map(x=>+x.value)});ED='';save();views[cur]()};
+window.sendRoom=i=>{const r=S.rooms[i],x=document.querySelector('#rmt'+i).value.trim();if(!x)return;
+ r.msgs??=[];r.msgs.push({from:document.querySelector('#rmf'+i).value,text:x,ts:Date.now()});save();
+ const low=x.toLowerCase();let targets=[];
+ if(low.includes('@'+t('allWord').toLowerCase())||low.includes('@semua')||low.includes('@all'))
+  targets=S.accounts.filter(a=>(r.members||[]).includes(a.id));
+ else targets=S.accounts.filter(a=>(r.members||[]).includes(a.id)&&low.includes('@'+a.name.toLowerCase()));
+ views[cur]();
+ if(targets.length){if((r.round||0)>=(r.cap||3))return alert(t('relayMax'));
+  if(confirmEnqueue(targets.map(a=>({acc:a.id,text:'['+r.name+'] '+x})),'room')){r.round=(r.round||0)+1;save();views[cur]()}}};
+window.saveSupabase=async()=>{S.supabase.url=$('#spu').value.trim().replace(/\/$/,'');
+ const k=$('#spk').value.trim();if(k)S.supabase.keyEnc=await enc(k);
+ save();views[cur]();alert(t('supaSaved'))};
+const supaHeaders=async()=>{const key=S.supabase.keyEnc?await dec(S.supabase.keyEnc):'';
+ return{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'}};
+window.supaPush=async i=>{if(!S.supabase.url||!S.supabase.keyEnc)return alert(t('supaNote'));
+ const r=S.rooms[i];try{const res=await fetch(S.supabase.url+'/rest/v1/rooms_messages',
+  {method:'POST',headers:await supaHeaders(),body:JSON.stringify((r.msgs||[]).map(m=>({room:r.name,sender:m.from,text:m.text,ts:m.ts})))});
+  alert(res.ok?t('copied')+' ✓':'Supabase '+res.status)}catch(e){alert('Supabase: '+e.message)}};
+window.supaPull=async i=>{if(!S.supabase.url||!S.supabase.keyEnc)return alert(t('supaNote'));
+ const r=S.rooms[i];try{const res=await fetch(S.supabase.url+'/rest/v1/rooms_messages?room=eq.'+encodeURIComponent(r.name)+'&order=ts.asc',
+  {headers:await supaHeaders()});if(!res.ok)return alert('Supabase '+res.status);
+  const rows=await res.json();r.msgs=rows.map(x=>({from:x.sender,text:x.text,ts:+x.ts||Date.now()}));
+  save();views[cur]()}catch(e){alert('Supabase: '+e.message)}};
+window.addFolder=()=>{const n=$('#fdn').value.trim();if(!n||S.folders.includes(n))return;S.folders.push(n);save();views[cur]()};
+window.saveFolder=i=>{const old=S.folders[i],n=ev('#e1');if(!n)return;S.folders[i]=n;
+ S.accounts.forEach(a=>{if(a.folder==old)a.folder=n});ED='';save();views[cur]()};
+window.delFolder=i=>{if(!confirm(t('delItemQ')))return;const f=S.folders[i];S.folders.splice(i,1);
+ S.accounts.forEach(a=>{if(a.folder==f)a.folder=''});save();views[cur]()};
+window.addProject=()=>{const n=$('#pjn').value.trim();if(!n)return alert(t('fillRequired'));
+ S.projects.unshift({id:Date.now(),name:n,label:$('#pjl').value.trim(),acc:+$('#pja').value,
+ status:$('#pjs').value,note:$('#pjd').value.trim(),ts:Date.now()});save();views[cur]()};
+window.saveProject=i=>{if(!ev('#e1'))return alert(t('fillRequired'));
+ Object.assign(S.projects[i],{name:ev('#e1'),label:ev('#e2'),acc:+$('#e3').value,status:$('#e4').value,note:ev('#e5')});
+ ED='';save();views[cur]()};
+
 const ev=id=>document.querySelector(id).value.trim();
 window.saveAcc=id=>{const a=S.accounts.find(x=>x.id==id);if(!ev('#e1'))return alert(t('fillName'));
  Object.assign(a,{name:ev('#e1'),role:ev('#e2')||a.role,plan:ev('#e3'),used:Math.max(0,Math.min(100,+$('#e4').value||0))});
