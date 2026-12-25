@@ -310,9 +310,10 @@ open class AccountActivity : ComponentActivity() {
     }
 
     private fun refreshTabLabels() {
+        (tabBar.parent as? View)?.visibility = if (tabs.size > 1) View.VISIBLE else View.GONE
         tabs.forEachIndexed { i, tab ->
             val host = try { Uri.parse(tab.webView.url ?: "").host } catch (e: Exception) { null }
-            val name = if (i == 0) "Akun: $accountId" else (host ?: tab.label)
+            val name = if (i == 0) "Muse" else (host ?: tab.label)
             tab.button.text = (if (i == activeTab) "● " else "") + name +
                 if (i > 0) "  (tahan: tutup)" else ""
         }
@@ -467,44 +468,28 @@ open class AccountActivity : ComponentActivity() {
         WebView.setDataDirectorySuffix(accountId) // isolasi cookie/storage per akun
         readDecisionExtra(intent)
 
-        // Header menyerupai aplikasi Muse: avatar inisial, nama akun,
-        // status, tombol kembali + muat ulang. Latar terang (anti hitam).
+        // Header tipis satu baris: ikon kembali ke Beranda/Muse Team +
+        // status kecil + ikon refresh. Tanpa avatar/nama besar/chip akun.
         val dp = resources.displayMetrics.density
         fun px(v: Int) = (v * dp).toInt()
-        val avatar = TextView(this).apply {
-            text = accountId.removePrefix("akun-").take(1).uppercase().ifBlank { "M" }
-            setTextColor(Color.WHITE); textSize = 18f; typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL; setColor(Color.rgb(13, 148, 136)) }
-            layoutParams = LinearLayout.LayoutParams(px(42), px(42))
-        }
-        val titleBox = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            addView(TextView(this@AccountActivity).apply {
-                text = accountId.replaceFirstChar { it.uppercase() }
-                setTextColor(Color.rgb(17, 24, 39)); textSize = 17f
-                typeface = Typeface.DEFAULT_BOLD })
-            statusText = TextView(this@AccountActivity).apply {
-                text = "muse.ai"; setTextColor(Color.rgb(107, 114, 128)); textSize = 12f }
-            addView(statusText)
-        }
-        fun headerButton(label: String, action: () -> Unit) = Button(this).apply {
-            text = label; setTextColor(Color.rgb(17, 24, 39))
-            setBackgroundColor(Color.TRANSPARENT); textSize = 18f
-            layoutParams = LinearLayout.LayoutParams(px(48), px(48))
+        statusText = TextView(this).apply {
+            text = "muse.ai"; setTextColor(Color.rgb(107, 114, 128)); textSize = 11f
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }
+        fun headerButton(label: String, desc: String, action: () -> Unit) = Button(this).apply {
+            text = label; contentDescription = desc
+            setTextColor(Color.rgb(17, 24, 39)); setBackgroundColor(Color.TRANSPARENT)
+            textSize = 16f; minWidth = 0; minimumWidth = 0; setPadding(0, 0, 0, 0)
+            layoutParams = LinearLayout.LayoutParams(px(40), px(36))
             setOnClickListener { action() }
         }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(Color.WHITE); setPadding(px(12), px(8), px(4), px(8))
-            addView(avatar)
-            addView(Space(this@AccountActivity).apply {
-                layoutParams = LinearLayout.LayoutParams(px(10), 1) })
-            addView(titleBox)
-            addView(headerButton("‹") { onBackPressed() })
-            addView(headerButton("⟳") {
+            setBackgroundColor(Color.WHITE); setPadding(px(4), 0, px(4), 0)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, px(36))
+            addView(headerButton("⌂", "Kembali ke Beranda Muse Team") { finish() })
+            addView(statusText)
+            addView(headerButton("⟳", "Muat ulang") {
                 errorBox.visibility = View.GONE
                 tabs.getOrNull(activeTab)?.webView?.reload() })
         }
@@ -513,7 +498,7 @@ open class AccountActivity : ComponentActivity() {
         tabBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; setBackgroundColor(Color.WHITE) }
         val tabScroll = HorizontalScrollView(this).apply {
-            setBackgroundColor(Color.WHITE); addView(tabBar) }
+            setBackgroundColor(Color.WHITE); visibility = View.GONE; addView(tabBar) }
         contentBox = FrameLayout(this).apply { setBackgroundColor(Color.WHITE) }
         // Overlay kesalahan: pesan jelas + muat ulang + hapus cache
         // (cookie login TIDAK dihapus).

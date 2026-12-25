@@ -1,6 +1,6 @@
 {
   "name": "muse-team-hub",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "description": "Muse Team Hub - aplikasi tim multi-akun Nova-Winova",
   "main": "main.js",
   "scripts": {
