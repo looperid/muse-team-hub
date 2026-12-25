@@ -81,7 +81,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}pre{white-space:pre-wrap}
 </header>
 <div id="scrim" onclick="document.body.classList.remove('open')"></div>
 <div class="layout">
- <nav id="drawer"><div class="dhead"><div class="dbrand"><div class="brandmark">🤝</div><div><div class="dtitle">Muse Team</div><div class="dsub">Nova–Winova · v0.3.0</div></div></div><input id="mq" oninput="renderNav()"></div><div id="nav"></div><div class="dfoot">Nova–Winova · v0.3.0</div></nav>
+ <nav id="drawer"><div class="dhead"><div class="dbrand"><div class="brandmark">🤝</div><div><div class="dtitle">Muse Team</div><div class="dsub">Nova–Winova · v0.3.1</div></div></div><input id="mq" oninput="renderNav()"></div><div id="nav"></div><div class="dfoot">Nova–Winova · v0.3.1</div></nav>
  <main id="main"></main>
 </div>
 <footer>Aplikasi ini dibuat oleh Nova Teddy C (087741406981) &amp; Winova (AI agent/assistant)</footer>
@@ -194,7 +194,21 @@ const skillCard=(k,i,mode)=>ED=='skill-'+i
   ?`<button class="mini" onclick="S.skills[${i}].on=S.skills[${i}].on.filter(x=>x!=${a.id});save();views[cur]()">${t('deactivateFrom')} ${esc(a.name)}</button>`
   :`<button class="mini" onclick="S.skills[${i}].on.push(${a.id});save();views[cur]()">${t('activateTo')} ${esc(a.name)}</button>`).join('')
  :S.accounts.map(a=>`<label><input type="checkbox" ${k.on.includes(a.id)?'checked':''} onchange="togSkill(${i},${a.id})"> ${esc(a.name)}</label>`).join(' ')}
+ <br><label class="sub">${t('transferTarget')}: <select id="tr-${i}">${accOpts()}</select></label>
+ <button class="act" onclick="transferSkill(${i})">🔁 ${t('transferBtn')}</button>
+ <span class="sub">${k.body?t('transferWithBody'):t('transferMetaOnly')}</span>${transferStatusHtml(k)}
  <br>${edDel('skill-'+i,`delItem('skills',${i})`)}</div>`;
+const transferStatusHtml=k=>{const q=[...NS.queue].reverse().find(x=>x.kind=='skill-transfer'&&String(x.text||'').includes(k.name));
+ return q?`<br><span class="sub">${t('transferLast')}: ${esc(accName(q.accountId))} · ${esc(q.status||'-')} · ${fmtTs(q.ts)}</span>`:''};
+window.transferSkill=i=>{const k=S.skills[i];const sel=document.querySelector('#tr-'+i);
+ const acc=sel?+sel.value:(S.accounts[0]||{}).id;if(!acc)return;
+ const en=S.settings.lang=='en';
+ const head=en?`Nova asks you to install/activate this team skill on your account:\n- Name: ${k.name}\n- Category: ${catLabel(k.cat)}\n- Description: ${skillDesc(k)}\n`
+  :`Nova meminta kamu memasang/mengaktifkan skill tim ini di akunmu:\n- Nama: ${k.name}\n- Kategori: ${catLabel(k.cat)}\n- Deskripsi: ${skillDesc(k)}\n`;
+ const body=k.body?(en?'\nFull SKILL.md content (user-imported) — save it as this skill and confirm once installed:\n\n':'\nIsi SKILL.md utuh (impor milik pengguna) — simpan sebagai skill ini dan konfirmasi setelah terpasang:\n\n')+k.body
+  :(en?'\nThis catalog entry carries metadata only. Create the skill from the name/category/description above, following our usual skill format, then confirm once installed.':'\nEntri katalog ini hanya membawa metadata. Buat skill-nya dari nama/kategori/deskripsi di atas mengikuti format skill kita, lalu konfirmasi setelah terpasang.');
+ if(confirmEnqueue([{acc,text:head+body}],'skill-transfer')){
+  if(!k.on.includes(acc))k.on.push(acc);save();views[cur]()}};
 window.renderSkillList=mode=>{const el=document.querySelector('#skillList');if(!el)return;
  const list=skillFiltered();el.innerHTML=list.length?list.map(([k,i])=>skillCard(k,i,mode)).join(''):`<div class="card">${t('noSkill')}</div>`};
 
@@ -252,7 +266,7 @@ chainSub:'Langkah berurutan antar-akun; hasil tiap langkah diteruskan manual.',
 chainName:'Nama rantai',addChain:'+ Rantai',done:'Selesai',mark:'Tandai',copy:'Salin',stepPh:'Instruksi langkah',addStep:'+ Langkah',edit:'Edit/Ubah',saveChanges:'Simpan perubahan',cancel:'Batal',delChainQ:'Hapus rantai tugas ini beserta semua langkahnya?',delStepQ:'Hapus langkah ini?',delItemQ:'Hapus item ini?',fillRequired:'Isi kolom wajib dulu',pairLabel:'Label perangkat/grup',deactivateFrom:'Nonaktifkan dari',newKeyOpt:'API key baru (opsional, kosong = tetap)',clearProxy:'Hapus proxy',
 schedSub:'Pengingat penugasan terjadwal; pengiriman tetap manual/persetujuan Nova.',
 schedPh:'Judul/pesan',addSched:'+ Jadwal',noSched:'Belum ada jadwal.',
-transferSub:'Aktifkan skill dari katalog kita ke akun lain.',activateTo:'Aktifkan ke',
+transferSub:'Transfer skill sungguhan ke akun tujuan lewat antrean kirim terverifikasi (konfirmasi Nova dulu).',activateTo:'Aktifkan ke',transferBtn:'Transfer ke akun…',transferTarget:'Akun tujuan',transferLast:'Transfer terakhir',transferMetaOnly:'Entri katalog hanya nama/kategori/deskripsi — akun tujuan diminta membuat skill-nya dari keterangan itu.',transferWithBody:'Isi SKILL.md impor milikmu ikut dikirim utuh.',
 aiSub:'Daftarkan penyedia AI lain dengan API key milik sendiri (tersimpan terenkripsi lokal) atau buka situs resminya.',
 provider:'Penyedia',labelName:'Nama/label',model:'Model',saveRegister:'Simpan & daftarkan',keyEnc:'kunci terenkripsi lokal',
 webLogin:'Login web (situs resmi)',webLoginSub:'Buka situs resminya dan login sendiri; sesi tidak dicampur ke akun Muse.',
@@ -351,7 +365,7 @@ chainSub:'Sequential steps across accounts; each result is forwarded manually.',
 chainName:'Chain name',addChain:'+ Chain',done:'Done',mark:'Mark',copy:'Copy',stepPh:'Step instruction',addStep:'+ Step',edit:'Edit',saveChanges:'Save changes',cancel:'Cancel',delChainQ:'Delete this task chain and all its steps?',delStepQ:'Delete this step?',delItemQ:'Delete this item?',fillRequired:'Fill the required field first',pairLabel:'Device/group label',deactivateFrom:'Deactivate on',newKeyOpt:'New API key (optional, blank = keep)',clearProxy:'Clear proxy',
 schedSub:'Scheduled assignment reminders; sending stays manual/with Nova\u2019s approval.',
 schedPh:'Title/message',addSched:'+ Schedule',noSched:'No schedules yet.',
-transferSub:'Activate a skill from our catalog on another account.',activateTo:'Activate on',
+transferSub:'Really transfer a skill to the target account via the verified send queue (Nova confirms first).',activateTo:'Activate on',transferBtn:'Transfer to account…',transferTarget:'Target account',transferLast:'Last transfer',transferMetaOnly:'Catalog entry has name/category/description only — the target account is asked to create the skill from that.',transferWithBody:'Your imported SKILL.md body is sent in full.',
 aiSub:'Register other AI providers with your own API key (stored locally encrypted) or open their official site.',
 provider:'Provider',labelName:'Name/label',model:'Model',saveRegister:'Save & register',keyEnc:'key stored locally encrypted',
 webLogin:'Web sign-in (official sites)',webLoginSub:'Open the official site and sign in yourself; sessions are not mixed into Muse accounts.',
@@ -405,8 +419,8 @@ package:'Locally stored team package list: add a package (name, account limit, f
 approval:'Replacement for Auto Approve: important approvals are always manual by Nova.',
 keybank:'Store labeled API keys, locally encrypted. Never share an export file containing keys.'}}};
 
-Object.assign(L.id,{protoVer:'Muse Team v0.3.0',
-hsub:'Tim produksi Muse · multi-akun tanpa batas · semua fitur terbuka · data lokal · v0.3.0',
+Object.assign(L.id,{protoVer:'Muse Team v0.3.1',
+hsub:'Tim produksi Muse · multi-akun tanpa batas · semua fitur terbuka · data lokal · v0.3.1',
 monSub:'Status nyata dari probe native (login, kuota, avatar). Tanpa bridge native / belum terbaca dinyatakan jujur; % manual hanya cadangan.',
 bcSub:'Satu pesan ke akun terpilih. Dengan bridge native: kirim terverifikasi lewat antrean, selalu dialog konfirmasi Nova dulu. Tanpa native: salin-tempel manual (dinyatakan jujur).',
 chatSub:'Ruang bersama + relay: sebut @Nama/@semua lalu kirim — dengan bridge native diteruskan ke akun tujuan setelah dialog konfirmasi Nova (maks 3 ronde relay). Tanpa native: catatan lokal, teruskan manual.',
@@ -454,8 +468,8 @@ highest:'Tertinggi',unreadN:'belum terbaca',loggedN:'sudah login',dl7:'Unduhan 7
 decWaitN:'keputusan menunggu',refresh:'Segarkan',manualNote:'Catatan manual',detectedNone:'Tidak ada kartu izin terdeteksi.',
 sysVer:'Versi',sysQueue:'Antrean kirim',sysDl:'Log unduhan',sysProbe:'Probe terbaca',sysIp:'IP',
 aiLogClear:'Bersihkan transkrip',relayTo:'Relay ke',manualFiles:'Catatan berkas manual'});
-Object.assign(L.en,{protoVer:'Muse Team v0.3.0',
-hsub:'Muse production team · unlimited accounts · all features open · local data · v0.3.0',
+Object.assign(L.en,{protoVer:'Muse Team v0.3.1',
+hsub:'Muse production team · unlimited accounts · all features open · local data · v0.3.1',
 monSub:'Real status from the native probe (sign-in, quota, avatar). Without the native bridge / not yet read is stated honestly; manual % is only a fallback.',
 bcSub:'One message to selected accounts. With the native bridge: verified send via the queue, always after Nova\u2019s confirmation dialog. Without native: manual copy-paste (stated honestly).',
 chatSub:'Shared room + relay: mention @Name/@all and send — with the native bridge it is forwarded to the target accounts after Nova\u2019s confirmation dialog (max 3 relay rounds). Without native: local notes, forward manually.',
@@ -672,7 +686,7 @@ monitor(){const probes=S.accounts.map(a=>probeOf(a)).filter(Boolean);
  <br><span class="sub">${esc(a.role)}${(p&&p.plan)||a.plan?' · '+esc((p&&p.plan)||a.plan):''}</span>
  ${probeHtml(a)}
  <br><label class="sub">${t('manualNote')} ${t('pctLabel')} <input type="number" min="0" max="100" value="${a.used||0}" style="width:70px" onchange="setUsed(${a.id},this.value)"></label></div>`}).join('')},
-skills(){M.innerHTML=head('skills',t('skillSub'))+skillTools('skills');renderSkillList('skills')},
+skills(){M.innerHTML=head('skills',t('skillSub'))+skillTools('skills')+queueHtml('skill-transfer');renderSkillList('skills')},
 mcp(){M.innerHTML=head('mcp',t('mcpSub'))
  +`<div class="card"><b>${t('mcpConn')}</b><br>
  <input id="mcpUrl" placeholder="${t('mcpUrlPh')}" size="38" value="${esc(S.settings.mcpUrl||'')}">
@@ -768,7 +782,7 @@ schedules(){M.innerHTML=head('schedules',t('schedSub'))
  <button class="mini" onclick="cancelSched(${i})">${t('cancelSched')}</button>
  ${edDel('sched-'+i,`delItem('schedules',${i})`)}</div>`).join('')||`<p class="sub">${t('noSched')}</p>`)
  +queueHtml('schedule')},
-transfer(){M.innerHTML=head('transfer',t('transferSub'))+skillTools('transfer');renderSkillList('transfer')},
+transfer(){M.innerHTML=head('transfer',t('transferSub'))+skillTools('transfer')+queueHtml('skill-transfer');renderSkillList('transfer')},
 ai(){const srcOpts=()=>S.ai.map((a,i)=>`<option value="ai:${i}">${esc(a.name)} (${esc(a.provider)})</option>`).join('')
  +S.keys.map((k,i)=>`<option value="key:${i}">🔑 ${esc(k.label)}</option>`).join('');
  const provOpts=k=>['Gemini','ChatGPT','Claude','DeepSeek','OpenAI-compatible'].map(p=>`<option ${S.settings[k]==p?'selected':''}>${p}</option>`).join('');
@@ -979,7 +993,7 @@ window.impSkill=async inp=>{const files=[...inp.files];if(!files.length)return;l
   const desc=((txt.match(/^description:\s*(.+)$/m)||[])[1]||txt.split('\n').find(l=>l.trim()&&!l.startsWith('#')&&!l.startsWith('---'))||t('userImport')).trim();
   const catRaw=((txt.match(/^(?:category|kategori):\s*(.+)$/mi)||[])[1]||'').trim().toLowerCase();
   const cat=['gis','dashboard','content','ebook','research','jobs','agents'].find(c=>catRaw.includes(c))||'imported';
-  S.skills.push({name,desc:desc.slice(0,220),src:t('userImport'),cat,on:S.accounts.map(a=>a.id)});added++}
+  S.skills.push({name,desc:desc.slice(0,220),src:t('userImport'),cat,body:txt.slice(0,60000),on:S.accounts.map(a=>a.id)});added++}
  save();views[cur]();alert(added+' '+t('importedN'))};
 window.relaySend=items=>{if(S.relayRound>=3){alert(t('relayMax'));return false}
  if(confirmEnqueue(items,'relay')){S.relayRound++;save();views[cur]();return true}return false};
