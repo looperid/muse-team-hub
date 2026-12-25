@@ -1,0 +1,63 @@
+name: v015-release
+on: workflow_dispatch
+permissions:
+  contents: write
+  actions: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Wait builds and publish release
+        run: |
+          set -e
+          python3 - <<'PY'
+          import json,os,subprocess,time,sys
+          repo=os.environ['GITHUB_REPOSITORY']; me=int(os.environ['GITHUB_RUN_ID'])
+          def runs():
+              out=subprocess.check_output(['gh','run','list','--limit','100','--json','databaseId,status,conclusion,headSha,workflowName'])
+              return json.loads(out)
+          for r in runs():
+              if r['databaseId']!=me and r['status'] in ('queued','in_progress','waiting','pending','requested') and not r['headSha'].startswith('4f221c2'):
+                  print('cancel stale',r,flush=True)
+                  subprocess.run(['gh','api','-X','POST',f"repos/{repo}/actions/runs/{r['databaseId']}/cancel"],check=False)
+          want={'Android':None,'Windows':None,'macOS':None,'iOS':None}
+          for i in range(300):
+              for r in runs():
+                  if not r['headSha'].startswith('4f221c2'): continue
+                  for k in want:
+                      if k.lower() in r['workflowName'].lower():
+                          want[k]=r
+              print(i,{k:(v['status'],v['conclusion'],v['databaseId']) if v else None for k,v in want.items()},flush=True)
+              if all(v and v['status']=='completed' for v in want.values()): break
+              time.sleep(60)
+          if not all(v and v['conclusion']=='success' for v in want.values()):
+              print('builds not all success',want); sys.exit(1)
+          json.dump({k:v['databaseId'] for k,v in want.items()},open('ids.json','w'))
+          PY
+          cat ids.json
+          mkdir -p dl/android dl/windows dl/macos dl/ios out
+          gh run download $(python3 -c "import json;print(json.load(open('ids.json'))['Android'])") -D dl/android
+          gh run download $(python3 -c "import json;print(json.load(open('ids.json'))['Windows'])") -D dl/windows
+          gh run download $(python3 -c "import json;print(json.load(open('ids.json'))['macOS'])") -D dl/macos
+          gh run download $(python3 -c "import json;print(json.load(open('ids.json'))['iOS'])") -D dl/ios
+          find dl -type f -ls
+          cp "$(find dl/android -name '*.apk' | head -1)" out/MuseTeamHub-v0.1.5.apk
+          cp "$(find dl/windows -name '*.exe' | head -1)" out/MuseTeamHub-v0.1.5-windows.exe
+          cp "$(find dl/macos -name '*.dmg' | head -1)" out/MuseTeamHub-v0.1.5-macos.dmg
+          IOSZIP=$(find dl/ios -name '*.zip' | head -1)
+          if [ -n "$IOSZIP" ]; then cp "$IOSZIP" out/MuseTeamHub-v0.1.5-ios-simulator.zip; else (cd dl/ios && zip -r ../../out/MuseTeamHub-v0.1.5-ios-simulator.zip .); fi
+          ls -lh out
+          SHA=$(gh api repos/$GITHUB_REPOSITORY/commits/4f221c2 --jq .sha)
+          echo target $SHA
+          if gh release view v0.1.5 >/dev/null 2>&1; then gh release upload v0.1.5 out/* --clobber; else gh release create v0.1.5 out/* --target $SHA --title "Muse Team Hub v0.1.5" --notes "v0.1.5 perbaiki login/chat panel akun. Android APK, Windows exe, macOS dmg, iOS simulator."; fi
+          gh release view v0.1.5 --json url,assets
+          rm -f .github/workflows/v015-release.yml .github/workflows/v015-cancel.yml ids.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/workflows/v015-release.yml .github/workflows/v015-cancel.yml
+          git commit -m "Remove v015 release helpers" || true
+          git push || true
