@@ -1,85 +1,79 @@
 <!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Muse Team — Nova–Winova</title>
 <style>
-:root{--acc:#0d9488;--acc2:#7c3aed;--bg:#0b1222;--panel:#131e36;--card:#16213a;--line:#26365c;--tx:#e2e8f0;--mut:#94a3b8;--gold:#facc15}
-body.light{--bg:#eef6f3;--panel:#ffffff;--card:#ffffff;--line:#c7e0d7;--tx:#12312b;--mut:#5b7a72}
+:root{--acc:#0d9488;--accD:#0f766e;--acc2:#7c3aed;--bg:#e9f7f1;--panel:#ffffff;--card:#ffffff;--line:#cfe7dc;--tx:#12312b;--mut:#5b7a72;--gold:#facc15;--soft:#e6f4ee;--shadow:0 3px 14px rgba(15,118,110,.10)}
+body:not(.light){--bg:#0b1222;--panel:#101c33;--card:#16213a;--line:#26365c;--tx:#e2e8f0;--mut:#94a3b8;--soft:#1b2a47;--shadow:0 3px 14px rgba(0,0,0,.35)}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--tx);transition:background .25s,color .25s}
-header{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;padding:12px 16px;color:#fff;
- background:linear-gradient(100deg,#0f766e,#0d9488 45%,#6d28d9);box-shadow:0 4px 18px rgba(0,0,0,.35)}
-header h1{font-size:18px;margin:0;letter-spacing:.2px}.sub{color:var(--mut);font-size:13px}header .sub{color:#d7f5ee}
-.hbtn{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:99px;
- padding:7px 13px;cursor:pointer;font-size:13px;font-weight:600}.hbtn:hover{background:rgba(255,255,255,.3)}
-.hbtn.on{background:var(--gold);color:#422006;border-color:var(--gold)}
+header{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:10px;padding:10px 14px;background:color-mix(in srgb,var(--panel) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.brandmark{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;color:#fff;background:linear-gradient(135deg,var(--acc),var(--acc2));box-shadow:var(--shadow)}
+header h1{font-size:17px;margin:0}.sub{color:var(--mut);font-size:13px}header .sub{font-size:11px}
+.hbtn{background:var(--soft);border:1px solid var(--line);color:var(--tx);border-radius:99px;padding:7px 12px;cursor:pointer;font-size:13px;font-weight:700}
+.hbtn:hover{border-color:var(--acc)}.hbtn.on{background:var(--gold);color:#422006;border-color:var(--gold)}
 .spacer{flex:1}
-.layout{display:flex;align-items:stretch;margin-left:248px;transition:margin .28s ease}
-header,footer{margin-left:248px;transition:margin .28s ease}
+.layout{display:flex;align-items:stretch;margin-left:262px;transition:margin .28s ease}
+header,footer{margin-left:262px;transition:margin .28s ease}
 body.closed .layout,body.closed header,body.closed footer{margin-left:0}
-/* side menu drawer: full dynamic viewport height, top to bottom */
-#drawer{position:fixed;left:0;top:0;bottom:0;height:100vh;height:100dvh;width:248px;
- display:flex;flex-direction:column;overflow:hidden;
- background:var(--panel);border-right:1px solid var(--line);padding:14px 12px 0;transition:margin .28s ease;z-index:35}
-body.closed #drawer{margin-left:-249px}
+#drawer{position:fixed;left:0;top:0;bottom:0;height:100vh;height:100dvh;width:262px;display:flex;flex-direction:column;overflow:hidden;background:var(--panel);border-right:1px solid var(--line);padding:14px 12px 0;transition:margin .28s ease;z-index:35}
+body.closed #drawer{margin-left:-263px}
 #drawer .dhead{flex:0 0 auto;padding-bottom:10px;border-bottom:1px solid var(--line)}
-#drawer .dtitle{font-weight:800;font-size:16px;margin:2px 4px 10px}
+#drawer .dbrand{display:flex;align-items:center;gap:10px;background:linear-gradient(120deg,var(--accD),var(--acc) 55%,var(--acc2));color:#fff;border-radius:16px;padding:12px;margin-bottom:10px}
+#drawer .dtitle{font-weight:800;font-size:16px}#drawer .dsub{font-size:11px;opacity:.88}
 #nav{flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;padding:4px 0 14px;scrollbar-gutter:stable}
-#drawer .dfoot{flex:0 0 auto;padding:10px 4px calc(10px + env(safe-area-inset-bottom));
- border-top:1px solid var(--line);color:var(--mut);font-size:11px}
-#drawer .grp{font-size:11px;letter-spacing:1.4px;color:var(--mut);margin:16px 8px 5px;font-weight:700}
-#drawer button.mi{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;
- color:var(--tx);padding:9px 10px;border-radius:10px;cursor:pointer;font-size:14px}
-#drawer button.mi:hover{background:rgba(13,148,136,.14)}
-#drawer button.mi.on{background:linear-gradient(90deg,var(--acc),#0f766e);color:#fff;font-weight:700;box-shadow:0 3px 10px rgba(13,148,136,.4)}
-#drawer .ic{width:22px;text-align:center;font-size:16px}
+#drawer .dfoot{flex:0 0 auto;padding:10px 4px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);color:var(--mut);font-size:11px}
+#drawer .grp{font-size:11px;letter-spacing:1.4px;color:var(--mut);margin:16px 8px 5px;font-weight:800}
+#drawer button.mi{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;color:var(--tx);padding:9px 10px;border-radius:12px;cursor:pointer;font-size:14px}
+#drawer button.mi:hover{background:var(--soft)}
+#drawer button.mi.on{background:linear-gradient(90deg,var(--acc),var(--accD));color:#fff;font-weight:800;box-shadow:0 3px 10px rgba(13,148,136,.35)}
+#drawer .ic{width:24px;height:24px;border-radius:8px;background:var(--soft);display:inline-flex;align-items:center;justify-content:center;font-size:14px;flex:0 0 auto}
+#drawer button.mi.on .ic{background:rgba(255,255,255,.22)}
 #mq{width:100%;padding:9px 12px;border-radius:99px}
 #scrim{display:none}
 main{flex:1;padding:20px;max-width:1120px;margin:0 auto;width:100%;padding-bottom:96px}
 main h2{margin:2px 0 4px;font-size:23px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 13px;
- box-shadow:0 2px 10px rgba(0,0,0,.14)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:0 0 13px;box-shadow:var(--shadow)}
 .card:hover{border-color:var(--acc)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(248px,1fr));gap:13px}
-.hero{background:linear-gradient(120deg,rgba(13,148,136,.25),rgba(124,58,237,.22));border:1px solid var(--acc)}
-.big{font-size:30px;font-weight:800}
-input,select,textarea{background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:9px;
- padding:8px 10px;margin:4px 4px 4px 0;max-width:100%;font:inherit;font-size:14px}
-button.act{background:linear-gradient(90deg,var(--acc),#0f766e);color:#fff;border:0;border-radius:99px;
- padding:9px 17px;cursor:pointer;font-weight:700;box-shadow:0 3px 10px rgba(13,148,136,.35)}
-button.act:hover{filter:brightness(1.12)}
-button.mini{background:rgba(13,148,136,.12);color:var(--tx);border:1px solid var(--line);border-radius:99px;
- padding:5px 12px;cursor:pointer;margin:2px;font-size:13px}
+.hero{background:linear-gradient(120deg,var(--accD),var(--acc) 55%,var(--acc2));color:#fff;border:0}
+.hero .sub{color:#d7f5ee}.big{font-size:30px;font-weight:800}
+.statgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+.stat{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.25);border-radius:14px;padding:10px}
+input,select,textarea{background:var(--panel);color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:4px 4px 4px 0;max-width:100%;font:inherit;font-size:14px}
+button.act{background:linear-gradient(90deg,var(--acc),var(--accD));color:#fff;border:0;border-radius:99px;padding:9px 17px;cursor:pointer;font-weight:800;box-shadow:0 3px 10px rgba(13,148,136,.35)}
+button.act.gold{background:var(--gold);color:#422006}
+button.act:hover{filter:brightness(1.1)}
+button.mini{background:var(--soft);color:var(--tx);border:1px solid var(--line);border-radius:99px;padding:5px 12px;cursor:pointer;margin:2px;font-size:13px;font-weight:600}
 button.mini:hover{border-color:var(--acc)}
-.badge{font-size:11px;padding:2px 9px;border-radius:99px;background:#14532d;color:#d1fae5;font-weight:600}
+.badge{font-size:11px;padding:2px 9px;border-radius:99px;background:#14532d;color:#d1fae5;font-weight:700}
 .badge.sleep{background:#475569;color:#e2e8f0}.badge.wait{background:#854d0e;color:#fef3c7}.badge.beta{background:var(--acc2);color:#fff}
 footer{padding:14px 18px;color:var(--mut);font-size:12px;border-top:1px solid var(--line);text-align:center}
-.warn{background:#3b2f0b;border:1px solid #854d0e;border-radius:12px;padding:11px;font-size:13px;color:#fde68a}
-body.light .warn{background:#fef9c3;color:#713f12}
+.warn{background:#fef9c3;border:1px solid #eab308;border-radius:12px;padding:11px;font-size:13px;color:#713f12}
+body:not(.light) .warn{background:#3b2f0b;border-color:#854d0e;color:#fde68a}
 .bar{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin:8px 0 4px}
 .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--gold))}
 .bottom{display:none}
 dialog{border-radius:18px;border:1px solid var(--line);background:var(--card);color:var(--tx);max-width:min(520px,92vw);padding:22px}
-dialog::backdrop{background:rgba(0,0,0,.55)}
-pre{white-space:pre-wrap}
-.ava{width:40px;height:40px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px}
-.avaInit{display:inline-flex;align-items:center;justify-content:center;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;font-weight:800;font-size:17px}
-.qrow{border-top:1px solid var(--line);padding:7px 0}.daybar{display:flex;align-items:center;gap:8px;font-size:12px}
-.daybar .bar{flex:1;margin:4px 0}
+dialog::backdrop{background:rgba(0,0,0,.55)}pre{white-space:pre-wrap}
+.ava{flex:0 0 auto;width:44px;height:44px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px}
+.avaInit{display:inline-flex;align-items:center;justify-content:center;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;font-weight:800;font-size:18px}
+.acchead{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.accname{font-weight:800}
+.qrow{border-top:1px solid var(--line);padding:7px 0}.daybar{display:flex;align-items:center;gap:8px;font-size:12px}.daybar .bar{flex:1;margin:4px 0}
 @media(max-width:820px){
  .layout,header,footer,body.closed .layout,body.closed header,body.closed footer{margin-left:0}
- #drawer{position:fixed;left:0;top:0;bottom:0;height:100vh;height:100dvh;width:min(272px,86vw);margin-left:-273px;box-shadow:6px 0 24px rgba(0,0,0,.4);z-index:40}
+ #drawer{width:min(284px,86vw);margin-left:-285px;box-shadow:6px 0 24px rgba(0,0,0,.35);z-index:40}
  body.open #drawer{margin-left:0}
  #scrim{display:block;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:24;opacity:0;pointer-events:none;transition:opacity .25s}
  body.open #scrim{opacity:1;pointer-events:auto}
- .bottom{position:fixed;left:0;right:0;bottom:0;z-index:26;display:flex;justify-content:space-around;
-  padding:7px 4px calc(7px + env(safe-area-inset-bottom));color:#fff;
-  background:linear-gradient(90deg,#0f766e,#6d28d9);box-shadow:0 -4px 16px rgba(0,0,0,.3)}
- .bottom button{background:none;border:0;color:#d7f5ee;cursor:pointer;font-size:11px;padding:7px 9px;border-radius:99px}
+ .bottom{position:fixed;left:0;right:0;bottom:0;z-index:26;display:flex;justify-content:space-around;padding:7px 4px calc(7px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--panel) 94%,transparent);backdrop-filter:blur(10px);border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(0,0,0,.12)}
+ .bottom button{background:none;border:0;color:var(--mut);cursor:pointer;font-size:11px;padding:6px 10px;border-radius:99px;line-height:1.25}
  .bottom button.on{background:var(--gold);color:#422006;font-weight:800}
- header .sub{display:none} main{padding:15px 13px 96px}
+ header .sub{display:none}main{padding:15px 13px 96px}
+ .grid{grid-template-columns:repeat(auto-fill,minmax(158px,1fr))}
+ .statgrid{grid-template-columns:repeat(2,1fr)}
 }
 </style></head><body>
 <header>
  <button class="hbtn" onclick="toggleDrawer()" aria-label="Menu">☰</button>
- <div><h1>🤝 Muse Team</h1><div class="sub" id="hsub"></div></div>
+ <div class="brandmark">🤝</div><div><h1>Muse Team</h1><div class="sub" id="hsub"></div></div>
  <div class="spacer"></div>
  <button class="hbtn" id="langId" onclick="setLang('id')">ID</button>
  <button class="hbtn" id="langEn" onclick="setLang('en')">EN</button>
@@ -87,7 +81,7 @@ pre{white-space:pre-wrap}
 </header>
 <div id="scrim" onclick="document.body.classList.remove('open')"></div>
 <div class="layout">
- <nav id="drawer"><div class="dhead"><div class="dtitle">🤝 Muse Team</div><input id="mq" oninput="renderNav()"></div><div id="nav"></div><div class="dfoot">Nova–Winova · v0.2.0</div></nav>
+ <nav id="drawer"><div class="dhead"><div class="dbrand"><div class="brandmark">🤝</div><div><div class="dtitle">Muse Team</div><div class="dsub">Nova–Winova · v0.3.0</div></div></div><input id="mq" oninput="renderNav()"></div><div id="nav"></div><div class="dfoot">Nova–Winova · v0.3.0</div></nav>
  <main id="main"></main>
 </div>
 <footer>Aplikasi ini dibuat oleh Nova Teddy C (087741406981) &amp; Winova (AI agent/assistant)</footer>
@@ -169,7 +163,7 @@ const builtinPkg=()=>({id:1,builtin:true,name:'Paket Tim Nova–Winova',nameId:'
  nameEn:'Nova–Winova Team Package',limit:0,features:[...PKG_FEATS]});
 if(!Array.isArray(S.packages))S.packages=[builtinPkg()];
 else if(!S.packages.some(p=>p.builtin))S.packages.unshift(builtinPkg());
-S.proxy??={};S.aiLog??=[];S.relayRound??=0;S.settings??={theme:'Gelap',lang:'id',notify:false};
+S.proxy??={};S.aiLog??=[];S.relayRound??=0;S.settings??={theme:'Terang',lang:'id',notify:false};if(!S.uiV3){S.settings.theme='Terang';S.uiV3=1}
 const save=()=>localStorage.setItem('museteam',JSON.stringify(S));
 if(window.__catalogMigrated)save();
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -411,8 +405,8 @@ package:'Locally stored team package list: add a package (name, account limit, f
 approval:'Replacement for Auto Approve: important approvals are always manual by Nova.',
 keybank:'Store labeled API keys, locally encrypted. Never share an export file containing keys.'}}};
 
-Object.assign(L.id,{protoVer:'Muse Team v0.2.0',
-hsub:'Tim produksi Muse · multi-akun tanpa batas · semua fitur terbuka · data lokal · v0.2.0',
+Object.assign(L.id,{protoVer:'Muse Team v0.3.0',
+hsub:'Tim produksi Muse · multi-akun tanpa batas · semua fitur terbuka · data lokal · v0.3.0',
 monSub:'Status nyata dari probe native (login, kuota, avatar). Tanpa bridge native / belum terbaca dinyatakan jujur; % manual hanya cadangan.',
 bcSub:'Satu pesan ke akun terpilih. Dengan bridge native: kirim terverifikasi lewat antrean, selalu dialog konfirmasi Nova dulu. Tanpa native: salin-tempel manual (dinyatakan jujur).',
 chatSub:'Ruang bersama + relay: sebut @Nama/@semua lalu kirim — dengan bridge native diteruskan ke akun tujuan setelah dialog konfirmasi Nova (maks 3 ronde relay). Tanpa native: catatan lokal, teruskan manual.',
@@ -460,8 +454,8 @@ highest:'Tertinggi',unreadN:'belum terbaca',loggedN:'sudah login',dl7:'Unduhan 7
 decWaitN:'keputusan menunggu',refresh:'Segarkan',manualNote:'Catatan manual',detectedNone:'Tidak ada kartu izin terdeteksi.',
 sysVer:'Versi',sysQueue:'Antrean kirim',sysDl:'Log unduhan',sysProbe:'Probe terbaca',sysIp:'IP',
 aiLogClear:'Bersihkan transkrip',relayTo:'Relay ke',manualFiles:'Catatan berkas manual'});
-Object.assign(L.en,{protoVer:'Muse Team v0.2.0',
-hsub:'Muse production team · unlimited accounts · all features open · local data · v0.2.0',
+Object.assign(L.en,{protoVer:'Muse Team v0.3.0',
+hsub:'Muse production team · unlimited accounts · all features open · local data · v0.3.0',
 monSub:'Real status from the native probe (sign-in, quota, avatar). Without the native bridge / not yet read is stated honestly; manual % is only a fallback.',
 bcSub:'One message to selected accounts. With the native bridge: verified send via the queue, always after Nova\u2019s confirmation dialog. Without native: manual copy-paste (stated honestly).',
 chatSub:'Shared room + relay: mention @Name/@all and send — with the native bridge it is forwarded to the target accounts after Nova\u2019s confirmation dialog (max 3 relay rounds). Without native: local notes, forward manually.',
@@ -532,14 +526,16 @@ function applyChrome(){document.documentElement.lang=S.settings.lang;
 window.info=m=>{$('#infoT').textContent=t(m);$('#infoB').textContent=t('info')[m]||'';infoDlg.showModal()};
 const head=(m,sub='')=>`<h2>${t(m)} ${t('info')[m]?`<button class="mini" onclick="info('${m}')">ℹ️ ${t('infoBtn')}</button>`:''}</h2>${sub?`<p class="sub">${sub}</p>`:''}`;
 const M=$('#main');
-const accCard=a=>{const p=probeOf(a);return `<div class="card">${avatarHtml(a,p)}<b>${a.pin?'📌 ':''}${esc(a.name)}</b>
- <span class="badge ${a.sleep?'sleep':''}">${a.sleep?t('sleeping'):stMap(a.status)}</span><br>
+const accCard=a=>{const p=probeOf(a);const used=(p&&p.used!=null)?p.used:(a.used||0);
+ return `<div class="card"><div class="acchead">${avatarHtml(a,p)}<span class="accname">${a.pin?'📌 ':''}${esc(a.name)}</span>
+ <span class="badge ${a.sleep?'sleep':''}">${a.sleep?t('sleeping'):stMap(a.status)}</span></div>
  <span class="sub">${esc(a.role)}${(p&&p.plan)||a.plan?' · '+esc((p&&p.plan)||a.plan):''}</span>
- ${probeHtml(a)}<br>
+ <div class="bar"><i style="width:${Math.min(100,Math.max(0,used))}%"></i></div>
+ <span class="sub">${used}% ${t('pctLabel')}</span>${probeHtml(a)}<br>
  <button class="mini" onclick="window.open('https://muse.ai/#akun-'+${a.id},'akun-'+${a.id})">${t('openPanel')}</button>
  <button class="mini" onclick="go('accounts')">${t('manage')}</button></div>`};
 /* ---------- v0.2.0 native bridge (AndroidTeam / teamNative) ---------- */
-const APP_VER='0.2.0';
+const APP_VER='0.3.0';
 const NAT=()=>window.AndroidTeam||window.teamNative||null;
 let NS={probes:{},downloads:[],decisions:[],queue:[],vpn:{},ip:{}};
 function refreshNative(){const n=NAT();if(!n||!n.getNativeState)return false;
@@ -588,15 +584,15 @@ window.decideNative=(id,choice)=>{const n=NAT();if(!n||!n.decide)return alert(t(
  n.decide(String(id),choice);refreshNative();renderNav();views[cur]()};
 const views={
 home(){M.innerHTML=head('home',t('homeSub')(S.accounts.length))
- +`<div class="card hero"><b>${t('teamSummary')}</b><div class="grid" style="margin-top:10px">
- <div><div class="big">${S.accounts.filter(a=>!a.sleep).length}</div>${t('accActive')}</div>
- <div><div class="big">${S.tasks.filter(x=>x.status=='Berjalan').length}</div>${t('tasksRunning')}</div>
- <div><div class="big">${decWaitCount()}</div>${t('waitDec')}</div>
- <div><div class="big">${S.skills.length}</div>${t('skillWord')}</div></div></div>
+ +`<div class="card hero"><b>${t('teamSummary')}</b><div class="statgrid">
+ <div class="stat"><div class="big">${S.accounts.filter(a=>!a.sleep).length}</div>${t('accActive')}</div>
+ <div class="stat"><div class="big">${S.tasks.filter(x=>x.status=='Berjalan').length}</div>${t('tasksRunning')}</div>
+ <div class="stat"><div class="big">${decWaitCount()}</div>${t('waitDec')}</div>
+ <div class="stat"><div class="big">${S.skills.length}</div>${t('skillWord')}</div></div></div>
  <div class="card"><button class="act" onclick="wakeAllNative()">${t('wakeAllBtn')}</button>
  <span class="sub">${NAT()?t('nativeOn'):t('nativeOff')}</span></div>
  <div class="grid">${[...S.accounts].sort((a,b)=>b.pin-a.pin).map(accCard).join('')}</div>
- <button class="act" onclick="go('accounts')">${t('addAccount')}</button>`},
+ <button class="act gold" onclick="go('accounts')">${t('addAccount')}</button>`},
 accounts(){M.innerHTML=head('accounts',t('accSub'))
  +`<div class="card"><input id="an" placeholder="${t('accName')}"><input id="ar" placeholder="${t('role')}">
  <input id="ap" placeholder="${t('plan')}"><input id="au" type="number" min="0" max="100" placeholder="${t('pctUsed')}">
