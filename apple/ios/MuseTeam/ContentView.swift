@@ -1,8 +1,9 @@
 import SwiftUI
 import WebKit
 import CryptoKit
+import UserNotifications
 
-// Muse Team Hub iOS v0.1.5 — kerangka orisinal SwiftUI + WKWebView.
+// Muse Team Hub iOS v0.2.0 — kerangka orisinal SwiftUI + WKWebView.
 // Layar utama memuat UI tim penuh dari bundle (web/index.html, sama dengan
 // prototipe web/Android/Windows/macOS). Tombol "buka panel" di UI web
 // memanggil window.open('https://muse.ai/#akun-<id>', 'akun-<id>'):
@@ -10,7 +11,7 @@ import CryptoKit
 // tidak diekspos WKWebView), lalu panel akun dibuka dengan
 // WKWebsiteDataStore per akun (iOS 17+; di bawahnya fallback .default()).
 // Login manual oleh pengguna; tanpa otomasi login/kirim/persetujuan.
-let museTeamVersion = "0.1.5"
+let museTeamVersion = "0.2.0"
 
 /// UUID stabil dari accountId agar data store akun yang sama selalu sama
 /// antar peluncuran (cookie/login awet per akun).
@@ -25,6 +26,22 @@ func stableUUID(for accountId: String) -> UUID {
                        bytes[12], bytes[13], bytes[14], bytes[15]))
 }
 
+/// State native iOS v0.2.0 (probe/unduhan/antrean/keputusan) di UserDefaults.
+enum NativeStore {
+    static var json: String {
+        get { UserDefaults.standard.string(forKey: "nativeState") ??
+            "{\"probes\":{},\"downloads\":[],\"decisions\":[],\"queue\":[],\"vpn\":{\"state\":\"tidak-didukung\",\"detail\":\"VPN iOS butuh Network Extension entitlement Apple Developer.\"},\"ip\":{\"before\":\"\",\"after\":\"\"}}" }
+        set { UserDefaults.standard.set(newValue, forKey: "nativeState") }
+    }
+    static func notify(_ title: String, _ body: String, after: TimeInterval = 1) {
+        let c = UNUserNotificationCenter.current()
+        c.requestAuthorization(options: [.alert, .sound]) { _, _ in }
+        let content = UNMutableNotificationContent()
+        content.title = title; content.body = body
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, after), repeats: false)
+        c.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: trigger))
+    }
+}
 struct AccountPanel: Identifiable {
     let id: String          // mis. "akun-3"
     let url: URL
@@ -81,6 +98,17 @@ class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDe
     // Jembatan ekspor JSON tim dari UI web -> Documents.
     func userContentController(_ userContentController: WKUserContentController,
                                didReceive message: WKScriptMessage) {
+        if message.name == "teamNative" {
+            let body = message.body as? [String: Any] ?? [:]
+            let action = body["action"] as? String ?? ""
+            if action == "state", let v = body["value"] as? String { NativeStore.json = v }
+            if action == "notify" {
+                NativeStore.notify(body["title"] as? String ?? "Muse Team",
+                                   body["body"] as? String ?? "",
+                                   after: body["after"] as? TimeInterval ?? 1)
+            }
+            return
+        }
         guard message.name == "saveExport",
               let body = message.body as? [String: Any],
               let b64 = body["base64"] as? String,
@@ -112,6 +140,40 @@ struct TeamWebView: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let cfg = WKWebViewConfiguration()
         cfg.userContentController.add(context.coordinator, name: "saveExport")
+        cfg.userContentController.add(context.coordinator, name: "teamNative")
+        let shim = """
+        window.__iosState = localStorage.getItem('iosNativeState') ||
+          JSON.stringify({probes:{},downloads:[],decisions:[],queue:[],
+            vpn:{state:'tidak-didukung',detail:'VPN iOS butuh Network Extension entitlement.'},
+            ip:{before:'',after:''},proxies:{},schedules:{}});
+        window.__iosSave = () => { localStorage.setItem('iosNativeState', window.__iosState);
+          window.webkit.messageHandlers.teamNative.postMessage({action:'state',value:window.__iosState});
+          if (window.__nativeEvent) window.__nativeEvent(window.__iosState); };
+        window.__iosMut = fn => { const s = JSON.parse(window.__iosState); fn(s);
+          window.__iosState = JSON.stringify(s); window.__iosSave(); return 'ok'; };
+        window.teamNative = {
+          getNativeState: () => window.__iosState,
+          wakeAll: j => window.__iosMut(s => { JSON.parse(j).forEach((id,i) =>
+            window.webkit.messageHandlers.teamNative.postMessage(
+              {action:'notify',title:'Bangunkan akun',body:id,after:1+i*2})); }),
+          enqueueSend: (a,t,k) => window.__iosMut(s => s.queue.unshift(
+            {id:'q'+Date.now(),accountId:a,text:t,kind:k,status:'menunggu-panel',ts:Date.now()})),
+          scheduleSend: (id,e,a,t) => window.__iosMut(s => { s.schedules[id]={epochMs:e,accountId:a,text:t};
+            window.webkit.messageHandlers.teamNative.postMessage({action:'notify',
+              title:'Jadwal jatuh tempo',body:a+' menunggu konfirmasi kirim',
+              after:Math.max(1,(e-Date.now())/1000)}); }),
+          cancelSchedule: id => window.__iosMut(s => delete s.schedules[id]),
+          decide: (id,c) => window.__iosMut(s => { const d=s.decisions.find(x=>x.id===id);
+            if(d) d.status=c; }),
+          startVpn: () => 'tidak-didukung', stopVpn: () => 'ok',
+          checkIp: () => { fetch('https://api.ipify.org?format=json').then(r=>r.json())
+            .then(j=>window.__iosMut(s=>{ if(!s.ip.before)s.ip.before=j.ip; else s.ip.after=j.ip; }));
+            return 'ok'; },
+          setAccountProxy: (a,p) => window.__iosMut(s => { if(p)s.proxies[a]=p; else delete s.proxies[a]; })
+        };
+        """
+        cfg.userContentController.addUserScript(WKUserScript(
+            source: shim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         cfg.websiteDataStore = .default()
         let wv = WKWebView(frame: .zero, configuration: cfg)
         wv.navigationDelegate = context.coordinator

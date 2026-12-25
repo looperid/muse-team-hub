@@ -1,0 +1,9 @@
+const {contextBridge,ipcRenderer}=require('electron');
+const call=(ch,...a)=>ipcRenderer.sendSync('team:'+ch,...a);
+contextBridge.exposeInMainWorld('teamNative',{
+ getNativeState:()=>call('state'), wakeAll:j=>call('wakeAll',j),
+ enqueueSend:(a,t,k)=>call('enqueue',a,t,k), scheduleSend:(i,e,a,t)=>call('schedule',i,e,a,t),
+ cancelSchedule:i=>call('cancelSchedule',i), decide:(i,c)=>call('decide',i,c),
+ startVpn:(c,t)=>call('startVpn',c,t), stopVpn:()=>call('stopVpn'), checkIp:()=>call('checkIp'),
+ setAccountProxy:(a,p)=>call('proxy',a,p)});
+ipcRenderer.on('team:event',(_e,json)=>{if(window.__nativeEvent)window.__nativeEvent(json)});

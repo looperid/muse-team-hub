@@ -1,15 +1,17 @@
 plugins{id 'com.android.application';id 'org.jetbrains.kotlin.android'}
 android{namespace 'id.nova.museteam';compileSdk 34
-defaultConfig{applicationId 'id.nova.museteam';minSdk 28;targetSdk 34;versionCode 6;versionName '0.1.5'}
+defaultConfig{applicationId 'id.nova.museteam';minSdk 28;targetSdk 34;versionCode 7;versionName '0.2.0'}
+// WireGuard tunnel library mensyaratkan Java 17 + core library desugaring.
+compileOptions{sourceCompatibility JavaVersion.VERSION_17;targetCompatibility JavaVersion.VERSION_17;coreLibraryDesugaringEnabled true}
+kotlinOptions{jvmTarget '17'}
 buildTypes{debug{};release{minifyEnabled false}}}
-dependencies{implementation 'androidx.activity:activity:1.9.3'}
-
-android {
-    compileOptions {
-        sourceCompatibility JavaVersion.VERSION_17
-        targetCompatibility JavaVersion.VERSION_17
-    }
-    kotlinOptions {
-        jvmTarget = '17'
-    }
-}
+dependencies{
+implementation 'androidx.activity:activity:1.9.3'
+implementation 'androidx.core:core:1.13.1'
+// Proxy per akun (ProxyController per proses slot).
+implementation 'androidx.webkit:webkit:1.12.1'
+// Tunnel WireGuard resmi (Apache-2.0). Versi 1.0.20230706 dipilih agar
+// cocok AGP 8.5.2/compileSdk 34; versi lebih baru ada di Maven Central
+// tetapi kebutuhan compileSdk/AGP-nya belum terverifikasi di repo ini.
+implementation 'com.wireguard.android:tunnel:1.0.20230706'
+coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4'}
