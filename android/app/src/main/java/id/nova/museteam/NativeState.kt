@@ -72,6 +72,10 @@ object NativeStore {
                 .put("quotaPct", if (p.has("quotaPct") && !p.isNull("quotaPct"))
                     p.optDouble("quotaPct") else JSONObject.NULL)
                 .put("quotaText", p.optString("quotaText", "belum terbaca"))
+                .put("weeklyPct", if (p.has("weeklyPct") && !p.isNull("weeklyPct")) p.optDouble("weeklyPct") else JSONObject.NULL)
+                .put("weeklyText", p.optString("weeklyText", ""))
+                .put("redeemPct", if (p.has("redeemPct") && !p.isNull("redeemPct")) p.optDouble("redeemPct") else JSONObject.NULL)
+                .put("redeemText", p.optString("redeemText", ""))
                 .put("avatar", p.optString("avatar", ""))
                 .put("plan", p.optString("plan", ""))
                 .put("ts", p.optLong("ts")))
@@ -220,11 +224,19 @@ object PageScripts {
       if(im2.src&&im2.src.indexOf('http')===0&&r.width>=20&&r.width<=64&&
          Math.abs(r.width-r.height)<8&&r.top<160){avatar=im2.src;break;}}}
     var quotaPct=null,quotaText='belum terbaca';
+    var weeklyPct=null,weeklyText='',redeemPct=null,redeemText='';
     var lines=bodyText.split('\n');
-    for(var k=0;k<lines.length;k++){var line=lines[k];
-      if(/usage|quota|kuota|limit|used|terpakai|sisa/i.test(line)){
-        var m=line.match(/(\d{1,3}(?:[.,]\d+)?)\s*%/);
-        if(m){quotaPct=parseFloat(m[1].replace(',','.'));quotaText=line.trim().slice(0,120);break;}}}
+    function pctOf(line){var m=line.match(/(\d{1,3}(?:[.,]\d+)?)\s*%/);
+      if(!m)return null;var v=parseFloat(m[1].replace(',','.'));
+      // "sisa/remaining X%" -> pemakaian = 100-X
+      if(/sisa|remaining|left/i.test(line)&&!/terpakai|used/i.test(line))v=100-v;
+      return Math.max(0,Math.min(100,v));}
+    for(var k=0;k<lines.length;k++){var line=lines[k];var v=pctOf(line);
+      if(v==null)continue;
+      if(weeklyPct==null&&/mingguan|weekly|free|gratis/i.test(line)){weeklyPct=v;weeklyText=line.trim().slice(0,120);}
+      else if(redeemPct==null&&/redeem|kredit|credit|bonus|top.?up/i.test(line)){redeemPct=v;redeemText=line.trim().slice(0,120);}
+      else if(quotaPct==null&&/usage|quota|kuota|limit|used|terpakai|token/i.test(line)){quotaPct=v;quotaText=line.trim().slice(0,120);}}
+    if(quotaPct==null&&weeklyPct!=null){quotaPct=weeklyPct;quotaText=weeklyText;}
     var plan='';
     var shortEls=Array.prototype.slice.call(document.querySelectorAll('span,div,p'));
     for(var p=0;p<shortEls.length&&!plan;p++){var t2=(shortEls[p].innerText||'').trim();
@@ -239,7 +251,7 @@ object PageScripts {
           if(ct.length>20&&ct.length<=600)break;}
         var text=((card.innerText||'').trim().replace(/\s+/g,' ')).slice(0,400);
         if(text&&!seen[text]){seen[text]=1;decisions.push({text:text});}}});
-    return JSON.stringify({loggedIn:loggedIn,quotaPct:quotaPct,quotaText:quotaText,
+    return JSON.stringify({loggedIn:loggedIn,quotaPct:quotaPct,quotaText:quotaText,weeklyPct:weeklyPct,weeklyText:weeklyText,redeemPct:redeemPct,redeemText:redeemText,
       avatar:avatar,plan:plan,url:url,decisions:decisions});
   }catch(e){return JSON.stringify({error:String(e)});}
 })()

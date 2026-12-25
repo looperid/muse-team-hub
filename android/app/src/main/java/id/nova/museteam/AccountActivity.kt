@@ -334,6 +334,10 @@ open class AccountActivity : ComponentActivity() {
                     .put("quotaPct", if (result.isNull("quotaPct")) JSONObject.NULL
                         else result.optDouble("quotaPct"))
                     .put("quotaText", result.optString("quotaText", "belum terbaca"))
+                    .put("weeklyPct", if (result.isNull("weeklyPct")) JSONObject.NULL else result.optDouble("weeklyPct"))
+                    .put("weeklyText", result.optString("weeklyText", ""))
+                    .put("redeemPct", if (result.isNull("redeemPct")) JSONObject.NULL else result.optDouble("redeemPct"))
+                    .put("redeemText", result.optString("redeemText", ""))
                     .put("avatar", result.optString("avatar", ""))
                     .put("plan", result.optString("plan", ""))
                     .put("ts", ts))
