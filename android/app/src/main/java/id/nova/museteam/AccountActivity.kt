@@ -463,7 +463,7 @@ open class AccountActivity : ComponentActivity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        accountId = intent.getStringExtra("accountId") ?: "akun-utama"
+        accountId = SlotPool.canonical(intent.getStringExtra("accountId") ?: "akun-utama")
         WebView.setDataDirectorySuffix(accountId) // isolasi cookie/storage per akun
         readDecisionExtra(intent)
 
@@ -587,8 +587,17 @@ open class AccountActivity : ComponentActivity() {
         handler.postDelayed({ processQueue(); processDecision() }, 800)
     }
 
+    private val cookieFlush = object : Runnable {
+        override fun run() {
+            CookieManager.getInstance().flush()
+            handler.postDelayed(this, 15000)
+        }
+    }
+
     override fun onResume() {
         super.onResume()
+        handler.removeCallbacks(cookieFlush)
+        handler.postDelayed(cookieFlush, 15000)
         if (mainLoaded) handler.postDelayed({
             tabs.firstOrNull()?.let { probe(it.webView) }
             processQueue(); processDecision()
@@ -600,7 +609,15 @@ open class AccountActivity : ComponentActivity() {
         super.onPause()
     }
 
+    override fun onStop() {
+        handler.removeCallbacks(cookieFlush)
+        CookieManager.getInstance().flush()
+        super.onStop()
+    }
+
     override fun onDestroy() {
+        handler.removeCallbacks(cookieFlush)
+        CookieManager.getInstance().flush()
         tabs.forEach { it.webView.destroy() }
         tabs.clear()
         super.onDestroy()

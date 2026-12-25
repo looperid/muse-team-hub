@@ -175,7 +175,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    fun openAccount(accountId: String, extras: Bundle? = null): Boolean {
+    fun openAccount(rawAccountId: String, extras: Bundle? = null): Boolean {
+        val accountId = SlotPool.canonical(rawAccountId)
         val slot = SlotPool.acquire(this, accountId)
         if (slot == null) {
             Toast.makeText(this, "30 slot akun aktif penuh — tidurkan akun lain dulu",
@@ -258,7 +259,7 @@ class MainActivity : ComponentActivity() {
                     val arr = JSONArray(idsJson)
                     (0 until arr.length()).map { arr.optString(it) }.filter { it.isNotBlank() }
                 } catch (e: Exception) { emptyList() }
-                ids.forEachIndexed { index, accountId ->
+                ids.map { SlotPool.canonical(it) }.forEachIndexed { index, accountId ->
                     handler.postDelayed({
                         val slot = SlotPool.acquire(this@MainActivity, accountId)
                         val open = if (slot != null)
@@ -282,7 +283,8 @@ class MainActivity : ComponentActivity() {
         /** Antrean kirim terverifikasi. UI hanya memanggil ini SETELAH
          *  konfirmasi Nova; panel akun mengirim + memverifikasi. */
         @JavascriptInterface
-        fun enqueueSend(accountId: String, text: String, kind: String) {
+        fun enqueueSend(rawAccountId: String, text: String, kind: String) {
+            val accountId = SlotPool.canonical(rawAccountId)
             runOnUiThread {
                 if (accountId.isBlank() || text.isBlank()) return@runOnUiThread
                 // Konfirmasi atas jadwal yang menunggu: pakai ulang itemnya
@@ -305,7 +307,8 @@ class MainActivity : ComponentActivity() {
         /** Jadwal beralarm: saat berbunyi masuk antrean menunggu konfirmasi,
          *  tidak mengirim sendiri. */
         @JavascriptInterface
-        fun scheduleSend(id: String, epochMs: Long, accountId: String, text: String) {
+        fun scheduleSend(id: String, epochMs: Long, rawAccountId: String, text: String) {
+            val accountId = SlotPool.canonical(rawAccountId)
             runOnUiThread {
                 ensureNotificationPermission()
                 val scheduleId = id.ifBlank { "s-" + UUID.randomUUID().toString().take(12) }
@@ -387,7 +390,8 @@ class MainActivity : ComponentActivity() {
         /** Proxy per akun diterapkan di proses slot akun saat panel dibuka
          *  (ProxyController bersifat per proses); kosong = tanpa proxy. */
         @JavascriptInterface
-        fun setAccountProxy(accountId: String, proxyUrl: String) {
+        fun setAccountProxy(rawAccountId: String, proxyUrl: String) {
+            val accountId = SlotPool.canonical(rawAccountId)
             runOnUiThread {
                 if (proxyUrl.isBlank())
                     NativeStore.removeItem(this@MainActivity, "proxies", accountId)
@@ -413,6 +417,15 @@ class MainActivity : ComponentActivity() {
 /** Penugasan slot proses 1..30 yang konsisten per accountId. */
 object SlotPool {
     const val MAX_ACTIVE = 30
+    /** Id kanonis tunggal per akun: UI panel memakai "akun-<id>",
+     *  antrean/broadcast memakai "<id>" mentah. Tanpa kanonikalisasi
+     *  keduanya menjadi suffix storage WebView berbeda -> sesi login
+     *  terpisah dan pengguna tampak harus login ulang. Bentuk
+     *  "akun-<id>" dipertahankan agar storage login lama tetap terbaca. */
+    fun canonical(raw: String): String {
+        val id = raw.trim().removePrefix("akun-").ifBlank { "utama" }
+        return "akun-$id"
+    }
     private const val PREFS = "slot-pool"
 
     @Synchronized
@@ -423,13 +436,13 @@ object SlotPool {
         val preferred = (accountId.hashCode() and Int.MAX_VALUE) % MAX_ACTIVE + 1
         val slot = (listOf(preferred) + (1..MAX_ACTIVE)).firstOrNull { it !in used }
             ?: return null
-        prefs.edit().putInt(accountId, slot).apply()
+        prefs.edit().putInt(accountId, slot).commit() // sinkron: slot stabil walau proses mati
         return slot
     }
 
     fun release(ctx: Context, accountId: String) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().remove(accountId).apply()
+            .edit().remove(accountId).commit()
     }
 
     fun activityClass(slot: Int): Class<out AccountActivity> = when (slot) {
