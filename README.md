@@ -29,6 +29,10 @@ Indonesian–English, full-height side menu.*
   global pada satu waktu, payload diisi bertahap, teks antrean tidak lagi
   dikirim penuh ke UI, item macet di tengah kirim diantrekan ulang maks
   3x, riwayat antrean dipangkas).
+  v0.4.5: Ruang Obrolan kirim-ke-semua (@semua bawaan, semua akun
+  tercentang) lewat antrean aman satu-satu setelah konfirmasi Nova,
+  relay balasan antar-akun dengan batas ronde yang bisa diatur,
+  commander pengoordinasi, status terkirim per akun di tiap pesan.
 - `windows/` — Electron, session partition per akun. Installer:
   Actions `windows.yml`.
 - `apple/macos/` — Electron macOS, dmg unsigned (Gatekeeper:

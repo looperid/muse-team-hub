@@ -82,7 +82,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}pre{white-space:pre-wrap}
 </header>
 <div id="scrim" onclick="document.body.classList.remove('open')"></div>
 <div class="layout">
- <nav id="drawer"><div class="dhead"><div class="dbrand"><div class="brandmark">🤝</div><div><div class="dtitle">Muse Team</div><div class="dsub">Nova–Winova · v0.4.4</div></div></div><input id="mq" oninput="renderNav()"></div><div id="nav"></div><div class="dfoot">Nova–Winova · v0.4.4</div></nav>
+ <nav id="drawer"><div class="dhead"><div class="dbrand"><div class="brandmark">🤝</div><div><div class="dtitle">Muse Team</div><div class="dsub">Nova–Winova · v0.4.5</div></div></div><input id="mq" oninput="renderNav()"></div><div id="nav"></div><div class="dfoot">Nova–Winova · v0.4.5</div></nav>
  <main id="main"></main>
 </div>
 <footer>Aplikasi ini dibuat oleh Nova Teddy C (087741406981) &amp; Winova (AI agent/assistant)</footer>
@@ -90,7 +90,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}pre{white-space:pre-wrap}
 <dialog id="infoDlg"><h3 id="infoT"></h3><p id="infoB"></p><button class="act" id="infoOk" onclick="infoDlg.close()"></button></dialog>
 <script>
 const $=s=>document.querySelector(s);
-try{const _r=localStorage.getItem('museteam');if(_r&&!localStorage.getItem('museteam-backup-0.4.4'))localStorage.setItem('museteam-backup-0.4.4',_r)}catch(e){}
+try{const _r=localStorage.getItem('museteam');if(_r&&!localStorage.getItem('museteam-backup-0.4.5'))localStorage.setItem('museteam-backup-0.4.5',_r)}catch(e){}
 let S=JSON.parse(localStorage.getItem('museteam')||'null')||{};
 S.accounts??=[{id:1,name:'Winova (utama)',role:'Koordinator',pin:true,sleep:false,status:'Aktif',plan:'',used:0},
  {id:2,name:'Akun Produksi 2',role:'Konten & Video',pin:false,sleep:false,status:'Aktif',plan:'',used:0},
@@ -166,7 +166,7 @@ const builtinPkg=()=>({id:1,builtin:true,name:'Paket Tim Nova–Winova',nameId:'
  nameEn:'Nova–Winova Team Package',limit:0,features:[...PKG_FEATS]});
 if(!Array.isArray(S.packages))S.packages=[builtinPkg()];
 else if(!S.packages.some(p=>p.builtin))S.packages.unshift(builtinPkg());
-S.proxy??={};S.vpnGlobal??={on:false,proxy:''};S.leak??={};S.aiLog??=[];S.relayRound??=0;S.settings??={theme:'Terang',lang:'id',notify:false};if(!S.uiV3){S.settings.theme='Terang';S.uiV3=1}
+S.proxy??={};S.vpnGlobal??={on:false,proxy:''};S.leak??={};S.aiLog??=[];S.relayRound??=0;S.chatCfg??={commander:0,cap:3};S.chatCfg.cap=Math.max(1,Math.min(10,S.chatCfg.cap||3));S.settings??={theme:'Terang',lang:'id',notify:false};if(!S.uiV3){S.settings.theme='Terang';S.uiV3=1}
 const save=()=>localStorage.setItem('museteam',JSON.stringify(S));
 if(window.__catalogMigrated)save();
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -423,11 +423,11 @@ approval:'Replacement for Auto Approve: important approvals are always manual by
 keybank:'Store labeled API keys, locally encrypted. Never share an export file containing keys.'}}};
 
 Object.assign(L.id,{roomsSub:'Ruang bersama tim: lokal di perangkat ini, atau server Supabase milikmu sendiri. Broadcast selalu konfirmasi Nova, relay dibatasi ronde.',roomName:'Nama ruang',addRoom:'+ Ruang',members:'Anggota',commander:'Commander',roundCap:'Batas ronde',roomMsg:'Pesan ke ruang… (@nama / @semua)',sendRoomMsg:'Kirim ke ruang',supaTitle:'Server Supabase milikmu (opsional)',supaUrl:'URL proyek Supabase',supaKey:'Anon key (disimpan terenkripsi)',supaSave:'Simpan server',supaSaved:'Server tersimpan, anon key terenkripsi lokal.',supaNote:'Tanpa server pun ruang lokal tetap jalan. Tabel yang dibutuhkan: rooms_messages (room, sender, text, ts).',supaPush:'Kirim pesan ruang ke Supabase',supaPull:'Tarik pesan dari Supabase',projSub:'Folder akun + proyek: side chat berlabel, status, catatan keputusan.',folderName:'Nama folder akun',addFolder:'+ Folder',projName:'Nama proyek',addProj:'+ Proyek',sideLabel:'Label side chat',decisionNote:'Catatan keputusan',stRunning:'Running',stDone:'Done',stStuck:'Stuck',accFolder:'Folder akun',noFolder:'Tanpa folder',weeklyLeft:'sisa mingguan',infoRooms:'Ruang lokal/Supabase milik sendiri, @mention, commander, batas ronde.',infoProjects:'Folder akun, side chat berlabel, status dan catatan keputusan.'});
-Object.assign(L.id,{protoVer:'Muse Team v0.4.4',
-hsub:'Tim produksi Muse · multi-akun tanpa batas · semua fitur terbuka · data lokal · v0.4.4',
+Object.assign(L.id,{protoVer:'Muse Team v0.4.5',
+hsub:'Tim produksi Muse · multi-akun tanpa batas · semua fitur terbuka · data lokal · v0.4.5',
 monSub:'Status nyata dari probe native (login, kuota, avatar). Tanpa bridge native / belum terbaca dinyatakan jujur; % manual hanya cadangan.',
 bcSub:'Satu pesan ke akun terpilih. Dengan bridge native: kirim terverifikasi lewat antrean, selalu dialog konfirmasi Nova dulu. Tanpa native: salin-tempel manual (dinyatakan jujur).',
-chatSub:'Ruang bersama + relay: sebut @Nama/@semua lalu kirim — dengan bridge native diteruskan ke akun tujuan setelah dialog konfirmasi Nova (maks 3 ronde relay). Tanpa native: catatan lokal, teruskan manual.',
+chatSub:'Kirim sekali, diterima semua akun tercentang (@semua bawaan) lewat antrean native aman satu-satu setelah konfirmasi Nova. Balasan akun di-relay ke akun lain dengan batas ronde; commander mengoordinasikan. Tanpa native: catatan lokal.',
 chainSub:'Langkah berurutan antar-akun. Kirim langkah terverifikasi (dialog konfirmasi Nova dulu); balasan langkah sebelumnya diteruskan sebagai konteks (tempel balasan / konteks manual), maks 3 ronde relay.',
 schedSub:'Jadwal beralarm native: saat jatuh tempo pesan masuk antrean menunggu konfirmasi Nova — tidak terkirim sendiri. Tanpa native: pengingat lokal saja.',
 decSub:'Kartu izin terdeteksi dari sesi akun (native) + antrean manual. Tombol keputusan hanya bekerja atas klik Nova; tidak ada persetujuan otomatis.',
@@ -451,7 +451,7 @@ filterAcc:'Saring akun',allAcc:'Semua akun',sizeWord:'Ukuran',whenWord:'Waktu',
 queueWord:'Antrean kirim (native)',qNone:'Antrean kosong.',sendVerified:'Kirim terverifikasi…',
 confirmSendQ:'Konfirmasi Nova — kirim pesan ini ke akun berikut lewat antrean native?',
 fallbackCopy:'Bridge native tidak ada: teks disalin — tempel & kirim manual di panel akun.',
-relayRound:'Ronde relay',relayMax:'Batas 3 ronde relay tercapai — reset untuk mulai lagi.',resetRound:'Reset ronde',
+relayRound:'Ronde relay',relayMax:'Batas ronde relay tercapai — reset untuk mulai lagi.',resetRound:'Reset ronde',
 forwardCtx:'Teruskan konteks manual',ctxPh:'Konteks/balasan yang diteruskan…',sendStep:'Kirim langkah…',
 replyPh:'Balasan langkah ini (tempel dari panel akun)…',prevCtx:'Konteks dari langkah sebelumnya',
 cancelSched:'Batalkan jadwal',schedNative:'Alarm native aktif — jatuh tempo masuk antrean menunggu konfirmasi.',
@@ -471,13 +471,13 @@ pairTok:'Token server',ana7:'Aktivitas 7 hari (antrean + unduhan)',avgQuota:'Rat
 highest:'Tertinggi',unreadN:'belum terbaca',loggedN:'sudah login',dl7:'Unduhan 7 hari',queue7:'Antrean 7 hari',
 decWaitN:'keputusan menunggu',refresh:'Segarkan',manualNote:'Catatan manual',detectedNone:'Tidak ada kartu izin terdeteksi.',
 sysVer:'Versi',sysQueue:'Antrean kirim',sysDl:'Log unduhan',sysProbe:'Probe terbaca',sysIp:'IP',
-aiLogClear:'Bersihkan transkrip',relayTo:'Relay ke',manualFiles:'Catatan berkas manual'});
+aiLogClear:'Bersihkan transkrip',relayTo:'Relay ke',manualFiles:'Catatan berkas manual',chatTargets:'Penerima (@semua bawaan — semua tercentang)',sendAll:'Kirim ke semua tercentang…',delivery:'Status terkirim per akun',relayReply:'Relay balasan antar-akun',relayFrom:'Balasan dari',relayAllOthers:'Relay ke semua akun lain…',coordCmd:'Kamu commander ronde ini: koordinasikan tim dan rangkum keputusan untuk Nova.',coordMem:'Koordinasikan dengan tim; sampaikan hasil/pertanyaanmu agar diteruskan ke commander.',queuedSt:'antre',localOnly:'catatan lokal'});
 Object.assign(L.en,{roomsSub:'Shared team rooms: local on this device, or your own Supabase server. Broadcast always needs Nova confirmation, relay is round-capped.',roomName:'Room name',addRoom:'+ Room',members:'Members',commander:'Commander',roundCap:'Round cap',roomMsg:'Message to room… (@name / @all)',sendRoomMsg:'Send to room',supaTitle:'Your own Supabase server (optional)',supaUrl:'Supabase project URL',supaKey:'Anon key (stored encrypted)',supaSave:'Save server',supaSaved:'Server saved, anon key encrypted locally.',supaNote:'Local rooms work without a server. Required table: rooms_messages (room, sender, text, ts).',supaPush:'Push room messages to Supabase',supaPull:'Pull messages from Supabase',projSub:'Account folders + projects: labeled side chats, status, decision notes.',folderName:'Account folder name',addFolder:'+ Folder',projName:'Project name',addProj:'+ Project',sideLabel:'Side chat label',decisionNote:'Decision note',stRunning:'Running',stDone:'Done',stStuck:'Stuck',accFolder:'Account folder',noFolder:'No folder',weeklyLeft:'weekly left',infoRooms:'Local/own-Supabase rooms, @mentions, commander, round cap.',infoProjects:'Account folders, labeled side chats, status and decision notes.'});
-Object.assign(L.en,{protoVer:'Muse Team v0.4.4',
-hsub:'Muse production team · unlimited accounts · all features open · local data · v0.4.4',
+Object.assign(L.en,{protoVer:'Muse Team v0.4.5',
+hsub:'Muse production team · unlimited accounts · all features open · local data · v0.4.5',
 monSub:'Real status from the native probe (sign-in, quota, avatar). Without the native bridge / not yet read is stated honestly; manual % is only a fallback.',
 bcSub:'One message to selected accounts. With the native bridge: verified send via the queue, always after Nova\u2019s confirmation dialog. Without native: manual copy-paste (stated honestly).',
-chatSub:'Shared room + relay: mention @Name/@all and send — with the native bridge it is forwarded to the target accounts after Nova\u2019s confirmation dialog (max 3 relay rounds). Without native: local notes, forward manually.',
+chatSub:'Send once, every checked account receives it (@all by default) via the safe one-at-a-time native queue after Nova\u2019s confirmation. Account replies relay to the others within the round cap; the commander coordinates. Without native: local notes.',
 chainSub:'Sequential steps across accounts. Verified step sends (Nova\u2019s confirmation dialog first); the previous step\u2019s reply is forwarded as context (paste reply / manual context), max 3 relay rounds.',
 schedSub:'Native alarm schedule: at due time the message enters the queue awaiting Nova\u2019s confirmation — it never sends itself. Without native: local reminder only.',
 decSub:'Permission cards detected from account sessions (native) + manual queue. Decision buttons act only on Nova\u2019s click; no automatic approval.',
@@ -501,7 +501,7 @@ filterAcc:'Filter account',allAcc:'All accounts',sizeWord:'Size',whenWord:'Time'
 queueWord:'Send queue (native)',qNone:'Queue is empty.',sendVerified:'Verified send…',
 confirmSendQ:'Nova\u2019s confirmation — send this message to these accounts via the native queue?',
 fallbackCopy:'No native bridge: text copied — paste & send manually on the account panel.',
-relayRound:'Relay round',relayMax:'Relay limit of 3 rounds reached — reset to start again.',resetRound:'Reset rounds',
+relayRound:'Relay round',relayMax:'Relay round limit reached — reset to start again.',resetRound:'Reset rounds',
 forwardCtx:'Forward manual context',ctxPh:'Context/reply to forward…',sendStep:'Send step…',
 replyPh:'This step\u2019s reply (paste from the account panel)…',prevCtx:'Context from previous step',
 cancelSched:'Cancel schedule',schedNative:'Native alarm active — at due time it enters the queue awaiting confirmation.',
@@ -521,7 +521,7 @@ pairTok:'Server token',ana7:'7-day activity (queue + downloads)',avgQuota:'Avera
 highest:'Highest',unreadN:'not read yet',loggedN:'signed in',dl7:'Downloads (7 days)',queue7:'Queue (7 days)',
 decWaitN:'decisions waiting',refresh:'Refresh',manualNote:'Manual note',detectedNone:'No permission cards detected.',
 sysVer:'Version',sysQueue:'Send queue',sysDl:'Download log',sysProbe:'Probes read',sysIp:'IP',
-aiLogClear:'Clear transcript',relayTo:'Relay to',manualFiles:'Manual file records'});
+aiLogClear:'Clear transcript',relayTo:'Relay to',manualFiles:'Manual file records',chatTargets:'Recipients (@all by default — everyone checked)',sendAll:'Send to all checked…',delivery:'Delivery status per account',relayReply:'Relay replies between accounts',relayFrom:'Reply from',relayAllOthers:'Relay to all other accounts…',coordCmd:'You are this round\u2019s commander: coordinate the team and summarise decisions for Nova.',coordMem:'Coordinate with the team; state your result/questions so they can be relayed to the commander.',queuedSt:'queued',localOnly:'local note'});
 const t=k=>L[S.settings.lang]?.[k]??L.id[k]??k;
 const stMap=s=>({'Antre':t('stAntre'),'Berjalan':t('stJalan'),'Menunggu persetujuan Nova':t('stTunggu'),
  'Selesai':t('stSelesai'),'Menunggu':t('waiting'),'Disetujui Nova':t('approved'),'Ditolak Nova':t('rejected'),
@@ -553,7 +553,7 @@ const accCard=a=>{const p=probeOf(a);const used=(p&&p.used!=null)?p.used:(a.used
  <button class="mini" onclick="window.open('https://muse.ai/#akun-'+${a.id},'akun-'+${a.id})">${t('openPanel')}</button>
  <button class="mini" onclick="go('accounts')">${t('manage')}</button></div>`};
 /* ---------- v0.2.0 native bridge (AndroidTeam / teamNative) ---------- */
-const APP_VER='0.4.4';
+const APP_VER='0.4.5';
 const NAT=()=>window.AndroidTeam||window.teamNative||null;
 let NS={probes:{},downloads:[],decisions:[],queue:[],vpn:{},ip:{}};
 function refreshNative(){const n=NAT();if(!n||!n.getNativeState)return false;
@@ -601,6 +601,10 @@ const queueHtml=kind=>{const rows=NS.queue.filter(q=>!kind||q.kind==kind).slice(
  +(NAT()?(rows.length?rows.map(q=>`<div class="qrow"><b>${esc(accName(q.accountId))}</b> <span class="badge ${/fail|gagal|error/i.test(q.status||'')?'wait':/done|selesai|sent|terkirim|verified/i.test(q.status||'')?'':'sleep'}">${esc(q.status||'-')}</span> <span class="sub">${esc(q.kind||'')} · ${fmtTs(q.ts)}</span><br>${esc(String(q.text||'').slice(0,240))}</div>`).join('')
    :`<p class="sub">${t('qNone')}</p>`)
   :`<p class="sub">${t('nativeOff')}</p>`)+'</div>'};
+const deliveryHtml=c=>{if(!c.targets||!c.targets.length)return c.local?` <span class="badge sleep">${t('localOnly')}</span>`:'';
+ return `<br><span class="sub">${t('delivery')}:</span> `+c.targets.map(id=>{const q=[...NS.queue].reverse().find(q=>q.kind=='relay'&&q.accountId==id&&String(q.text||'').includes('#'+c.mid));
+  const st=q?(q.status||'-'):t('queuedSt');const cls=/fail|gagal|error/i.test(st)?'wait':/done|selesai|sent|terkirim|verified/i.test(st)?'':'sleep';
+  return `<span class="badge ${cls}">${esc(accName(id))}: ${esc(st)}</span>`}).join(' ')};
 /* Kirim terverifikasi: SELALU dialog konfirmasi Nova sebelum enqueueSend.
    Tanpa native: fallback salin-tempel dinyatakan jujur. */
 window.confirmEnqueue=(items,kind)=>{items=items.filter(x=>x.text&&x.text.trim());
@@ -650,22 +654,29 @@ sessions(){const run=S.accounts.filter(a=>!a.sleep),sl=S.accounts.filter(a=>a.sl
  <div class="card"><b>${t('moveDevice')}</b><p class="sub">${t('moveSub')}</p>
  <button class="mini" onclick="exportData()">${t('exportTeam')}</button>
  <label>${t('importWord')}: <input type="file" accept=".json" onchange="impData(this)"></label></div>`},
-chat(){M.innerHTML=head('chat',t('chatSub'))
- +`<div class="card"><span class="badge ${S.relayRound>=3?'wait':''}">${t('relayRound')}: ${S.relayRound}/3</span>
+chat(){if(!S.accounts.some(a=>a.id==S.chatCfg.commander))S.chatCfg.commander=(S.accounts[0]||{}).id||0;
+ M.innerHTML=head('chat',t('chatSub'))
+ +`<div class="card"><span class="badge ${S.relayRound>=S.chatCfg.cap?'wait':''}">${t('relayRound')}: ${S.relayRound}/${S.chatCfg.cap}</span>
  <button class="mini" onclick="S.relayRound=0;save();views[cur]()">${t('resetRound')}</button>
+ <label class="sub">👑 ${t('commander')}: <select id="ccmd" onchange="S.chatCfg.commander=+this.value;save();views[cur]()">${accOpts(S.chatCfg.commander)}</select></label>
+ <label class="sub">${t('roundCap')}: <input id="ccap" type="number" min="1" max="10" value="${S.chatCfg.cap}" style="width:52px" onchange="S.chatCfg.cap=Math.max(1,Math.min(10,+this.value||3));save();views[cur]()"></label>
  <span class="sub">${NAT()?t('nativeOn'):t('nativeOff')}</span><br>
  <input id="cq" placeholder="${t('searchMsg')}" value="${esc(window._cq||'')}" oninput="window._cq=this.value;views[cur]();const e=document.querySelector('#cq');e.focus();e.setSelectionRange(e.value.length,e.value.length)"></div>
  <div class="card">${S.chat.map((c,i)=>({c,i})).filter(({c})=>!window._cq||(c.from+c.text).toLowerCase().includes(window._cq.toLowerCase())).map(({c,i})=>ED=='chat-'+i
  ?`<p><select id="e1">${S.accounts.map(a=>`<option ${a.name==c.from?'selected':''}>${esc(a.name)}</option>`).join('')}</select>
  <input id="e2" value="${esc(c.text)}" size="42">${saveCancel(`saveChat(${i})`)}</p>`
- :`<p><b>${esc(c.from)}:</b> ${esc(c.text)} ${c.ts?`<span class="sub">${fmtTs(c.ts)}</span>`:''} ${edDel('chat-'+i,`delItem('chat',${i})`)}</p>`).join('')}</div>
- <div class="card">${S.accounts.map(a=>`<button class="mini" onclick="document.querySelector('#ct').value+='@${esc(a.name)} '">@${esc(a.name)}</button>`).join('')}
- <button class="mini" onclick="document.querySelector('#ct').value+='@${t('allWord')} '">@${t('allWord')}</button><br>
- <select id="cf">${S.accounts.map(a=>`<option>${esc(a.name)}</option>`).join('')}</select>
- <input id="ct" placeholder="${t('msgPh')}" size="42"><button class="act" onclick="sendChat()">${t('sendRoom')}</button></div>
- <div class="card"><b>${t('forwardCtx')}</b><br><select id="rcAcc">${accOpts()}</select>
+ :`<p><b>${esc(c.from)}:</b> ${esc(c.text)} ${c.ts?`<span class="sub">${fmtTs(c.ts)}</span>`:''} ${edDel('chat-'+i,`delItem('chat',${i})`)}${deliveryHtml(c)}</p>`).join('')}</div>
+ <div class="card"><b>${t('chatTargets')}</b><br>
+ ${S.accounts.map(a=>`<label class="sub"><input type="checkbox" class="ctarget" value="${a.id}" checked> ${esc(a.name)}${a.id==S.chatCfg.commander?' 👑':''}</label>`).join(' ')}
+ <br><button class="mini" onclick="document.querySelectorAll('.ctarget').forEach(x=>x.checked=true)">@${t('allWord')}</button>
+ ${S.accounts.map(a=>`<button class="mini" onclick="document.querySelector('#ct').value+='@${esc(a.name)} '">@${esc(a.name)}</button>`).join('')}<br>
+ <select id="cf"><option>Nova</option>${S.accounts.map(a=>`<option>${esc(a.name)}</option>`).join('')}</select>
+ <textarea id="ct" rows="3" cols="56" placeholder="${t('msgPh')}"></textarea><br>
+ <button class="act" onclick="sendChat()">${t('sendAll')}</button></div>
+ <div class="card"><b>${t('relayReply')}</b><br>
+ <label class="sub">${t('relayFrom')}: <select id="rcFrom">${accOpts()}</select></label>
  <textarea id="rcText" rows="3" cols="56" placeholder="${t('ctxPh')}"></textarea><br>
- <button class="act" onclick="relaySend([{acc:+document.querySelector('#rcAcc').value,text:document.querySelector('#rcText').value}])">${t('sendVerified')}</button></div>`
+ <button class="act" onclick="relayReply()">${t('relayAllOthers')}</button></div>`
  +queueHtml('relay')},
 decisions(){M.innerHTML=head('decisions',t('decSub'))
  +`<div class="card"><b>${t('detectedDec')}</b> <button class="mini" onclick="refreshNative();views[cur]()">${t('refresh')}</button>`
@@ -1071,15 +1082,28 @@ window.impSkill=async inp=>{const files=[...inp.files];if(!files.length)return;l
   const cat=['gis','dashboard','content','ebook','research','jobs','agents'].find(c=>catRaw.includes(c))||'imported';
   S.skills.push({name,desc:desc.slice(0,220),src:t('userImport'),cat,body:txt.slice(0,60000),on:S.accounts.map(a=>a.id)});added++}
  save();views[cur]();alert(added+' '+t('importedN'))};
-window.relaySend=items=>{if(S.relayRound>=3){alert(t('relayMax'));return false}
+window.relaySend=items=>{if(S.relayRound>=S.chatCfg.cap){alert(t('relayMax'));return false}
  if(confirmEnqueue(items,'relay')){S.relayRound++;save();views[cur]();return true}return false};
+const chatTargets=(x,excludeId)=>{const low=x.toLowerCase();let tg;
+ if(low.includes('@semua')||low.includes('@all')||low.includes('@'+t('allWord').toLowerCase()))tg=S.accounts.slice();
+ else{const mentioned=S.accounts.filter(a=>low.includes('@'+a.name.toLowerCase()));
+  tg=mentioned.length?mentioned:S.accounts.filter(a=>[...document.querySelectorAll('.ctarget:checked')].some(y=>+y.value==a.id))}
+ return tg.filter(a=>a.id!=excludeId)};
+const chatItems=(mid,from,x,targets)=>targets.map(a=>({acc:a.id,
+ text:'[Ruang Obrolan #'+mid+'] '+from+' → @'+a.name+' (commander: '+accName(S.chatCfg.commander)+', '+t('relayRound')+' '+(S.relayRound+1)+'/'+S.chatCfg.cap+')\n'+x+'\n'+(a.id==S.chatCfg.commander?t('coordCmd'):t('coordMem'))}));
 window.sendChat=()=>{const x=$('#ct').value.trim();if(!x)return;
- S.chat.push({from:$('#cf').value,text:x,ts:Date.now()});save();
- const low=x.toLowerCase();let targets=[];
- if(low.includes('@'+t('allWord').toLowerCase())||low.includes('@semua')||low.includes('@all'))targets=S.accounts.slice();
- else targets=S.accounts.filter(a=>low.includes('@'+a.name.toLowerCase()));
- views[cur]();
- if(targets.length)relaySend(targets.map(a=>({acc:a.id,text:x})))};
+ const from=$('#cf').value,targets=chatTargets(x,0),mid=Date.now();
+ if(!targets.length)return alert(t('chatTargets'));
+ if(relaySend(chatItems(mid,from,x,targets))){
+  S.chat.push({from,text:x,ts:mid,mid,targets:targets.map(a=>a.id)});save();views[cur]()}
+ else if(!NAT()){S.chat.push({from,text:x,ts:mid,mid,targets:[],local:true});save();views[cur]()}};
+window.relayReply=()=>{const x=$('#rcText').value.trim();if(!x)return;
+ const fromId=+$('#rcFrom').value,from=accName(fromId),targets=chatTargets(x,fromId),mid=Date.now();
+ if(!targets.length)return alert(t('chatTargets'));
+ const text='[Relay balasan dari '+from+']\n'+x;
+ if(relaySend(chatItems(mid,from,text,targets))){
+  S.chat.push({from,text:x,ts:mid,mid,targets:targets.map(a=>a.id)});save();views[cur]()}
+ else if(!NAT()){S.chat.push({from,text:x,ts:mid,mid,targets:[],local:true});save();views[cur]()}};
 window.bcast=()=>{const x=$('#bt').value.trim();if(!x)return;
  const to=[...document.querySelectorAll('.bacc:checked')].map(y=>+y.value);
  S.broadcasts.unshift({text:x,to});navigator.clipboard.writeText(x);save();views[cur]()};
