@@ -21,6 +21,10 @@ Indonesian–English, full-height side menu.*
   berikutnya terpasang menimpa versi lama tanpa uninstall dan
   pengaturan/sesi terbawa; satu transisi terakhir dari build
   bertanda tangan runner lama tetap perlu ekspor data + uninstall.
+  v0.4.3: perbaikan crash pindah akun (suffix WebView sekali per proses,
+  panel singleTask, WebView dijeda saat tidak terlihat, maks 3 tab per
+  akun, renderer mati dibuang + dibuat ulang, log crash lokal di
+  perangkat tanpa dikirim ke mana pun).
 - `windows/` — Electron, session partition per akun. Installer:
   Actions `windows.yml`.
 - `apple/macos/` — Electron macOS, dmg unsigned (Gatekeeper:

@@ -143,6 +143,7 @@ object NativeStore {
             .put("ip", JSONObject().put("before", ip.optString("before", ""))
                 .put("after", ip.optString("after", "")))
             .put("proxies", proxies).put("schedules", schedules)
+            .put("crash", getSingleton(ctx, "crash") ?: JSONObject())
             .put("analytics", analytics)
     }
 }

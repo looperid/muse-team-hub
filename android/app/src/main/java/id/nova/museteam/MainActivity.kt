@@ -46,6 +46,7 @@ class MainActivity : ComponentActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private var pendingExport: Pair<ByteArray, String>? = null
+    @Volatile private var destroyed = false
 
     private val createDocumentLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()) { result ->
@@ -84,6 +85,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        CrashLog.install(this, "utama")
         Notify.ensureChannels(this)
         TeamVpn.onStateChanged = { _, _ -> emitNativeEvent("vpn") }
         wv = WebView(this)
@@ -152,19 +154,41 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (::wv.isInitialized) try { wv.onResume() } catch (_: Exception) {}
         // Probe/antrean bisa berubah selama panel akun terbuka.
         if (::wv.isInitialized) handler.postDelayed({ emitNativeEvent("state") }, 600)
     }
 
     fun emitNativeEvent(type: String) {
-        if (!::wv.isInitialized) return
+        if (destroyed || !::wv.isInitialized) return
         val payload = JSONObject().put("type", type)
             .put("state", NativeStore.stateJson(this)).toString()
         runOnUiThread {
-            wv.evaluateJavascript(
+            if (destroyed) return@runOnUiThread
+            try { wv.evaluateJavascript(
                 "window.__nativeEvent&&window.__nativeEvent(" +
                     JSONObject.quote(payload) + ")", null)
+            } catch (e: Exception) {
+                CrashLog.record(this, "utama", "emitNativeEvent", e)
+            }
         }
+    }
+
+    override fun onPause() {
+        if (::wv.isInitialized) try { wv.onPause() } catch (_: Exception) {}
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        destroyed = true
+        handler.removeCallbacksAndMessages(null)
+        if (::wv.isInitialized) {
+            try { wv.stopLoading() } catch (_: Exception) {}
+            try { (wv.parent as? android.view.ViewGroup)?.removeView(wv) }
+            catch (_: Exception) {}
+            try { wv.destroy() } catch (_: Exception) {}
+        }
+        super.onDestroy()
     }
 
     private fun ensureNotificationPermission() {

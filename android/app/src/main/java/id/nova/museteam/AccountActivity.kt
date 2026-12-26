@@ -64,6 +64,35 @@ open class AccountActivity : ComponentActivity() {
     private var sendingQueueId: String? = null
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private var pendingPermission: PermissionRequest? = null
+    @Volatile private var destroyed = false
+
+    companion object {
+        // setDataDirectorySuffix hanya boleh sekali per proses; proses slot
+        // tetap hidup setelah panel ditutup, jadi pemanggilan kedua saat
+        // akun dibuka lagi melempar IllegalStateException (crash pindah
+        // akun v0.4.2). Ingat suffix yang sudah terpasang di proses ini.
+        @Volatile private var suffixApplied: String? = null
+        private const val MAX_TABS = 3 // utama + maks 2 popup login
+    }
+
+    private fun flushCookies() {
+        try { CookieManager.getInstance().flush() } catch (_: Exception) {}
+    }
+
+    private fun safeEvaluate(view: WebView, js: String,
+                             cb: ValueCallback<String>? = null) {
+        if (destroyed || tabs.none { it.webView === view }) return
+        try { view.evaluateJavascript(js, cb) } catch (e: Exception) {
+            CrashLog.record(this, "panel-$accountId", "evaluateJavascript", e)
+        }
+    }
+
+    private fun destroyWebView(view: WebView) {
+        try { view.stopLoading() } catch (_: Exception) {}
+        try { (view.parent as? ViewGroup)?.removeView(view) } catch (_: Exception) {}
+        try { view.removeAllViews() } catch (_: Exception) {}
+        try { view.destroy() } catch (_: Exception) {}
+    }
 
     private val fileChooserLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()) { result ->
@@ -123,7 +152,7 @@ open class AccountActivity : ComponentActivity() {
             displayZoomControls = false
             textZoom = 100
             layoutAlgorithm = WebSettings.LayoutAlgorithm.NORMAL
-            offscreenPreRaster = true
+            offscreenPreRaster = false // hemat RAM saat banyak akun
             userAgentString = userAgentString
                 .replace("; wv)", ")")
                 .replace("Version/4.0 ", "")
@@ -165,7 +194,7 @@ open class AccountActivity : ComponentActivity() {
         }
         override fun onPageFinished(view: WebView?, url: String?) {
             if (isMain) { progressBar.visibility = View.GONE; statusText.text = "muse.ai" }
-            CookieManager.getInstance().flush()
+            flushCookies()
             if (isMain && view != null && (url?.contains("muse.ai") == true)) {
                 mainLoaded = true
                 // SPA butuh waktu render; probe + proses antrean sesudahnya.
@@ -186,8 +215,24 @@ open class AccountActivity : ComponentActivity() {
                 showError("Server muse.ai bermasalah (HTTP ${response?.statusCode}). Coba muat ulang.")
         }
         override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
-            // Renderer crash: jangan biarkan layar hitam; tampilkan pemulihan.
-            if (isMain) showError("Proses tampilan berhenti. Tekan Muat ulang untuk memulihkan panel akun.")
+            // Renderer mati (sering OOM saat banyak akun): WebView ini tidak
+            // bisa dipakai lagi. Buang dengan aman; tombol Muat ulang di
+            // kotak error membuat WebView utama baru. Mengembalikan true
+            // tanpa membuangnya membuat pemakaian berikutnya crash.
+            CrashLog.record(this@AccountActivity, "panel-$accountId",
+                "renderProcessGone didCrash=${detail?.didCrash()}",
+                RuntimeException("render process gone"))
+            if (view != null) {
+                val idx = tabs.indexOfFirst { it.webView === view }
+                if (idx > 0) closeTab(idx)
+                else if (idx == 0) {
+                    val tab = tabs.removeAt(0)
+                    tabBar.removeView(tab.button)
+                    destroyWebView(tab.webView)
+                    mainLoaded = false
+                    showError("Proses tampilan berhenti (memori penuh?). Tekan Muat ulang untuk memulihkan panel akun.")
+                }
+            }
             return true
         }
     }
@@ -252,6 +297,8 @@ open class AccountActivity : ComponentActivity() {
         override fun onCreateWindow(view: WebView?, isDialog: Boolean,
                                     isUserGesture: Boolean, resultMsg: Message?): Boolean {
             val transport = resultMsg?.obj as? WebView.WebViewTransport ?: return false
+            // Batasi WebView hidup per akun: tutup popup tertua dulu.
+            while (tabs.size >= MAX_TABS) closeTab(1)
             val popup = WebView(this@AccountActivity)
             configure(popup)
             popup.webViewClient = webViewClient(isMain = false)
@@ -302,8 +349,8 @@ open class AccountActivity : ComponentActivity() {
         val tab = tabs.removeAt(idx)
         tabBar.removeView(tab.button)
         contentBox.removeView(tab.webView)
-        tab.webView.destroy()
-        CookieManager.getInstance().flush()
+        destroyWebView(tab.webView)
+        flushCookies()
         selectTab(0)
         // Popup login selesai ditutup: probe ulang status akun.
         handler.postDelayed({ tabs.firstOrNull()?.let { probe(it.webView) } }, 1200)
@@ -321,7 +368,7 @@ open class AccountActivity : ComponentActivity() {
 
     // ---------- probe + keputusan (baca saja) ----------
     private fun probe(view: WebView) {
-        view.evaluateJavascript(PageScripts.PROBE_JS) { raw ->
+        safeEvaluate(view, PageScripts.PROBE_JS) { raw ->
             try {
                 val jsonText = JSONTokener(raw ?: "null").nextValue() as? String
                     ?: return@evaluateJavascript
@@ -365,7 +412,7 @@ open class AccountActivity : ComponentActivity() {
 
     // ---------- antrean kirim terverifikasi ----------
     private fun processQueue() {
-        if (sendingQueueId != null || !mainLoaded) return
+        if (destroyed || tabs.isEmpty() || sendingQueueId != null || !mainLoaded) return
         val next = NativeStore.listItems(this, "queue")
             .firstOrNull { it.optString("accountId") == accountId &&
                 it.optString("status") == "antre" } ?: return
@@ -373,8 +420,8 @@ open class AccountActivity : ComponentActivity() {
         next.put("status", "mengirim")
         NativeStore.putItem(this, "queue", sendingQueueId!!, next)
         selectTab(0)
-        tabs[0].webView.evaluateJavascript(
-            PageScripts.sendJs(sendingQueueId!!, next.optString("text")), null)
+        safeEvaluate(tabs[0].webView,
+            PageScripts.sendJs(sendingQueueId!!, next.optString("text")))
         // Pengaman: JS tidak membalas dalam 20 detik -> tandai gagal jujur.
         val guardId = sendingQueueId
         handler.postDelayed({
@@ -399,15 +446,15 @@ open class AccountActivity : ComponentActivity() {
     private var pendingDecision: Pair<String, Boolean>? = null
     private fun processDecision() {
         val pending = pendingDecision ?: return
-        if (!mainLoaded) return
+        if (destroyed || tabs.isEmpty() || !mainLoaded) return
         pendingDecision = null
         val (decisionId, allow) = pending
         val item = NativeStore.getItem(this, "decisions", decisionId) ?: return
         item.put("status", if (allow) "mengklik-izinkan" else "mengklik-tolak")
         NativeStore.putItem(this, "decisions", decisionId, item)
         selectTab(0)
-        tabs[0].webView.evaluateJavascript(
-            PageScripts.decideJs(decisionId, item.optString("text"), allow), null)
+        safeEvaluate(tabs[0].webView,
+            PageScripts.decideJs(decisionId, item.optString("text"), allow))
         handler.postDelayed({
             val now = NativeStore.getItem(this, "decisions", decisionId)
             if (now != null && now.optString("status").startsWith("mengklik")) {
@@ -465,7 +512,29 @@ open class AccountActivity : ComponentActivity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         accountId = SlotPool.canonical(intent.getStringExtra("accountId") ?: "akun-utama")
-        WebView.setDataDirectorySuffix(accountId) // isolasi cookie/storage per akun
+        CrashLog.install(this, "panel-$accountId")
+        // Isolasi cookie/storage per akun; hanya sekali per proses.
+        val applied = suffixApplied
+        if (applied == null) {
+            try {
+                WebView.setDataDirectorySuffix(accountId)
+                suffixApplied = accountId
+            } catch (e: IllegalStateException) {
+                // Proses lama ternyata sudah memasang suffix: lanjutkan
+                // dengan storage yang ada, jangan crash.
+                suffixApplied = accountId
+                CrashLog.record(this, "panel-$accountId", "setDataDirectorySuffix", e)
+            }
+        } else if (applied != accountId) {
+            // Slot dipakai akun lain dalam proses yang sama: storage tidak
+            // bisa diganti. Tutup panel ini daripada menampilkan akun salah.
+            CrashLog.record(this, "panel-$accountId", "suffix-mismatch",
+                IllegalStateException("suffix proses=$applied diminta=$accountId"))
+            Toast.makeText(this,
+                "Panel akun bentrok slot — tutup aplikasi lalu buka lagi akun ini.",
+                Toast.LENGTH_LONG).show()
+            finish(); return
+        }
         readDecisionExtra(intent)
 
         // Header tipis satu baris: ikon kembali ke Beranda/Muse Team +
@@ -517,13 +586,13 @@ open class AccountActivity : ComponentActivity() {
                 text = "Muat ulang"
                 setOnClickListener {
                     errorBox.visibility = View.GONE
-                    tabs.firstOrNull()?.webView?.loadUrl("https://muse.ai") } })
+                    recreateMainIfNeeded() } })
             addView(Button(this@AccountActivity).apply {
                 text = "Hapus cache lalu muat ulang"
                 setOnClickListener {
                     errorBox.visibility = View.GONE
-                    tabs.forEach { it.webView.clearCache(true) }
-                    tabs.firstOrNull()?.webView?.loadUrl("https://muse.ai") } })
+                    tabs.forEach { try { it.webView.clearCache(true) } catch (_: Exception) {} }
+                    recreateMainIfNeeded() } })
         }
         val root = FrameLayout(this).apply {
             setBackgroundColor(Color.WHITE)
@@ -558,6 +627,21 @@ open class AccountActivity : ComponentActivity() {
         applyProxyThenLoad(main) // login manual oleh pengguna
     }
 
+    private fun recreateMainIfNeeded() {
+        if (destroyed) return
+        val existing = tabs.firstOrNull()
+        if (existing != null) {
+            try { existing.webView.loadUrl("https://muse.ai") } catch (_: Exception) {}
+            return
+        }
+        val main = WebView(this)
+        configure(main)
+        main.webViewClient = webViewClient(isMain = true)
+        main.webChromeClient = chromeClient()
+        addTab("Akun: $accountId", main, select = true)
+        applyProxyThenLoad(main)
+    }
+
     private fun readDecisionExtra(intent: Intent?) {
         val decisionId = intent?.getStringExtra("decisionId") ?: return
         val choice = intent.getStringExtra("choice") ?: return
@@ -574,13 +658,14 @@ open class AccountActivity : ComponentActivity() {
 
     private val cookieFlush = object : Runnable {
         override fun run() {
-            CookieManager.getInstance().flush()
+            flushCookies()
             handler.postDelayed(this, 15000)
         }
     }
 
     override fun onResume() {
         super.onResume()
+        tabs.forEach { try { it.webView.onResume() } catch (_: Exception) {} }
         handler.removeCallbacks(cookieFlush)
         handler.postDelayed(cookieFlush, 15000)
         if (mainLoaded) handler.postDelayed({
@@ -590,21 +675,36 @@ open class AccountActivity : ComponentActivity() {
     }
 
     override fun onPause() {
-        CookieManager.getInstance().flush()
+        flushCookies()
+        // Panel tidak terlihat: jeda WebView agar 4+ akun tidak berebut
+        // CPU/RAM dan renderer tidak dibunuh sistem.
+        tabs.forEach { try { it.webView.onPause() } catch (_: Exception) {} }
         super.onPause()
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_RUNNING_LOW) {
+            tabs.drop(1).forEach {
+                try { it.webView.clearCache(false) } catch (_: Exception) {} }
+            flushCookies()
+        }
     }
 
     override fun onStop() {
         handler.removeCallbacks(cookieFlush)
-        CookieManager.getInstance().flush()
+        flushCookies()
         super.onStop()
     }
 
     override fun onDestroy() {
-        handler.removeCallbacks(cookieFlush)
-        CookieManager.getInstance().flush()
-        tabs.forEach { it.webView.destroy() }
-        tabs.clear()
+        destroyed = true
+        // Batalkan semua callback tertunda (probe/antrean/keputusan) agar
+        // tidak menyentuh WebView yang sudah dihancurkan.
+        handler.removeCallbacksAndMessages(null)
+        flushCookies()
+        val copy = tabs.toList(); tabs.clear()
+        copy.forEach { destroyWebView(it.webView) }
         super.onDestroy()
     }
 
