@@ -371,9 +371,9 @@ open class AccountActivity : ComponentActivity() {
         safeEvaluate(view, PageScripts.PROBE_JS) { raw ->
             try {
                 val jsonText = JSONTokener(raw ?: "null").nextValue() as? String
-                    ?: return@evaluateJavascript
+                    ?: return@safeEvaluate
                 val result = JSONObject(jsonText)
-                if (result.has("error")) return@evaluateJavascript
+                if (result.has("error")) return@safeEvaluate
                 val ts = System.currentTimeMillis()
                 NativeStore.putItem(this, "probes", accountId, JSONObject()
                     .put("accountId", accountId)
