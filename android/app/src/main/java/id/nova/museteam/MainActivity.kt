@@ -159,7 +159,14 @@ class MainActivity : ComponentActivity() {
         if (::wv.isInitialized) handler.postDelayed({ emitNativeEvent("state") }, 600)
     }
 
+    private var emitPending = false
     fun emitNativeEvent(type: String) {
+        if (destroyed || !::wv.isInitialized || emitPending) return
+        emitPending = true
+        handler.postDelayed({ emitPending = false; emitNativeEventNow(type) }, 300)
+    }
+
+    private fun emitNativeEventNow(type: String) {
         if (destroyed || !::wv.isInitialized) return
         val payload = JSONObject().put("type", type)
             .put("state", NativeStore.stateJson(this)).toString()
@@ -319,10 +326,23 @@ class MainActivity : ComponentActivity() {
                         it.optString("status") == "menunggu-konfirmasi" }
                 val id = waiting?.optString("id")
                     ?: ("q-" + UUID.randomUUID().toString().take(12))
+                val capped = if (text.length > 60_000) {
+                    Toast.makeText(this@MainActivity,
+                        "Teks dipotong ke 60.000 karakter agar panel tidak crash",
+                        Toast.LENGTH_LONG).show()
+                    text.take(60_000)
+                } else text
                 NativeStore.putItem(this@MainActivity, "queue", id, JSONObject()
-                    .put("id", id).put("accountId", accountId).put("text", text)
+                    .put("id", id).put("accountId", accountId).put("text", capped)
                     .put("kind", kind.ifBlank { "kirim" }).put("status", "antre")
                     .put("ts", System.currentTimeMillis()))
+                // Pangkas riwayat antrean selesai: simpan 60 terakhir.
+                val done = NativeStore.listItems(this@MainActivity, "queue")
+                    .filter { val st = it.optString("status")
+                        st.startsWith("terkirim") || st.startsWith("gagal") }
+                if (done.size > 60) done.take(done.size - 60).forEach {
+                    NativeStore.removeItem(this@MainActivity, "queue",
+                        it.optString("id")) }
                 emitNativeEvent("queue")
                 openAccount(accountId)
             }

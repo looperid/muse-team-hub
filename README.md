@@ -25,6 +25,10 @@ Indonesian–English, full-height side menu.*
   panel singleTask, WebView dijeda saat tidak terlihat, maks 3 tab per
   akun, renderer mati dibuang + dibuat ulang, log crash lokal di
   perangkat tanpa dikirim ke mana pun).
+  v0.4.4: perbaikan crash transfer skill ke beberapa akun (satu kiriman
+  global pada satu waktu, payload diisi bertahap, teks antrean tidak lagi
+  dikirim penuh ke UI, item macet di tengah kirim diantrekan ulang maks
+  3x, riwayat antrean dipangkas).
 - `windows/` — Electron, session partition per akun. Installer:
   Actions `windows.yml`.
 - `apple/macos/` — Electron macOS, dmg unsigned (Gatekeeper:

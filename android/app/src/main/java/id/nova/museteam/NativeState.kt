@@ -26,7 +26,7 @@ object NativeStore {
     fun putItem(ctx: Context, sub: String, id: String, obj: JSONObject) {
         try {
             val target = File(dir(ctx, sub), safeId(id) + ".json")
-            val tmp = File(dir(ctx, sub), safeId(id) + ".tmp")
+            val tmp = File(dir(ctx, sub), safeId(id) + "." + android.os.Process.myPid() + "." + System.nanoTime() + ".tmp")
             tmp.writeText(obj.toString())
             if (!tmp.renameTo(target)) { target.writeText(obj.toString()); tmp.delete() }
         } catch (e: Exception) { /* state gagal simpan tidak boleh crash akun */ }
@@ -99,7 +99,9 @@ object NativeStore {
         queueItems.forEach { q ->
             queue.put(JSONObject().put("id", q.optString("id"))
                 .put("accountId", q.optString("accountId"))
-                .put("text", q.optString("text"))
+                .put("text", q.optString("text").take(500))
+                .put("textLen", q.optString("text").length)
+                .put("attempts", q.optInt("attempts", 0))
                 .put("kind", q.optString("kind", "kirim"))
                 .put("status", q.optString("status", "antre"))
                 .put("ts", q.optLong("ts")))
@@ -258,32 +260,42 @@ object PageScripts {
 })()
 """.trimIndent()
 
-    // Isi composer + klik kirim + verifikasi teks muncul di halaman.
+    // Isi composer bertahap (payload transfer skill bisa 60rb char:
+    // insertText sekali jalan + innerText.split berulang membebani
+    // renderer sampai mati) + klik kirim + verifikasi ringan.
     fun sendJs(queueId: String, text: String): String = """
 (function(){
   var qid=${org.json.JSONObject.quote(queueId)};
   var text=${org.json.JSONObject.quote(text)};
-  function done(ok,detail){try{AndroidAccount.onSendResult(qid,ok,detail);}catch(e){}}
+  var replied=false;
+  function done(ok,detail){if(replied)return;replied=true;
+    try{AndroidAccount.onSendResult(qid,ok,detail);}catch(e){}}
   try{
     var composer=document.querySelector('textarea,[contenteditable="true"],div[role="textbox"]');
     if(!composer){done(false,'composer tidak ditemukan (belum login?)');return;}
     composer.focus();
-    if(composer.tagName==='TEXTAREA'||composer.tagName==='INPUT'){
+    var isField=(composer.tagName==='TEXTAREA'||composer.tagName==='INPUT');
+    if(isField){
       var proto=composer.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;
       var setter=Object.getOwnPropertyDescriptor(proto,'value');
       if(setter&&setter.set)setter.set.call(composer,text);else composer.value=text;
       composer.dispatchEvent(new Event('input',{bubbles:true}));
       composer.dispatchEvent(new Event('change',{bubbles:true}));
+      setTimeout(clickSend,600);
     }else{
       document.execCommand('selectAll',false,null);
-      if(!document.execCommand('insertText',false,text)){
-        composer.textContent=text;
-        composer.dispatchEvent(new InputEvent('input',{bubbles:true,data:text}));
-      }
+      var pos=0,CH=4000;
+      (function chunk(){
+        if(pos>=text.length){setTimeout(clickSend,600);return;}
+        var part=text.slice(pos,pos+CH);pos+=part.length;
+        if(!document.execCommand('insertText',false,part)){
+          composer.textContent=(composer.textContent||'')+part;
+          composer.dispatchEvent(new InputEvent('input',{bubbles:true,data:part}));
+        }
+        setTimeout(chunk,60);
+      })();
     }
-    var snippet=text.replace(/\s+/g,' ').trim().slice(0,60);
-    var before=(document.body.innerText||'').split(snippet).length-1;
-    setTimeout(function(){
+    function clickSend(){
       var btn=null;
       var cand=Array.prototype.slice.call(document.querySelectorAll('button'));
       for(var i=0;i<cand.length;i++){var b=cand[i];
@@ -294,19 +306,21 @@ object PageScripts {
       if(btn)btn.click();
       else composer.dispatchEvent(new KeyboardEvent('keydown',
         {key:'Enter',code:'Enter',keyCode:13,bubbles:true}));
+      var snippet=text.replace(/\s+/g,' ').trim().slice(0,60);
       var tries=0;
       var timer=setInterval(function(){
         tries++;
-        var now=(document.body.innerText||'').split(snippet).length-1;
         var composerText=(composer.value!==undefined?composer.value:composer.innerText)||'';
-        if(now>before||(now>=1&&composerText.trim()==='')){
+        if(composerText.trim()===''&&tries>=2){
+          clearInterval(timer);done(true,'composer kosong sesudah klik kirim (terkirim)');
+        }else if(tries%4===0&&(document.body.innerText||'').indexOf(snippet)>=0&&composerText.trim()===''){
           clearInterval(timer);done(true,'teks terverifikasi muncul di halaman');
-        }else if(tries>=16){
+        }else if(tries>=40){
           clearInterval(timer);
           done(false,'klik kirim dilakukan tetapi teks belum terverifikasi muncul');
         }
       },500);
-    },400);
+    }
   }catch(e){done(false,'galat suntik JS: '+String(e));}
 })()
 """.trimIndent()

@@ -230,6 +230,7 @@ open class AccountActivity : ComponentActivity() {
                     tabBar.removeView(tab.button)
                     destroyWebView(tab.webView)
                     mainLoaded = false
+                    requeueSending("proses tampilan berhenti di tengah kirim")
                     showError("Proses tampilan berhenti (memori penuh?). Tekan Muat ulang untuk memulihkan panel akun.")
                 }
             }
@@ -371,9 +372,9 @@ open class AccountActivity : ComponentActivity() {
         safeEvaluate(view, PageScripts.PROBE_JS) { raw ->
             try {
                 val jsonText = JSONTokener(raw ?: "null").nextValue() as? String
-                    ?: return@safeEvaluate
+                    ?: return@evaluateJavascript
                 val result = JSONObject(jsonText)
-                if (result.has("error")) return@safeEvaluate
+                if (result.has("error")) return@evaluateJavascript
                 val ts = System.currentTimeMillis()
                 NativeStore.putItem(this, "probes", accountId, JSONObject()
                     .put("accountId", accountId)
@@ -411,35 +412,87 @@ open class AccountActivity : ComponentActivity() {
     }
 
     // ---------- antrean kirim terverifikasi ----------
+    // Satu kiriman global pada satu waktu: transfer ke beberapa akun
+    // sekaligus membuat banyak renderer muse.ai bekerja bersamaan
+    // sampai memori habis dan aplikasi crash. Item "mengirim" basi
+    // (>120 dtk, panel/proses mati di tengah) dikembalikan ke antrean.
+    private fun resetStaleSending() {
+        val now = System.currentTimeMillis()
+        NativeStore.listItems(this, "queue")
+            .filter { it.optString("status") == "mengirim" &&
+                now - it.optLong("sendTs", it.optLong("ts")) > 120_000 }
+            .forEach {
+                it.put("status", "antre")
+                NativeStore.putItem(this, "queue", it.optString("id"), it)
+            }
+    }
+
+    private fun requeueSending(reason: String) {
+        val id = sendingQueueId ?: return
+        sendingQueueId = null
+        val item = NativeStore.getItem(this, "queue", id) ?: return
+        if (item.optString("status") != "mengirim") return
+        val attempts = item.optInt("attempts", 0) + 1
+        item.put("attempts", attempts)
+        item.put("status", if (attempts < 3) "antre"
+            else "gagal: $reason (sudah $attempts kali dicoba)")
+        item.put("doneTs", System.currentTimeMillis())
+        NativeStore.putItem(this, "queue", id, item)
+    }
+
     private fun processQueue() {
         if (destroyed || tabs.isEmpty() || sendingQueueId != null || !mainLoaded) return
+        resetStaleSending()
+        // Akun lain sedang mengirim: tunggu, coba lagi 5 detik lagi.
+        val busyElsewhere = NativeStore.listItems(this, "queue").any {
+            it.optString("status") == "mengirim" &&
+                it.optString("accountId") != accountId }
+        if (busyElsewhere) {
+            handler.postDelayed({ processQueue() }, 5000)
+            return
+        }
         val next = NativeStore.listItems(this, "queue")
             .firstOrNull { it.optString("accountId") == accountId &&
                 it.optString("status") == "antre" } ?: return
         sendingQueueId = next.optString("id")
         next.put("status", "mengirim")
+        next.put("sendTs", System.currentTimeMillis())
         NativeStore.putItem(this, "queue", sendingQueueId!!, next)
         selectTab(0)
         safeEvaluate(tabs[0].webView,
             PageScripts.sendJs(sendingQueueId!!, next.optString("text")))
-        // Pengaman: JS tidak membalas dalam 20 detik -> tandai gagal jujur.
+        // Pengaman berskala payload: JS tidak membalas -> coba ulang
+        // jujur (maks 3x), bukan macet di "mengirim" selamanya.
         val guardId = sendingQueueId
+        val guardMs = 30_000L + (next.optString("text").length / 1000L) * 1000L
         handler.postDelayed({
-            if (sendingQueueId == guardId && guardId != null)
-                finishSend(guardId, false, "tidak ada balasan verifikasi dari halaman")
-        }, 20000)
+            if (sendingQueueId == guardId && guardId != null) {
+                requeueSending("tidak ada balasan verifikasi dari halaman")
+                handler.postDelayed({ processQueue() }, 3000)
+            }
+        }, guardMs.coerceAtMost(120_000L))
     }
 
     private fun finishSend(queueId: String, ok: Boolean, detail: String) {
-        val item = NativeStore.getItem(this, "queue", queueId) ?: return
-        item.put("status", if (ok) "terkirim-terverifikasi" else "gagal: $detail")
+        if (sendingQueueId != queueId) return // balasan basi/duplikat
+        val item = NativeStore.getItem(this, "queue", queueId) ?: run {
+            sendingQueueId = null; return }
+        sendingQueueId = null
+        if (ok) {
+            item.put("status", "terkirim-terverifikasi")
+        } else {
+            val attempts = item.optInt("attempts", 0) + 1
+            item.put("attempts", attempts)
+            // Composer belum siap/renderer baru pulih: coba ulang maks 3x.
+            item.put("status", if (attempts < 3) "antre"
+                else "gagal: $detail (sudah $attempts kali dicoba)")
+        }
         item.put("doneTs", System.currentTimeMillis())
         NativeStore.putItem(this, "queue", queueId, item)
-        if (sendingQueueId == queueId) sendingQueueId = null
         handler.postDelayed({
             tabs.firstOrNull()?.let { probe(it.webView) }
             processQueue()
-        }, 1500)
+        }, if (ok) 1500 else 4000)
     }
 
     // ---------- keputusan atas pilihan pengguna ----------
@@ -698,6 +751,7 @@ open class AccountActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        requeueSending("panel akun ditutup di tengah kirim")
         destroyed = true
         // Batalkan semua callback tertunda (probe/antrean/keputusan) agar
         // tidak menyentuh WebView yang sudah dihancurkan.
