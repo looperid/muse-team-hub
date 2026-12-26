@@ -12,7 +12,7 @@ jobs:
       - name: Keystore tetap (bila secret ada)
         env: {KS: "${{ secrets.MUSETEAM_KEYSTORE_B64 }}"}
         run: |
-          if [ -n "$KS" ]; then echo "$KS" | base64 -d > ~/.android/debug.keystore; mkdir -p ~/.android; echo "$KS" | base64 -d > ~/.android/debug.keystore; echo "keystore tetap dipakai"; else echo "secret belum ada, debug keystore runner"; fi
+          if [ -n "$KS" ]; then mkdir -p ~/.android; echo "$KS" | base64 -d > ~/.android/debug.keystore; echo "keystore tetap dipakai"; else echo "secret belum ada, debug keystore runner"; fi
       - run: gradle -p android assembleDebug
       - uses: actions/upload-artifact@v4
         with: {name: muse-team-android-debug, path: android/app/build/outputs/apk/debug/*.apk}

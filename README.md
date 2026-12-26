@@ -15,7 +15,12 @@ Indonesian–English, full-height side menu.*
 ## Platform
 - `web/` — prototipe web, buka `web/index.html` di browser.
 - `android/` — Kotlin, pool 30 proses WebView per akun (`:akun1`..`:akun30`, slot konsisten per accountId, akun tidur melepas slot) + VpnService.
-  Build APK debug: GitHub Actions `android.yml`.
+  Build APK debug: GitHub Actions `android.yml`. Sejak v0.4.2 APK
+  ditandatangani keystore tetap dari secret repo
+  `MUSETEAM_KEYSTORE_B64` (terpasang 26 Des 2026), sehingga update
+  berikutnya terpasang menimpa versi lama tanpa uninstall dan
+  pengaturan/sesi terbawa; satu transisi terakhir dari build
+  bertanda tangan runner lama tetap perlu ekspor data + uninstall.
 - `windows/` — Electron, session partition per akun. Installer:
   Actions `windows.yml`.
 - `apple/macos/` — Electron macOS, dmg unsigned (Gatekeeper:
