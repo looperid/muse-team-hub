@@ -1,10 +1,10 @@
-// Muse Team Hub Electron v0.4.2 — orisinal Nova-Winova.
+// Muse Team Hub Electron v0.4.6 — orisinal Nova-Winova.
 // Panel akun session partition persisten; probe/antrean/jadwal/keputusan
 // hanya berjalan atas tindakan pengguna di UI (kirim selalu konfirmasi UI).
 const {app,BrowserWindow,Menu,session,shell,dialog,ipcMain,Notification}=require('electron');
 const path=require('path'),fs=require('fs'),https=require('https');
 const accountWindows=new Map(); let mainWin=null;
-let ST={probes:{},downloads:[],decisions:[],queue:[],vpn:{state:'mati',detail:'Tunnel sistem tidak dibundel di Electron; pakai VPN sistem/proxy per akun.'},ip:{before:'',after:''},proxies:{},schedules:{},vpnGlobal:{on:false,proxy:''}};
+let ST={probes:{},downloads:[],decisions:[],queue:[],vpn:{state:'mati',detail:'Tunnel sistem tidak dibundel di Electron; pakai VPN sistem/proxy per akun.'},ip:{before:'',after:''},proxies:{},schedules:{},vpnGlobal:{on:false,proxy:''},tokenProbe:{}};
 const stateFile=()=>path.join(app.getPath('userData'),'native-state.json');
 function loadState(){try{Object.assign(ST,JSON.parse(fs.readFileSync(stateFile(),'utf8')))}catch(e){}}
 function saveState(){try{fs.writeFileSync(stateFile(),JSON.stringify(ST))}catch(e){}
@@ -30,9 +30,45 @@ const PROBE_JS=`(()=>{const t=document.body?document.body.innerText:'';const url
  const m=t.match(/(?:usage|kuota|quota|token)[^%]{0,80}?(\d{1,3})\s*%/i)||t.match(/(\d{1,3})\s*%\s*(?:used|terpakai)/i);
  const plan=(t.match(/\b(Free|Pro|Max|Team|Enterprise)\b/)||[])[1]||'';
  const btns=[...document.querySelectorAll('button')].map(b=>b.innerText.trim()).filter(x=>/izinkan|allow|setuju|approve|tolak|deny|reject/i.test(x));
- const pick=re=>{const mm=t.match(re);if(!mm)return null;let v=+mm[1];if(/sisa|remaining|left/i.test(mm[0]))v=100-v;return v};const weeklyPct=pick(/(?:mingguan|weekly|gratis|free)[^%]{0,80}?(\d{1,3})\s*%/i);const redeemPct=pick(/(?:redeem|kredit|credit|bonus)[^%]{0,80}?(\d{1,3})\s*%/i);return {loggedIn:!!composer&&!loginBtn,avatar,quotaPct:m?+m[1]:null,quotaText:m?m[0]:'belum terbaca',weeklyPct,redeemPct,plan,decisions:btns,url};})()`;
+ const pick=re=>{const mm=t.match(re);if(!mm)return null;let v=+mm[1];if(/sisa|remaining|left/i.test(mm[0]))v=100-v;return v};
+ const weeklyPct=pick(/(?:mingguan|weekly|gratis|free)[^%]{0,80}?(\d{1,3})\s*%/i);
+ const redeemPct=pick(/(?:redeem|kredit|credit|bonus)[^%]{0,80}?(\d{1,3})\s*%/i);
+ const lines=t.split('\n');
+ const lineOf=re=>{const l=lines.find(x=>re.test(x));return l?l.trim().slice(0,120):''};
+ const weeklyText=lineOf(/mingguan|weekly|gratis|free/i);
+ const redeemText=lineOf(/redeem|kredit|credit|bonus/i);
+ let weeklyResetText='',weeklyResetAt=null;
+ const monthMap={jan:0,januari:0,january:0,feb:1,februari:1,february:1,mar:2,maret:2,march:2,apr:3,april:3,mei:4,may:4,jun:5,juni:5,june:5,jul:6,juli:6,july:6,agu:7,ags:7,agustus:7,aug:7,august:7,sep:8,september:8,okt:9,oktober:9,oct:9,october:9,nov:10,november:10,des:11,desember:11,dec:11,december:11};
+ const resetEpoch=text=>{const now=new Date(),low=text.toLowerCase();let mm;
+  const timeM=low.match(/(\d{1,2})[:.](\d{2})\s*(am|pm|wib|wita|wit)?/);
+  let hh=timeM?parseInt(timeM[1],10):0;const mi=timeM?parseInt(timeM[2],10):0;
+  if(timeM&&timeM[3]==='pm'&&hh<12)hh+=12;
+  if(timeM&&timeM[3]==='am'&&hh===12)hh=0;
+  const mk=(y,mo,d)=>{const dt=new Date(y||now.getFullYear(),mo,d,hh,mi,0,0);
+   if(!y&&dt.getTime()<now.getTime()-86400000)dt.setFullYear(now.getFullYear()+1);
+   return dt.getTime();};
+  if(mm=low.match(/(20\d{2})-(\d{1,2})-(\d{1,2})/))return mk(+mm[1],+mm[2]-1,+mm[3]);
+  if((mm=low.match(/(\d{1,2})\s+([a-z]+)\s+(20\d{2})/))&&monthMap[mm[2]]!=null)return mk(+mm[3],monthMap[mm[2]],+mm[1]);
+  if((mm=low.match(/([a-z]+)\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(20\d{2})/))&&monthMap[mm[1]]!=null)return mk(+mm[3],monthMap[mm[1]],+mm[2]);
+  if(mm=low.match(/(\d{1,2})[\/](\d{1,2})(?:[\/](20\d{2}))?/))return mk(mm[3]?+mm[3]:0,+mm[2]-1,+mm[1]);
+  if((mm=low.match(/(\d{1,2})\s+([a-z]+)(?!\s+20\d{2})/))&&monthMap[mm[2]]!=null)return mk(0,monthMap[mm[2]],+mm[1]);
+  if((mm=low.match(/(?:in|dalam)\s+(\d+)\s*(days?|hari)/))||(mm=low.match(/(\d+)\s*(days?|hari)\s*(?:left|lagi|remaining)/)))
+   return now.getTime()+parseInt(mm[1],10)*86400000;
+  if((mm=low.match(/(?:in|dalam)\s+(\d+)\s*(hours?|jam)/))||(mm=low.match(/(\d+)\s*(hours?|jam)\s*(?:left|lagi|remaining)/)))
+   return now.getTime()+parseInt(mm[1],10)*3600000;
+  if(/tomorrow|besok/.test(low))return new Date(now.getFullYear(),now.getMonth(),now.getDate()+1,hh,mi).getTime();
+  return null;};
+ for(let i=0;i<lines.length;i++){
+  const ctx=((lines[i-1]||'')+' '+(lines[i]||'')+' '+(lines[i+1]||'')).trim();
+  if(!/reset|renews?|renewal|refresh(?:es)?|diperbarui|berakhir|mulai lagi/i.test(ctx))continue;
+  if(!/mingguan|weekly|free|gratis|token|limit|kuota|quota|usage/i.test(ctx))continue;
+  weeklyResetText=ctx.replace(/\s+/g,' ').slice(0,180);
+  weeklyResetAt=resetEpoch(ctx);break;}
+ return {loggedIn:!!composer&&!loginBtn,avatar,quotaPct:m?+m[1]:null,
+  quotaText:m?m[0]:'belum terbaca',weeklyPct,weeklyText,redeemPct,redeemText,
+  weeklyResetText,weeklyResetAt,plan,decisions:btns,url};})()`;
 async function probe(id,win){try{const r=await win.webContents.executeJavaScript(PROBE_JS);
- ST.probes[id]={loggedIn:r.loggedIn,quotaPct:r.quotaPct,quotaText:r.quotaText,weeklyPct:r.weeklyPct,redeemPct:r.redeemPct,avatar:r.avatar,plan:r.plan,ts:Date.now()};
+ ST.probes[id]={loggedIn:r.loggedIn,quotaPct:r.quotaPct,quotaText:r.quotaText,weeklyPct:r.weeklyPct,weeklyText:r.weeklyText||'',redeemPct:r.redeemPct,redeemText:r.redeemText||'',weeklyResetText:r.weeklyResetText||'',weeklyResetAt:r.weeklyResetAt||null,avatar:r.avatar,plan:r.plan,ts:Date.now()};
  (r.decisions||[]).forEach((txt,i)=>{const did=id+'-'+txt;if(!ST.decisions.find(d=>d.id===did))
   ST.decisions.unshift({id:did,accountId:id,text:txt,ts:Date.now(),status:'menunggu'});});
  saveState();}catch(e){}}
@@ -46,12 +82,12 @@ function applyGlobalProxy(){applyRoute(session.defaultSession);
  ids.forEach(id=>applyRoute(session.fromPartition('persist:'+id),id));
  ST.vpn=ST.vpnGlobal.on?{state:'menyala',detail:'Proxy global seluruh aplikasi: '+ST.vpnGlobal.proxy}
   :{state:'mati',detail:'Rute langsung (proxy per akun tetap berlaku bila diisi).'};saveState();}
-function openAccount(accountId,url){
+function openAccount(accountId,url,opts={}){
  let id=String(accountId||'utama').replace(/[^A-Za-z0-9_-]/g,'-'); if(!id.startsWith('akun-'))id='akun-'+id;
- const ex=accountWindows.get(id); if(ex&&!ex.isDestroyed()){ex.focus();probe(id,ex);return ex;}
+ const ex=accountWindows.get(id); if(ex&&!ex.isDestroyed()){if(!opts.probeOnly){ex.show();ex.focus();}probe(id,ex);return ex;}
  const ses=session.fromPartition('persist:'+id); configureSession(ses,id);
  applyRoute(ses,id);
- const win=new BrowserWindow({width:1100,height:800,title:'Muse Team — '+id,
+ const win=new BrowserWindow({width:1100,height:800,show:!opts.probeOnly,title:'Muse Team — '+id,
   webPreferences:{session:ses,contextIsolation:true,nodeIntegration:false,sandbox:true}});
  accountWindows.set(id,win); win.on('closed',()=>accountWindows.delete(id));
  win.webContents.on('did-finish-load',()=>{win.webContents.executeJavaScript(`(()=>{if(document.getElementById('mt-bar'))return;const b=document.createElement('div');b.id='mt-bar';b.style.cssText='position:fixed;top:6px;right:6px;z-index:99999;display:flex;gap:6px';b.innerHTML='<button title="Beranda Muse Team" style="width:34px;height:34px;border-radius:50%;border:1px solid #ccc;background:#fff;cursor:pointer">⌂</button><button title="Refresh" style="width:34px;height:34px;border-radius:50%;border:1px solid #ccc;background:#fff;cursor:pointer">⟳</button>';b.children[0].onclick=()=>window.close();b.children[1].onclick=()=>location.reload();document.body.appendChild(b)})()`).catch(()=>{});setTimeout(()=>probe(id,win),1500);});
@@ -90,8 +126,33 @@ function armSchedule(id){const s=ST.schedules[id];if(!s)return;clearTimeout(time
  timers[id]=setTimeout(()=>{ST.queue.unshift({id,accountId:s.accountId,text:s.text,kind:'schedule',status:'menunggu-konfirmasi',ts:Date.now()});
   delete ST.schedules[id];saveState();notify('Jadwal jatuh tempo','Pesan '+s.accountId+' menunggu konfirmasi kirim.');},
   Math.max(0,s.epochMs-Date.now()));}
+async function probeTokens(ids){
+ if(ST.tokenProbe&&ST.tokenProbe.running)return 'berjalan';
+ const canon=[...new Set((ids||[]).map(x=>{let id=String(x||'').replace(/[^A-Za-z0-9_-]/g,'-');
+  return id.startsWith('akun-')?id:'akun-'+id;}))].filter(Boolean);
+ if(!canon.length)return 'kosong';
+ const startedAt=Date.now();
+ try{
+  for(let i=0;i<canon.length;i++){
+   const id=canon[i];
+   ST.tokenProbe={running:true,current:id,done:i,total:canon.length,startedAt,finishedAt:0};
+   saveState();
+   // Satu panel pada satu waktu; panel baru dibuka tersembunyi agar
+   // tidak mengganggu, sesi partition tetap sama dengan panel manual.
+   const win=openAccount(id,null,{probeOnly:true});
+   await new Promise(r=>setTimeout(r,3500));
+   if(win&&!win.isDestroyed())await probe(id,win);
+   await new Promise(r=>setTimeout(r,700));
+  }
+ }finally{
+  ST.tokenProbe={running:false,current:'',done:canon.length,total:canon.length,
+   startedAt,finishedAt:Date.now()};
+  saveState();
+ }
+ return 'ok';}
 function ipc(){const h=(ch,fn)=>ipcMain.on('team:'+ch,(e,...a)=>{e.returnValue=fn(...a);});
  h('state',()=>JSON.stringify(ST));
+ h('probeTokens',j=>{let ids=[];try{ids=JSON.parse(j)}catch(e){} probeTokens(ids);return 'ok';});
  h('wakeAll',j=>{let ids=[];try{ids=JSON.parse(j)}catch(e){}
   ids.forEach((id,i)=>setTimeout(()=>{openAccount(id);notify('Bangunkan akun',id);},i*1500));return 'ok';});
  h('enqueue',(a,t,k)=>{const item={id:'q'+Date.now(),accountId:a,text:t,kind:k||'broadcast',status:'antre',ts:Date.now()};
@@ -114,7 +175,7 @@ function menu(){const mac=process.platform==='darwin';
  Menu.setApplicationMenu(Menu.buildFromTemplate([...(mac?[{role:'appMenu'}]:[]),
  {label:'File',submenu:[mac?{role:'close'}:{role:'quit'}]},{role:'editMenu'},{role:'viewMenu'},{role:'windowMenu'},
  {label:'Help',submenu:[{label:'GitHub',click:()=>shell.openExternal('https://github.com/looperid/muse-team-hub')},
- {label:'Tentang / About v0.4.2',enabled:false}]}]));}
+ {label:'Tentang / About v0.4.6',enabled:false}]}]));}
 function createMain(){mainWin=new BrowserWindow({width:1200,height:850,title:'Muse Team Hub',
  webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
  attachOpen(mainWin);mainWin.loadFile(path.join(__dirname,'web','index.html'));}

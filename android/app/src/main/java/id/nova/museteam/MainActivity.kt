@@ -7,7 +7,7 @@ package id.nova.museteam
 // ekspor cookie.
 // Kontrak bridge:
 //   getNativeState(): String JSON {probes,downloads,decisions,queue,vpn,ip,...}
-//   wakeAll(idsJson), enqueueSend(accountId,text,kind),
+//   wakeAll(idsJson), probeTokens(idsJson), enqueueSend(accountId,text,kind),
 //   scheduleSend(id,epochMs,accountId,text), cancelSchedule(id),
 //   decide(decisionId,choice), startVpn(configText,type), stopVpn(),
 //   checkIp(), setAccountProxy(accountId,proxyUrl)
@@ -308,6 +308,51 @@ class MainActivity : ComponentActivity() {
                     }, index * 1500L)
                 }
                 if (ids.isEmpty()) emitNativeEvent("wake")
+            }
+        }
+
+        /** Probe token semua akun BERURUTAN: satu panel pada satu waktu,
+         *  jeda aman antar-akun agar renderer tidak berebut memori
+         *  (pelajaran crash transfer v0.4.4). Panel menutup sendiri
+         *  sesudah probe; hasil tersimpan di probes + status tokenProbe. */
+        @JavascriptInterface
+        fun probeTokens(idsJson: String) {
+            runOnUiThread {
+                val prev = NativeStore.getSingleton(this@MainActivity, "tokenProbe")
+                if (prev?.optBoolean("running") == true &&
+                    System.currentTimeMillis() - prev.optLong("startedAt") < 10 * 60_000) {
+                    emitNativeEvent("tokenProbe"); return@runOnUiThread
+                }
+                val ids = try {
+                    val arr = JSONArray(idsJson)
+                    (0 until arr.length()).map { SlotPool.canonical(arr.optString(it)) }
+                        .filter { it.isNotBlank() }.distinct()
+                } catch (e: Exception) { emptyList() }
+                if (ids.isEmpty()) { emitNativeEvent("tokenProbe"); return@runOnUiThread }
+                val startedAt = System.currentTimeMillis()
+                fun step(index: Int) {
+                    if (index >= ids.size) {
+                        NativeStore.putSingleton(this@MainActivity, "tokenProbe", JSONObject()
+                            .put("running", false).put("current", "")
+                            .put("done", ids.size).put("total", ids.size)
+                            .put("startedAt", startedAt)
+                            .put("finishedAt", System.currentTimeMillis()))
+                        emitNativeEvent("tokenProbe")
+                        return
+                    }
+                    val accountId = ids[index]
+                    NativeStore.putSingleton(this@MainActivity, "tokenProbe", JSONObject()
+                        .put("running", true).put("current", accountId)
+                        .put("done", index).put("total", ids.size)
+                        .put("startedAt", startedAt).put("finishedAt", 0))
+                    emitNativeEvent("tokenProbe")
+                    openAccount(accountId, Bundle().apply {
+                        putBoolean("tokenProbe", true) })
+                    // Panel probe menutup sendiri <=14 dtk; akun berikut
+                    // hanya dibuka sesudah jeda ini (satu-satu, aman).
+                    handler.postDelayed({ step(index + 1) }, 15000)
+                }
+                step(0)
             }
         }
 

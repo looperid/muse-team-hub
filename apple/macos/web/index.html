@@ -56,7 +56,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}pre{white-space:pre-wrap}
 .ava{flex:0 0 auto;width:44px;height:44px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px}
 .avaInit{display:inline-flex;align-items:center;justify-content:center;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;font-weight:800;font-size:18px}
 .acchead{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.accname{font-weight:800}
-.qrow{border-top:1px solid var(--line);padding:7px 0}.daybar{display:flex;align-items:center;gap:8px;font-size:12px}.daybar .bar{flex:1;margin:4px 0}
+.qrow{border-top:1px solid var(--line);padding:7px 0}.tokwrap{overflow-x:auto}table.tok{border-collapse:collapse;width:100%;min-width:640px;font-size:13px}table.tok th,table.tok td{border-top:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}table.tok th{color:var(--mut);font-size:12px}.daybar{display:flex;align-items:center;gap:8px;font-size:12px}.daybar .bar{flex:1;margin:4px 0}
 @media(max-width:820px){
  .layout,header,footer,body.closed .layout,body.closed header,body.closed footer{margin-left:0}
  #drawer{width:min(284px,86vw);margin-left:-285px;box-shadow:6px 0 24px rgba(0,0,0,.35);z-index:40}
@@ -82,7 +82,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}pre{white-space:pre-wrap}
 </header>
 <div id="scrim" onclick="document.body.classList.remove('open')"></div>
 <div class="layout">
- <nav id="drawer"><div class="dhead"><div class="dbrand"><div class="brandmark">🤝</div><div><div class="dtitle">Muse Team</div><div class="dsub">Nova–Winova · v0.4.5</div></div></div><input id="mq" oninput="renderNav()"></div><div id="nav"></div><div class="dfoot">Nova–Winova · v0.4.5</div></nav>
+ <nav id="drawer"><div class="dhead"><div class="dbrand"><div class="brandmark">🤝</div><div><div class="dtitle">Muse Team</div><div class="dsub">Nova–Winova · v0.4.6</div></div></div><input id="mq" oninput="renderNav()"></div><div id="nav"></div><div class="dfoot">Nova–Winova · v0.4.6</div></nav>
  <main id="main"></main>
 </div>
 <footer>Aplikasi ini dibuat oleh Nova Teddy C (087741406981) &amp; Winova (AI agent/assistant)</footer>
@@ -90,7 +90,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}pre{white-space:pre-wrap}
 <dialog id="infoDlg"><h3 id="infoT"></h3><p id="infoB"></p><button class="act" id="infoOk" onclick="infoDlg.close()"></button></dialog>
 <script>
 const $=s=>document.querySelector(s);
-try{const _r=localStorage.getItem('museteam');if(_r&&!localStorage.getItem('museteam-backup-0.4.5'))localStorage.setItem('museteam-backup-0.4.5',_r)}catch(e){}
+try{const _r=localStorage.getItem('museteam');if(_r&&!localStorage.getItem('museteam-backup-0.4.6'))localStorage.setItem('museteam-backup-0.4.6',_r)}catch(e){}
 let S=JSON.parse(localStorage.getItem('museteam')||'null')||{};
 S.accounts??=[{id:1,name:'Winova (utama)',role:'Koordinator',pin:true,sleep:false,status:'Aktif',plan:'',used:0},
  {id:2,name:'Akun Produksi 2',role:'Konten & Video',pin:false,sleep:false,status:'Aktif',plan:'',used:0},
@@ -166,7 +166,7 @@ const builtinPkg=()=>({id:1,builtin:true,name:'Paket Tim Nova–Winova',nameId:'
  nameEn:'Nova–Winova Team Package',limit:0,features:[...PKG_FEATS]});
 if(!Array.isArray(S.packages))S.packages=[builtinPkg()];
 else if(!S.packages.some(p=>p.builtin))S.packages.unshift(builtinPkg());
-S.proxy??={};S.vpnGlobal??={on:false,proxy:''};S.leak??={};S.aiLog??=[];S.relayRound??=0;S.chatCfg??={commander:0,cap:3};S.chatCfg.cap=Math.max(1,Math.min(10,S.chatCfg.cap||3));S.settings??={theme:'Terang',lang:'id',notify:false};if(!S.uiV3){S.settings.theme='Terang';S.uiV3=1}
+S.tokenReports??={};S.proxy??={};S.vpnGlobal??={on:false,proxy:''};S.leak??={};S.aiLog??=[];S.relayRound??=0;S.chatCfg??={commander:0,cap:3};S.chatCfg.cap=Math.max(1,Math.min(10,S.chatCfg.cap||3));S.settings??={theme:'Terang',lang:'id',notify:false};if(!S.uiV3){S.settings.theme='Terang';S.uiV3=1}
 const save=()=>localStorage.setItem('museteam',JSON.stringify(S));
 if(window.__catalogMigrated)save();
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -423,9 +423,9 @@ approval:'Replacement for Auto Approve: important approvals are always manual by
 keybank:'Store labeled API keys, locally encrypted. Never share an export file containing keys.'}}};
 
 Object.assign(L.id,{roomsSub:'Ruang bersama tim: lokal di perangkat ini, atau server Supabase milikmu sendiri. Broadcast selalu konfirmasi Nova, relay dibatasi ronde.',roomName:'Nama ruang',addRoom:'+ Ruang',members:'Anggota',commander:'Commander',roundCap:'Batas ronde',roomMsg:'Pesan ke ruang… (@nama / @semua)',sendRoomMsg:'Kirim ke ruang',supaTitle:'Server Supabase milikmu (opsional)',supaUrl:'URL proyek Supabase',supaKey:'Anon key (disimpan terenkripsi)',supaSave:'Simpan server',supaSaved:'Server tersimpan, anon key terenkripsi lokal.',supaNote:'Tanpa server pun ruang lokal tetap jalan. Tabel yang dibutuhkan: rooms_messages (room, sender, text, ts).',supaPush:'Kirim pesan ruang ke Supabase',supaPull:'Tarik pesan dari Supabase',projSub:'Folder akun + proyek: side chat berlabel, status, catatan keputusan.',folderName:'Nama folder akun',addFolder:'+ Folder',projName:'Nama proyek',addProj:'+ Proyek',sideLabel:'Label side chat',decisionNote:'Catatan keputusan',stRunning:'Running',stDone:'Done',stStuck:'Stuck',accFolder:'Folder akun',noFolder:'Tanpa folder',weeklyLeft:'sisa mingguan',infoRooms:'Ruang lokal/Supabase milik sendiri, @mention, commander, batas ronde.',infoProjects:'Folder akun, side chat berlabel, status dan catatan keputusan.'});
-Object.assign(L.id,{protoVer:'Muse Team v0.4.5',
-hsub:'Tim produksi Muse · multi-akun tanpa batas · semua fitur terbuka · data lokal · v0.4.5',
-monSub:'Status nyata dari probe native (login, kuota, avatar). Tanpa bridge native / belum terbaca dinyatakan jujur; % manual hanya cadangan.',
+Object.assign(L.id,{protoVer:'Muse Team v0.4.6',
+hsub:'Tim produksi Muse · multi-akun tanpa batas · semua fitur terbuka · data lokal · v0.4.6',
+monSub:'Status nyata dari probe native (login, kuota, avatar) + laporan token semua akun: sisa mingguan gratis, sisa redeem/tambahan, dan tanggal reset bila terbaca. Tanpa bridge native / belum terbaca dinyatakan jujur; % manual hanya cadangan.',
 bcSub:'Satu pesan ke akun terpilih. Dengan bridge native: kirim terverifikasi lewat antrean, selalu dialog konfirmasi Nova dulu. Tanpa native: salin-tempel manual (dinyatakan jujur).',
 chatSub:'Kirim sekali, diterima semua akun tercentang (@semua bawaan) lewat antrean native aman satu-satu setelah konfirmasi Nova. Balasan akun di-relay ke akun lain dengan batas ronde; commander mengoordinasikan. Tanpa native: catatan lokal.',
 chainSub:'Langkah berurutan antar-akun. Kirim langkah terverifikasi (dialog konfirmasi Nova dulu); balasan langkah sebelumnya diteruskan sebagai konteks (tempel balasan / konteks manual), maks 3 ronde relay.',
@@ -445,7 +445,7 @@ apprBc:'antrean terverifikasi setelah konfirmasi Nova (atau salin manual tanpa n
 apprChain:'tiap langkah dikonfirmasi Nova sebelum masuk antrean.',
 aboutNote:'v0.2.0: probe login/kuota/avatar, kirim terverifikasi berkonfirmasi, keputusan terdeteksi, jadwal beralarm ke antrean, VPN tunnel native, AI Lain via API key sendiri, MCP/pairing server milik sendiri. Tanpa bridge native fungsi native dinyatakan jujur dan jatuh ke salin-tempel manual.',
 nativeOn:'Bridge native terhubung',nativeOff:'Bridge native tidak ada (mode web) — fungsi native tidak jalan; pakai salin-tempel manual.',
-probeUnread:'Belum terbaca',loggedIn:'Sudah login',notLoggedIn:'Belum login',quota:'Kuota terpakai',probeAt:'Probe',tokWeekly:'Token mingguan gratis',tokRedeem:'Token redeem',tokUsed:'terpakai',tokLeft:'sisa',tokManual:'manual',tokEdit:'Isi % manual',
+probeUnread:'Belum terbaca',loggedIn:'Sudah login',notLoggedIn:'Belum login',quota:'Kuota terpakai',probeAt:'Probe',tokWeekly:'Token mingguan gratis',tokRedeem:'Token redeem',tokUsed:'terpakai',tokLeft:'sisa',tokManual:'manual',tokEdit:'Isi % manual',tokReport:'Laporan token semua akun',tokProbeAll:'🪙 Probe token semua (berurutan)',tokAskAll:'💬 Tanya semua via Ruang Obrolan',tokReset:'Reset mingguan',tokUpdated:'Terakhir diperbarui',tokAccount:'Akun',tokWeeklyLeft:'Sisa mingguan gratis',tokRedeemLeft:'Sisa redeem/tambahan',tokStatus:'Status',tokProbeRun:'Probe berjalan',tokProbeDone:'Probe selesai',tokProbeNote:'Probe membuka panel satu akun pada satu waktu (aman, tidak serentak) lalu menyimpan hasil terakhir di perangkat ini. Tanggal reset hanya tampil bila terbaca di halaman akun; bila belum terbaca, gunakan Tanya semua via Ruang Obrolan.',tokAskText:'@semua Tolong laporkan token akunmu saat ini dalam format ringkas: (1) sisa token mingguan gratis (% dan jumlah bila terlihat), (2) sisa token redeem/tambahan (% dan jumlah bila terlihat), (3) tanggal dan jam reset token mingguan gratis beserta zona waktu. Periksa halaman penggunaan/usage akunmu bila tersedia. Jangan mengarang; bila suatu angka/tanggal tidak terlihat, tulis "tidak terlihat".',tokManualReset:'Tanggal/jam reset mingguan (teks bebas, kosong=hapus)',tokSourceNative:'probe',tokSourceManual:'manual',tokNoNativeProbe:'Bridge native platform ini belum mendukung probe token; hasil terakhir/manual tetap tampil.',
 wakeAllBtn:'⚡ Bangunkan Semua',dlLog:'Log unduhan nyata (native)',dlNone:'Belum ada unduhan tercatat dari native.',
 filterAcc:'Saring akun',allAcc:'Semua akun',sizeWord:'Ukuran',whenWord:'Waktu',
 queueWord:'Antrean kirim (native)',qNone:'Antrean kosong.',sendVerified:'Kirim terverifikasi…',
@@ -473,9 +473,9 @@ decWaitN:'keputusan menunggu',refresh:'Segarkan',manualNote:'Catatan manual',det
 sysVer:'Versi',sysQueue:'Antrean kirim',sysDl:'Log unduhan',sysProbe:'Probe terbaca',sysIp:'IP',
 aiLogClear:'Bersihkan transkrip',relayTo:'Relay ke',manualFiles:'Catatan berkas manual',chatTargets:'Penerima (@semua bawaan — semua tercentang)',sendAll:'Kirim ke semua tercentang…',delivery:'Status terkirim per akun',relayReply:'Relay balasan antar-akun',relayFrom:'Balasan dari',relayAllOthers:'Relay ke semua akun lain…',coordCmd:'Kamu commander ronde ini: koordinasikan tim dan rangkum keputusan untuk Nova.',coordMem:'Koordinasikan dengan tim; sampaikan hasil/pertanyaanmu agar diteruskan ke commander.',queuedSt:'antre',localOnly:'catatan lokal'});
 Object.assign(L.en,{roomsSub:'Shared team rooms: local on this device, or your own Supabase server. Broadcast always needs Nova confirmation, relay is round-capped.',roomName:'Room name',addRoom:'+ Room',members:'Members',commander:'Commander',roundCap:'Round cap',roomMsg:'Message to room… (@name / @all)',sendRoomMsg:'Send to room',supaTitle:'Your own Supabase server (optional)',supaUrl:'Supabase project URL',supaKey:'Anon key (stored encrypted)',supaSave:'Save server',supaSaved:'Server saved, anon key encrypted locally.',supaNote:'Local rooms work without a server. Required table: rooms_messages (room, sender, text, ts).',supaPush:'Push room messages to Supabase',supaPull:'Pull messages from Supabase',projSub:'Account folders + projects: labeled side chats, status, decision notes.',folderName:'Account folder name',addFolder:'+ Folder',projName:'Project name',addProj:'+ Project',sideLabel:'Side chat label',decisionNote:'Decision note',stRunning:'Running',stDone:'Done',stStuck:'Stuck',accFolder:'Account folder',noFolder:'No folder',weeklyLeft:'weekly left',infoRooms:'Local/own-Supabase rooms, @mentions, commander, round cap.',infoProjects:'Account folders, labeled side chats, status and decision notes.'});
-Object.assign(L.en,{protoVer:'Muse Team v0.4.5',
-hsub:'Muse production team · unlimited accounts · all features open · local data · v0.4.5',
-monSub:'Real status from the native probe (sign-in, quota, avatar). Without the native bridge / not yet read is stated honestly; manual % is only a fallback.',
+Object.assign(L.en,{protoVer:'Muse Team v0.4.6',
+hsub:'Muse production team · unlimited accounts · all features open · local data · v0.4.6',
+monSub:'Real status from the native probe (sign-in, quota, avatar) + token report for all accounts: free weekly left, redeem/extra left, and reset date when readable. Without the native bridge / not yet read is stated honestly; manual % is only a fallback.',
 bcSub:'One message to selected accounts. With the native bridge: verified send via the queue, always after Nova\u2019s confirmation dialog. Without native: manual copy-paste (stated honestly).',
 chatSub:'Send once, every checked account receives it (@all by default) via the safe one-at-a-time native queue after Nova\u2019s confirmation. Account replies relay to the others within the round cap; the commander coordinates. Without native: local notes.',
 chainSub:'Sequential steps across accounts. Verified step sends (Nova\u2019s confirmation dialog first); the previous step\u2019s reply is forwarded as context (paste reply / manual context), max 3 relay rounds.',
@@ -495,7 +495,7 @@ apprBc:'verified queue after Nova\u2019s confirmation (or manual copy without na
 apprChain:'each step is confirmed by Nova before entering the queue.',
 aboutNote:'v0.2.0: sign-in/quota/avatar probe, confirmed verified sends, detected decisions, alarm schedules into the queue, native VPN tunnel, Other AI via your own API key, MCP/pairing on your own server. Without the native bridge, native functions are stated honestly and fall back to manual copy-paste.',
 nativeOn:'Native bridge connected',nativeOff:'No native bridge (web mode) — native functions do not run; use manual copy-paste.',
-probeUnread:'Not read yet',loggedIn:'Signed in',notLoggedIn:'Not signed in',quota:'Quota used',probeAt:'Probe',tokWeekly:'Free weekly tokens',tokRedeem:'Redeem tokens',tokUsed:'used',tokLeft:'left',tokManual:'manual',tokEdit:'Set % manually',
+probeUnread:'Not read yet',loggedIn:'Signed in',notLoggedIn:'Not signed in',quota:'Quota used',probeAt:'Probe',tokWeekly:'Free weekly tokens',tokRedeem:'Redeem tokens',tokUsed:'used',tokLeft:'left',tokManual:'manual',tokEdit:'Set % manually',tokReport:'Token report — all accounts',tokProbeAll:'🪙 Probe all tokens (sequential)',tokAskAll:'💬 Ask everyone via Chat Room',tokReset:'Weekly reset',tokUpdated:'Last updated',tokAccount:'Account',tokWeeklyLeft:'Free weekly left',tokRedeemLeft:'Redeem/extra left',tokStatus:'Status',tokProbeRun:'Probe running',tokProbeDone:'Probe finished',tokProbeNote:'The probe opens one account panel at a time (safe, never simultaneous) and stores the latest result on this device. The reset date only shows when readable on the account page; if not, use Ask everyone via Chat Room.',tokAskText:'@all Please report your account tokens now in a concise format: (1) free weekly tokens left (% and amount if visible), (2) redeem/extra tokens left (% and amount if visible), (3) the free weekly token reset date and time with timezone. Check your account usage page if available. Do not guess; if a number/date is not visible, write "not visible".',tokManualReset:'Weekly reset date/time (free text, empty=clear)',tokSourceNative:'probe',tokSourceManual:'manual',tokNoNativeProbe:'This platform native bridge does not support token probing yet; latest/manual results still show.',
 wakeAllBtn:'⚡ Wake All',dlLog:'Real download log (native)',dlNone:'No downloads recorded from native yet.',
 filterAcc:'Filter account',allAcc:'All accounts',sizeWord:'Size',whenWord:'Time',
 queueWord:'Send queue (native)',qNone:'Queue is empty.',sendVerified:'Verified send…',
@@ -553,15 +553,20 @@ const accCard=a=>{const p=probeOf(a);const used=(p&&p.used!=null)?p.used:(a.used
  <button class="mini" onclick="window.open('https://muse.ai/#akun-'+${a.id},'akun-'+${a.id})">${t('openPanel')}</button>
  <button class="mini" onclick="go('accounts')">${t('manage')}</button></div>`};
 /* ---------- v0.2.0 native bridge (AndroidTeam / teamNative) ---------- */
-const APP_VER='0.4.5';
+const APP_VER='0.4.6';
 const NAT=()=>window.AndroidTeam||window.teamNative||null;
-let NS={probes:{},downloads:[],decisions:[],queue:[],vpn:{},ip:{}};
+let NS={probes:{},downloads:[],decisions:[],queue:[],vpn:{},ip:{},tokenProbe:{}};
 function refreshNative(){const n=NAT();if(!n||!n.getNativeState)return false;
  try{const s=JSON.parse(n.getNativeState()||'{}');
   NS={probes:s.probes||{},downloads:s.downloads||[],decisions:s.decisions||[],
-   queue:s.queue||[],vpn:s.vpn||{},ip:s.ip||{}};return true}catch(e){return false}}
-window.__nativeEvent=j=>{refreshNative();renderNav();
- if(!ED&&edChain<0&&edPkg<0&&!edStep)views[cur]()};
+   queue:s.queue||[],vpn:s.vpn||{},ip:s.ip||{},tokenProbe:s.tokenProbe||{}};
+  syncTokenReports();return true}catch(e){return false}}
+window.__nativeEvent=j=>{const keep=cur=='chat'?{ct:($('#ct')||{}).value,cf:($('#cf')||{}).value,
+  tg:[...document.querySelectorAll('.ctarget:checked')].map(x=>x.value)}:null;
+ refreshNative();renderNav();
+ if(!ED&&edChain<0&&edPkg<0&&!edStep){views[cur]();
+  if(keep&&cur=='chat'&&$('#ct')){$('#ct').value=keep.ct||'';if(keep.cf)$('#cf').value=keep.cf;
+   document.querySelectorAll('.ctarget').forEach(x=>x.checked=keep.tg.includes(x.value))}}};
 const probeOf=a=>NS.probes[a.id]||NS.probes[String(a.id)]||NS.probes['akun-'+a.id]||null;
 const fmtTs=ts=>ts?new Date(+ts).toLocaleString(S.settings.lang=='en'?'en-GB':'id-ID'):'-';
 const fmtSize=b=>b==null||b===''?'':+b<1024?b+' B':+b<1048576?(b/1024).toFixed(1)+' KB':(b/1048576).toFixed(1)+' MB';
@@ -573,20 +578,79 @@ const avatarHtml=(a,p)=>p&&p.avatar&&/^(https?:|data:image)/.test(p.avatar)
 const tokBar=(label,used,manual)=>used==null
  ?`<div class="sub">🪙 ${label}: ${t('probeUnread')}</div>`
  :`<div class="sub">🪙 ${label}${manual?' ('+t('tokManual')+')':''}: <b>${used}%</b> ${t('tokUsed')} · <b>${Math.round((100-used)*10)/10}%</b> ${t('tokLeft')}</div><div class="bar"><i style="width:${Math.min(100,Math.max(0,used))}%"></i></div>`;
-const weeklyLeftHtml=a=>{const p=probeOf(a);const w=(p&&p.weeklyPct!=null)?+p.weeklyPct:(a.weeklyUsed!=null?a.weeklyUsed:null);
- return w==null?'':`<div><span class="badge">🪙 ${Math.round((100-w)*10)/10}% ${t('weeklyLeft')}</span>${a.folder?` <span class="badge">📁 ${esc(a.folder)}</span>`:''}</div>`};
-function tokenHtml(a){const p=probeOf(a);
- const w=(p&&p.weeklyPct!=null)?+p.weeklyPct:(a.weeklyUsed!=null?a.weeklyUsed:null);
- const rd=(p&&p.redeemPct!=null)?+p.redeemPct:(a.redeemUsed!=null?a.redeemUsed:null);
- return tokBar(t('tokWeekly'),w,!(p&&p.weeklyPct!=null)&&a.weeklyUsed!=null)
-  +tokBar(t('tokRedeem'),rd,!(p&&p.redeemPct!=null)&&a.redeemUsed!=null)
+const reportOf=a=>(S.tokenReports||{})[a.id]||null;
+function syncTokenReports(){let changed=false;S.accounts.forEach(a=>{const p=probeOf(a);
+ if(!p||!p.ts)return;const old=reportOf(a);
+ if(old&&old.ts>=p.ts&&old.source=='native')return;
+ const keep=(nv,ov)=>nv!=null&&nv!==''?nv:(ov??null);
+ S.tokenReports[a.id]={weeklyPct:keep(p.weeklyPct,old&&old.weeklyPct),
+  redeemPct:keep(p.redeemPct,old&&old.redeemPct),
+  weeklyText:keep(p.weeklyText,old&&old.weeklyText)||'',
+  redeemText:keep(p.redeemText,old&&old.redeemText)||'',
+  resetText:keep(p.weeklyResetText,old&&old.resetText)||'',
+  resetAt:keep(p.weeklyResetAt,old&&old.resetAt),
+  loggedIn:p.loggedIn,ts:p.ts,source:'native'};changed=true});
+ if(changed)save()}
+const tokenVals=a=>{const p=probeOf(a),r=reportOf(a);
+ const pick=(pv,rv,av)=>pv!=null?pv:(rv!=null?rv:(av!=null?av:null));
+ return{weekly:pick(p&&p.weeklyPct,r&&r.weeklyPct,a.weeklyUsed),
+  redeem:pick(p&&p.redeemPct,r&&r.redeemPct,a.redeemUsed),
+  weeklyManual:!(p&&p.weeklyPct!=null)&&!(r&&r.weeklyPct!=null)&&a.weeklyUsed!=null,
+  redeemManual:!(p&&p.redeemPct!=null)&&!(r&&r.redeemPct!=null)&&a.redeemUsed!=null,
+  resetText:(p&&p.weeklyResetText)||(r&&r.resetText)||a.weeklyReset||'',
+  resetAt:(p&&p.weeklyResetAt)||(r&&r.resetAt)||null,
+  ts:Math.max((p&&p.ts)||0,(r&&r.ts)||0)||null,
+  source:(p&&p.ts&&(p.weeklyPct!=null||p.redeemPct!=null||p.weeklyResetText))?'native':((r&&r.source)||((a.weeklyUsed!=null||a.redeemUsed!=null||a.weeklyReset)?'manual':'')),
+  loggedIn:p?p.loggedIn:(r?r.loggedIn:null)}};
+const leftPct=v=>v==null?'—':(Math.round((100-+v)*10)/10)+'%';
+const resetLabel=v=>v.resetText||(v.resetAt?fmtTs(v.resetAt):'—');
+const weeklyLeftHtml=a=>{const v=tokenVals(a);
+ return v.weekly==null?'':`<div><span class="badge">🪙 ${leftPct(v.weekly)} ${t('weeklyLeft')}</span>${a.folder?` <span class="badge">📁 ${esc(a.folder)}</span>`:''}</div>`};
+function tokenHtml(a){const v=tokenVals(a);
+ return tokBar(t('tokWeekly'),v.weekly,v.weeklyManual)
+  +tokBar(t('tokRedeem'),v.redeem,v.redeemManual)
+  +(v.resetText||v.resetAt?`<div class="sub">🗓️ ${t('tokReset')}: <b>${esc(resetLabel(v))}</b></div>`:'')
   +`<button class="mini" onclick="editTokens(${a.id})">✏️ ${t('tokEdit')}</button>`}
 window.editTokens=id=>{const a=S.accounts.find(x=>x.id==id);if(!a)return;
  const w=prompt(t('tokWeekly')+' — % '+t('tokUsed')+' (0-100, kosong=hapus)',a.weeklyUsed??'');
  if(w===null)return;const rd=prompt(t('tokRedeem')+' — % '+t('tokUsed')+' (0-100, kosong=hapus)',a.redeemUsed??'');
- if(rd===null)return;
+ if(rd===null)return;const rs=prompt(t('tokManualReset'),a.weeklyReset||'');
+ if(rs===null)return;
  const num=v=>v.trim()===''?null:Math.max(0,Math.min(100,parseFloat(v.replace(',','.'))||0));
- a.weeklyUsed=num(w);a.redeemUsed=num(rd);save();views[cur]()};
+ a.weeklyUsed=num(w);a.redeemUsed=num(rd);a.weeklyReset=rs.trim();
+ S.tokenReports[id]={weeklyPct:a.weeklyUsed,redeemPct:a.redeemUsed,weeklyText:'',
+  redeemText:'',resetText:a.weeklyReset,resetAt:null,loggedIn:null,
+  ts:Date.now(),source:'manual'};
+ save();views[cur]()};
+const tokenReportHtml=()=>{const tp=NS.tokenProbe||{};
+ const running=!!tp.running;
+ const state=running?`${t('tokProbeRun')}: ${esc(accName(tp.current))} (${tp.done||0}/${tp.total||S.accounts.length})`
+  :(tp.finishedAt?`${t('tokProbeDone')} · ${fmtTs(tp.finishedAt)}`:'');
+ return `<div class="card"><b>🪙 ${t('tokReport')}</b>
+ <button class="act" ${running?'disabled':''} onclick="probeTokensAll()">${t('tokProbeAll')}</button>
+ <button class="mini" onclick="askTokensAll()">${t('tokAskAll')}</button>
+ <button class="mini" onclick="refreshNative();views[cur]()">${t('refresh')}</button>
+ ${state?`<span class="badge ${running?'wait':''}">${state}</span>`:''}
+ <p class="sub">${t('tokProbeNote')}${NAT()&&NAT().probeTokens?'':' '+t('tokNoNativeProbe')}</p>
+ <div class="tokwrap"><table class="tok"><thead><tr><th>${t('tokAccount')}</th><th>${t('tokWeeklyLeft')}</th><th>${t('tokRedeemLeft')}</th><th>${t('tokReset')}</th><th>${t('tokUpdated')}</th></tr></thead><tbody>
+ ${S.accounts.map(a=>{const v=tokenVals(a);const cur2=running&&String(tp.current)==String(a.id);
+  return `<tr><td><b>${esc(a.name)}</b>${cur2?' ⏳':''}<br><span class="sub">${v.loggedIn==null?t('probeUnread'):(v.loggedIn?t('loggedIn'):t('notLoggedIn'))}</span></td>
+  <td><b>${leftPct(v.weekly)}</b>${v.weekly==null?'':'<br><span class="sub">'+v.weekly+'% '+t('tokUsed')+'</span>'}</td>
+  <td><b>${leftPct(v.redeem)}</b>${v.redeem==null?'':'<br><span class="sub">'+v.redeem+'% '+t('tokUsed')+'</span>'}</td>
+  <td>${esc(resetLabel(v))}</td>
+  <td>${v.ts?fmtTs(v.ts):'—'}${v.source?'<br><span class="sub">'+t(v.source=='native'?'tokSourceNative':'tokSourceManual')+'</span>':''}</td></tr>`}).join('')}
+ </tbody></table></div></div>`};
+window.probeTokensAll=()=>{const n=NAT();
+ if(!n||!n.probeTokens)return alert(t('tokNoNativeProbe'));
+ S.accounts.forEach(a=>{a.sleep=false;a.status='Aktif'});save();
+ n.probeTokens(JSON.stringify(S.accounts.map(a=>a.id)));
+ refreshNative();renderNav();views[cur]()};
+window.askTokensAll=()=>{go('chat');const el=$('#ct');if(!el)return;
+ el.value=t('tokAskText');
+ document.querySelectorAll('.ctarget').forEach(x=>x.checked=true);
+ const cf=$('#cf');if(cf)cf.value='Nova';
+ el.focus();el.setSelectionRange(el.value.length,el.value.length);
+ el.scrollIntoView({behavior:'smooth',block:'center'})};
 function probeHtml(a){const p=probeOf(a);
  if(!NAT())return `<br><span class="sub">${t('nativeOff')}</span>`
   +(a.used?`<div class="bar"><i style="width:${Math.min(100,a.used)}%"></i></div><span class="sub">${a.used}${t('usedManual')}</span>`:'');
@@ -630,6 +694,7 @@ home(){M.innerHTML=head('home',t('homeSub')(S.accounts.length))
  <div class="stat"><div class="big">${S.skills.length}</div>${t('skillWord')}</div></div></div>
  <div class="card"><button class="act" onclick="wakeAllNative()">${t('wakeAllBtn')}</button>
  <span class="sub">${NAT()?t('nativeOn'):t('nativeOff')}</span></div>
+ ${tokenReportHtml()}
  <div class="grid">${[...S.accounts].sort((a,b)=>b.pin-a.pin).map(accCard).join('')}</div>
  <button class="act gold" onclick="go('accounts')">${t('addAccount')}</button>`},
 accounts(){M.innerHTML=head('accounts',t('accSub'))
@@ -672,7 +737,8 @@ chat(){if(!S.accounts.some(a=>a.id==S.chatCfg.commander))S.chatCfg.commander=(S.
  ${S.accounts.map(a=>`<button class="mini" onclick="document.querySelector('#ct').value+='@${esc(a.name)} '">@${esc(a.name)}</button>`).join('')}<br>
  <select id="cf"><option>Nova</option>${S.accounts.map(a=>`<option>${esc(a.name)}</option>`).join('')}</select>
  <textarea id="ct" rows="3" cols="56" placeholder="${t('msgPh')}"></textarea><br>
- <button class="act" onclick="sendChat()">${t('sendAll')}</button></div>
+ <button class="act" onclick="sendChat()">${t('sendAll')}</button>
+ <button class="mini" onclick="askTokensAll()">${t('tokAskAll')}</button></div>
  <div class="card"><b>${t('relayReply')}</b><br>
  <label class="sub">${t('relayFrom')}: <select id="rcFrom">${accOpts()}</select></label>
  <textarea id="rcText" rows="3" cols="56" placeholder="${t('ctxPh')}"></textarea><br>
@@ -713,6 +779,7 @@ monitor(){const probes=S.accounts.map(a=>probeOf(a)).filter(Boolean);
  <div class="card"><div class="big">${S.accounts.length-probes.length}</div>${t('unreadN')}</div>
  <div class="card"><div class="big">${probes.filter(p=>p.loggedIn).length}/${S.accounts.length}</div>${t('loggedN')}</div>
  </div>`
+ +tokenReportHtml()
  +S.accounts.map(a=>{const p=probeOf(a);return `<div class="card">${avatarHtml(a,p)}<b>${esc(a.name)}</b>
  <span class="badge ${a.sleep?'sleep':''}">${a.sleep?t('sleeping'):stMap(a.status)}</span>
  <br><span class="sub">${esc(a.role)}${(p&&p.plan)||a.plan?' · '+esc((p&&p.plan)||a.plan):''}</span>

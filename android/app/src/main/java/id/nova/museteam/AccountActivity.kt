@@ -65,6 +65,7 @@ open class AccountActivity : ComponentActivity() {
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private var pendingPermission: PermissionRequest? = null
     @Volatile private var destroyed = false
+    private var tokenProbePending = false
 
     companion object {
         // setDataDirectorySuffix hanya boleh sekali per proses; proses slot
@@ -198,7 +199,10 @@ open class AccountActivity : ComponentActivity() {
             if (isMain && view != null && (url?.contains("muse.ai") == true)) {
                 mainLoaded = true
                 // SPA butuh waktu render; probe + proses antrean sesudahnya.
-                handler.postDelayed({ probe(view); processQueue(); processDecision() }, 2500)
+                handler.postDelayed({
+                    if (tokenProbePending) probe(view) { finishTokenProbe() }
+                    else probe(view)
+                    processQueue(); processDecision() }, 2500)
             }
             refreshTabLabels()
         }
@@ -368,13 +372,26 @@ open class AccountActivity : ComponentActivity() {
     }
 
     // ---------- probe + keputusan (baca saja) ----------
-    private fun probe(view: WebView) {
+    private fun finishTokenProbe() {
+        if (!tokenProbePending || destroyed) return
+        tokenProbePending = false
+        flushCookies()
+        handler.postDelayed({ if (!destroyed) finish() }, 700)
+    }
+
+    private fun armTokenProbeTimeout() {
+        // Panel gagal muat/renderer mati: jangan tahan antrean probe
+        // berurutan di MainActivity; tutup panel sesudah batas aman.
+        handler.postDelayed({ finishTokenProbe() }, 14000)
+    }
+
+    private fun probe(view: WebView, onDone: (() -> Unit)? = null) {
         safeEvaluate(view, PageScripts.PROBE_JS) { raw ->
             try {
                 val jsonText = JSONTokener(raw ?: "null").nextValue() as? String
-                    ?: return@safeEvaluate
+                if (jsonText != null) {
                 val result = JSONObject(jsonText)
-                if (result.has("error")) return@safeEvaluate
+                if (!result.has("error")) {
                 val ts = System.currentTimeMillis()
                 NativeStore.putItem(this, "probes", accountId, JSONObject()
                     .put("accountId", accountId)
@@ -387,6 +404,8 @@ open class AccountActivity : ComponentActivity() {
                     .put("weeklyText", result.optString("weeklyText", ""))
                     .put("redeemPct", if (result.isNull("redeemPct")) JSONObject.NULL else result.optDouble("redeemPct"))
                     .put("redeemText", result.optString("redeemText", ""))
+                    .put("weeklyResetText", result.optString("weeklyResetText", ""))
+                    .put("weeklyResetAt", if (result.isNull("weeklyResetAt")) JSONObject.NULL else result.optLong("weeklyResetAt"))
                     .put("avatar", result.optString("avatar", ""))
                     .put("plan", result.optString("plan", ""))
                     .put("ts", ts))
@@ -407,7 +426,10 @@ open class AccountActivity : ComponentActivity() {
                             text.take(160), null)
                     }
                 }
+                }
+                }
             } catch (e: Exception) { /* probe gagal: state lama tetap, ts jujur */ }
+            onDone?.invoke()
         }
     }
 
@@ -589,6 +611,8 @@ open class AccountActivity : ComponentActivity() {
             finish(); return
         }
         readDecisionExtra(intent)
+        tokenProbePending = intent.getBooleanExtra("tokenProbe", false)
+        if (tokenProbePending) armTokenProbeTimeout()
 
         // Header tipis satu baris: ikon kembali ke Beranda/Muse Team +
         // status kecil + ikon refresh. Tanpa avatar/nama besar/chip akun.
@@ -706,6 +730,13 @@ open class AccountActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         readDecisionExtra(intent)
+        tokenProbePending = intent.getBooleanExtra("tokenProbe", false)
+        if (tokenProbePending) {
+            armTokenProbeTimeout()
+            if (mainLoaded) handler.postDelayed({
+                tabs.firstOrNull()?.let { probe(it.webView) { finishTokenProbe() } }
+            }, 1500)
+        }
         handler.postDelayed({ processQueue(); processDecision() }, 800)
     }
 
