@@ -348,6 +348,28 @@ struct AccountWebView: UIViewRepresentable {
 
     final class AccountCoordinator: WebCoordinator {
         private var popups: [WKWebView] = []
+        // v0.5.5: panel akun hanya domain Muse/login resmi; domain lain
+        // dibuka di Safari, bukan di sesi akun.
+        private func trusted(_ url: URL?) -> Bool {
+            guard let u = url, u.scheme == "https", let h = u.host?.lowercased()
+            else { return false }
+            return ["muse.ai", "meta.com", "facebook.com", "google.com",
+                    "googleusercontent.com"].contains { h == $0 || h.hasSuffix("." + $0) }
+        }
+        func webView(_ webView: WKWebView,
+                     decidePolicyFor navigationAction: WKNavigationAction,
+                     decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+            let url = navigationAction.request.url
+            if trusted(url) || url?.scheme == "about" || url?.scheme == "blob" ||
+               url?.scheme == "data" {
+                decisionHandler(.allow)
+            } else {
+                decisionHandler(.cancel)
+                if let u = url, u.scheme == "http" || u.scheme == "https" {
+                    UIApplication.shared.open(u)
+                }
+            }
+        }
 
         // Popup OAuth: WKWebView anak dari configuration yang diberikan
         // sistem berbagi data store/cookie akun; tanpa ini window.open
@@ -356,6 +378,13 @@ struct AccountWebView: UIViewRepresentable {
                      createWebViewWith configuration: WKWebViewConfiguration,
                               for navigationAction: WKNavigationAction,
                               windowFeatures: WKWindowFeatures) -> WKWebView? {
+            guard trusted(navigationAction.request.url) else {
+                if let u = navigationAction.request.url,
+                   u.scheme == "http" || u.scheme == "https" {
+                    UIApplication.shared.open(u)
+                }
+                return nil
+            }
             let popup = WKWebView(frame: webView.bounds, configuration: configuration)
             popup.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             popup.navigationDelegate = self
