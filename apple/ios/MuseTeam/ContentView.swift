@@ -3,7 +3,7 @@ import WebKit
 import CryptoKit
 import UserNotifications
 
-// Muse Team Hub iOS v0.5.1 — kerangka orisinal SwiftUI + WKWebView.
+// Muse Team Hub iOS v0.5.3 — kerangka orisinal SwiftUI + WKWebView.
 // Layar utama memuat UI tim penuh dari bundle (web/index.html, sama dengan
 // prototipe web/Android/Windows/macOS). Tombol "buka panel" di UI web
 // memanggil window.open('https://muse.ai/#akun-<id>', 'akun-<id>'):
@@ -11,7 +11,7 @@ import UserNotifications
 // tidak diekspos WKWebView), lalu panel akun dibuka dengan
 // WKWebsiteDataStore per akun (iOS 17+; di bawahnya fallback .default()).
 // Login manual oleh pengguna; tanpa otomasi login/kirim/persetujuan.
-let museTeamVersion = "0.5.1"
+let museTeamVersion = "0.5.3"
 
 /// UUID stabil dari accountId agar data store akun yang sama selalu sama
 /// antar peluncuran (cookie/login awet per akun).
@@ -26,7 +26,7 @@ func stableUUID(for accountId: String) -> UUID {
                        bytes[12], bytes[13], bytes[14], bytes[15]))
 }
 
-/// State native iOS v0.5.1 (probe/unduhan/antrean/keputusan) di UserDefaults.
+/// State native iOS v0.5.3 (probe/unduhan/antrean/keputusan) di UserDefaults.
 enum NativeStore {
     static var json: String {
         get { UserDefaults.standard.string(forKey: "nativeState") ??
@@ -42,6 +42,88 @@ enum NativeStore {
         c.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: trigger))
     }
 }
+
+/// Ekspor/impor cookie sesi per akun (iOS 17+ data store per akun).
+/// Hanya domain login; plaintext hanya singgah di memori menuju UI
+/// untuk dienkripsi kata sandi pengguna.
+enum SessionCookies {
+    static let domains = ["muse.ai", "meta.com", "facebook.com",
+                          "google.com", "googleusercontent.com"]
+    static func allowed(_ domain: String) -> Bool {
+        let d = domain.lowercased().hasPrefix(".")
+            ? String(domain.lowercased().dropFirst()) : domain.lowercased()
+        return domains.contains { d == $0 || d.hasSuffix("." + $0) }
+    }
+    static func store(for accountId: String) -> WKWebsiteDataStore {
+        let id = accountId.hasPrefix("akun-") ? accountId : "akun-" + accountId
+        if #available(iOS 17.0, *) {
+            return WKWebsiteDataStore(forIdentifier: stableUUID(for: id))
+        }
+        return .default()
+    }
+    static func collect(ids: [String], done: @escaping (String) -> Void) {
+        var results: [[String: Any]] = []
+        func step(_ index: Int) {
+            if index >= ids.count {
+                let data = (try? JSONSerialization.data(withJSONObject: results)) ?? Data("[]".utf8)
+                done(String(data: data, encoding: .utf8) ?? "[]")
+                return
+            }
+            let raw = ids[index]
+            let id = raw.hasPrefix("akun-") ? raw : "akun-" + raw
+            store(for: id).httpCookieStore.getAllCookies { cookies in
+                let mapped = cookies.filter { allowed($0.domain) }.map { c in
+                    ["name": c.name, "value": c.value,
+                     "domain": c.domain.hasPrefix(".") ? String(c.domain.dropFirst()) : c.domain,
+                     "path": c.path, "secure": c.isSecure,
+                     "httpOnly": c.isHTTPOnly] as [String: Any]
+                }
+                results.append(["accountId": id, "cookies": mapped])
+                step(index + 1)
+            }
+        }
+        step(0)
+    }
+    static func restore(json: String, done: @escaping (String) -> Void) {
+        guard let data = json.data(using: .utf8),
+              let sessions = (try? JSONSerialization.jsonObject(with: data))
+                as? [[String: Any]] else { done("{\"restored\":0}"); return }
+        var restored = 0
+        func step(_ index: Int) {
+            if index >= sessions.count { done("{\"restored\":\(restored)}"); return }
+            let item = sessions[index]
+            let raw = item["accountId"] as? String ?? ""
+            let id = raw.hasPrefix("akun-") ? raw : "akun-" + raw
+            let cookies = item["cookies"] as? [[String: Any]] ?? []
+            let store = store(for: id).httpCookieStore
+            var pending = 0
+            var any = false
+            for c in cookies {
+                let domain = (c["domain"] as? String ?? "").lowercased()
+                guard allowed(domain),
+                      let name = c["name"] as? String, !name.isEmpty,
+                      let value = c["value"] as? String, !value.isEmpty else { continue }
+                var props: [HTTPCookiePropertyKey: Any] = [
+                    .name: name, .value: value,
+                    .domain: "." + (domain.hasPrefix(".") ? String(domain.dropFirst()) : domain),
+                    .path: c["path"] as? String ?? "/",
+                    .secure: "TRUE",
+                    .expires: Date(timeIntervalSinceNow: 31536000)
+                ]
+                if (c["httpOnly"] as? Bool) == true { props[.init("HttpOnly")] = "TRUE" }
+                guard let cookie = HTTPCookie(properties: props) else { continue }
+                pending += 1; any = true
+                store.setCookie(cookie) {
+                    pending -= 1
+                    if pending == 0 { if any { restored += 1 }; step(index + 1) }
+                }
+            }
+            if pending == 0 { step(index + 1) }
+        }
+        step(0)
+    }
+}
+
 struct AccountPanel: Identifiable {
     let id: String          // mis. "akun-3"
     let url: URL
@@ -53,6 +135,7 @@ final class LoadState: ObservableObject {
 }
 
 class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, WKScriptMessageHandler {
+    weak var mainWebView: WKWebView?
     let state: LoadState
     init(_ state: LoadState) { self.state = state }
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
@@ -102,6 +185,23 @@ class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDe
             let body = message.body as? [String: Any] ?? [:]
             let action = body["action"] as? String ?? ""
             if action == "state", let v = body["value"] as? String { NativeStore.json = v }
+            if action == "collectSessions" {
+                let ids = body["ids"] as? [String] ?? []
+                SessionCookies.collect(ids: ids) { json in
+                    DispatchQueue.main.async {
+                        self.mainWebView?.evaluateJavaScript(
+                            "window.__sessionCollectResolve&&window.__sessionCollectResolve(\(json))")
+                    }
+                }
+            }
+            if action == "restoreSessions" {
+                SessionCookies.restore(json: body["sessions"] as? String ?? "[]") { json in
+                    DispatchQueue.main.async {
+                        self.mainWebView?.evaluateJavaScript(
+                            "window.__sessionRestoreResolve&&window.__sessionRestoreResolve(\(json))")
+                    }
+                }
+            }
             if action == "notify" {
                 NativeStore.notify(body["title"] as? String ?? "Muse Team",
                                    body["body"] as? String ?? "",
@@ -176,6 +276,7 @@ struct TeamWebView: UIViewRepresentable {
             source: shim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         cfg.websiteDataStore = .default()
         let wv = WKWebView(frame: .zero, configuration: cfg)
+        context.coordinator.mainWebView = wv
         wv.navigationDelegate = context.coordinator
         wv.uiDelegate = context.coordinator
         if let url = Bundle.main.url(forResource: "index", withExtension: "html",

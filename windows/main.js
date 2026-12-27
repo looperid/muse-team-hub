@@ -1,4 +1,4 @@
-// Muse Team Hub Electron v0.5.1 — orisinal Nova-Winova.
+// Muse Team Hub Electron v0.5.3 — orisinal Nova-Winova.
 // Panel akun session partition persisten; probe/antrean/jadwal/keputusan
 // hanya berjalan atas tindakan pengguna di UI (kirim selalu konfirmasi UI).
 const {app,BrowserWindow,Menu,session,shell,dialog,ipcMain,Notification}=require('electron');
@@ -319,8 +319,47 @@ async function probeTokens(ids){
   saveState();
  }
  return 'ok';}
+
+const SESSION_DOMAINS=['muse.ai','meta.com','facebook.com','google.com','googleusercontent.com'];
+const canonId=x=>{let id=String(x||'').replace(/[^A-Za-z0-9_-]/g,'-');return id.startsWith('akun-')?id:'akun-'+id;};
+async function collectSessions(ids){
+ const out=[];
+ for(const raw of [...new Set(ids||[])]){
+  const id=canonId(raw),ses=session.fromPartition('persist:'+id);
+  configureSession(ses,id);
+  let all=[];try{all=await ses.cookies.get({});}catch(e){}
+  const cookies=all.filter(c=>{const d=String(c.domain||'').replace(/^\./,'').toLowerCase();
+   return SESSION_DOMAINS.some(x=>d===x||d.endsWith('.'+x));})
+   .map(c=>({name:c.name,value:c.value,domain:String(c.domain||'').replace(/^\./,''),
+    path:c.path||'/',secure:!!c.secure,httpOnly:!!c.httpOnly,
+    expirationDate:c.expirationDate||null,sameSite:c.sameSite||null}));
+  out.push({accountId:id,cookies});
+ }
+ return out;}
+async function restoreSessions(sessions){
+ let restored=0;
+ for(const item of sessions||[]){
+  const id=canonId(item.accountId),ses=session.fromPartition('persist:'+id);
+  configureSession(ses,id);let ok=false;
+  for(const c of item.cookies||[]){
+   const domain=String(c.domain||'').replace(/^\./,'').toLowerCase();
+   if(!SESSION_DOMAINS.some(x=>domain===x||domain.endsWith('.'+x)))continue;
+   if(!c.name||!c.value)continue;
+   try{await ses.cookies.set({url:'https://'+domain+(c.path||'/'),name:c.name,
+    value:c.value,domain:'.'+domain,path:c.path||'/',secure:true,
+    httpOnly:!!c.httpOnly,
+    expirationDate:c.expirationDate||Math.floor(Date.now()/1000)+31536000,
+    sameSite:c.sameSite||undefined});ok=true;}catch(e){}
+  }
+  try{await ses.cookies.flushStore();}catch(e){}
+  if(ok)restored++;
+ }
+ return{restored};}
+
 function ipc(){const h=(ch,fn)=>ipcMain.on('team:'+ch,(e,...a)=>{e.returnValue=fn(...a);});
  h('state',()=>JSON.stringify(ST));
+ ipcMain.handle('team:collectSessions',async(_e,j)=>{let ids=[];try{ids=JSON.parse(j)}catch(e){}return collectSessions(ids);});
+ ipcMain.handle('team:restoreSessions',async(_e,j)=>{let v=[];try{v=JSON.parse(j)}catch(e){}return restoreSessions(v);});
  h('probeTokens',j=>{let ids=[];try{ids=JSON.parse(j)}catch(e){} probeTokens(ids);return 'ok';});
  h('wakeAll',j=>{let ids=[];try{ids=JSON.parse(j)}catch(e){}
   ids.forEach((id,i)=>setTimeout(()=>{openAccount(id);notify('Bangunkan akun',id);},i*1500));return 'ok';});
@@ -344,7 +383,7 @@ function menu(){const mac=process.platform==='darwin';
  Menu.setApplicationMenu(Menu.buildFromTemplate([...(mac?[{role:'appMenu'}]:[]),
  {label:'File',submenu:[mac?{role:'close'}:{role:'quit'}]},{role:'editMenu'},{role:'viewMenu'},{role:'windowMenu'},
  {label:'Help',submenu:[{label:'GitHub',click:()=>shell.openExternal('https://github.com/looperid/muse-team-hub')},
- {label:'Tentang / About v0.5.1',enabled:false}]}]));}
+ {label:'Tentang / About v0.5.3',enabled:false}]}]));}
 function createMain(){mainWin=new BrowserWindow({width:1200,height:850,title:'Muse Team Hub',
  webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
  attachOpen(mainWin);mainWin.loadFile(path.join(__dirname,'web','index.html'));}

@@ -92,7 +92,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}pre{white-space:pre-wrap}
 </header>
 <div id="scrim" onclick="document.body.classList.remove('open')"></div>
 <div class="layout">
- <nav id="drawer"><div class="dhead"><div class="dbrand"><div class="brandmark">🤝</div><div><div class="dtitle">Muse Team</div><div class="dsub">Nova–Winova · v0.5.2</div></div></div><input id="mq" oninput="renderNav()"></div><div id="nav"></div><div class="dfoot">Nova–Winova · v0.5.2</div></nav>
+ <nav id="drawer"><div class="dhead"><div class="dbrand"><div class="brandmark">🤝</div><div><div class="dtitle">Muse Team</div><div class="dsub">Nova–Winova · v0.5.3</div></div></div><input id="mq" oninput="renderNav()"></div><div id="nav"></div><div class="dfoot">Nova–Winova · v0.5.3</div></nav>
  <main id="main"></main>
 </div>
 <footer>Aplikasi ini dibuat oleh Nova Teddy C (087741406981) &amp; Winova (AI agent/assistant)</footer>
@@ -100,7 +100,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}pre{white-space:pre-wrap}
 <dialog id="infoDlg"><h3 id="infoT"></h3><p id="infoB"></p><button class="act" id="infoOk" onclick="infoDlg.close()"></button></dialog>
 <script>
 const $=s=>document.querySelector(s);
-try{const _r=localStorage.getItem('museteam');if(_r&&!localStorage.getItem('museteam-backup-0.5.2'))localStorage.setItem('museteam-backup-0.5.2',_r)}catch(e){}
+try{const _r=localStorage.getItem('museteam');if(_r&&!localStorage.getItem('museteam-backup-0.5.3'))localStorage.setItem('museteam-backup-0.5.3',_r)}catch(e){}
 let S=JSON.parse(localStorage.getItem('museteam')||'null')||{};
 S.accounts??=[{id:1,name:'Winova (utama)',role:'Koordinator',pin:true,sleep:false,status:'Aktif',plan:'',used:0},
  {id:2,name:'Akun Produksi 2',role:'Konten & Video',pin:false,sleep:false,status:'Aktif',plan:'',used:0},
@@ -257,7 +257,7 @@ accSub:'Login dilakukan sendiri oleh Nova di panel akun; aplikasi tidak mengotom
 fillName:'Isi nama akun',delAccQ:'Hapus akun ini dari tim?',
 sessSub:'Di aplikasi native tiap akun hidup di proses/session terisolasi dan aktif bersamaan; prototipe web membuka panel di tab baru.',
 running:'Berjalan',noRunning:'Tidak ada sesi berjalan.',sleepAll:'Tidurkan semua',noSleeping:'Tidak ada akun tidur.',reopen:'Buka lagi',
-moveDevice:'Pindah perangkat',moveSub:'Ekspor/impor data tim (akun, tugas, skill, preset) sebagai JSON. Cookie/sesi login tidak diekspor — login ulang manual di perangkat baru, lebih aman.',
+moveDevice:'Pindah perangkat',moveSub:'Ekspor biasa tanpa sesi login, atau ekspor terenkripsi kata sandi yang ikut membawa cookie sesi semua akun. Berkas sesi setara kunci akun: simpan aman, jangan dibagikan.',exportSessions:'🔐 Ekspor + sesi login (terenkripsi)',sessionWarn:'PERINGATAN: berkas ini berisi cookie sesi login semua akun, terenkripsi kata sandi pilihanmu. Siapa pun yang punya berkas + kata sandinya dapat masuk sebagai akun-akun itu. Simpan di tempat aman, jangan kirim lewat chat/email, dan hapus sesudah impor. Lanjutkan?',sessionPass:'Buat kata sandi ekspor (minimal 10 karakter):',sessionPass2:'Ulangi kata sandi ekspor:',sessionPassImport:'Masukkan kata sandi berkas ekspor terenkripsi:',sessionPassShort:'Kata sandi minimal 10 karakter.',sessionPassMismatch:'Kata sandi tidak sama.',sessionCollecting:'Mengumpulkan sesi akun satu-satu… jangan tutup aplikasi.',sessionNone:'Tidak ada cookie sesi yang terbaca. Buka/login panel akun dulu, lalu coba lagi.',sessionExported:'Ekspor terenkripsi dibuat: ',sessionImported:'Data + sesi login dipulihkan untuk ',sessionAccounts:' akun. Buka panel akun untuk memeriksa login.',sessionBadPass:'Kata sandi salah atau berkas rusak.',sessionNativeOnly:'Ekspor sesi hanya tersedia di aplikasi native.',
 exportTeam:'Ekspor data tim',importWord:'Impor',
 chatSub:'Satu ruang catatan bersama. Sebut @Nama untuk menandai akun tujuan; penerusan ke akun dilakukan manual.',
 searchMsg:'Cari pesan…',msgPh:'Pesan/catatan tim',sendRoom:'Kirim ke ruang',allWord:'semua',
@@ -326,7 +326,7 @@ notify:'Notifikasi pesan akun (prototipe: penanda saja)',
 dataSource:'Sumber Data',dataSourceSub:'Impor data tim JSON untuk Skill/MCP. Jangan bagikan berkas berisi kunci.',impFile:'Impor berkas',
 dataSess:'Data & Sesi',dataSessSub:'Data tersimpan lokal, terpisah per akun. Kata sandi tidak pernah disimpan.',
 exportJson:'Ekspor data tim (JSON)',resetProto:'Reset prototipe',resetQ:'Hapus semua data prototipe?',invalidFile:'Berkas tidak valid',
-info:{rooms:'Ruang lokal/Supabase milik sendiri, @mention, commander, batas ronde.',projects:'Folder akun, side chat berlabel, status dan catatan keputusan.',home:'Ringkasan tim dan kartu akun.',sessions:'Sesi aktif/tidur tiap akun; ekspor-impor data tim antarperangkat (bukan cookie login).',
+info:{rooms:'Ruang lokal/Supabase milik sendiri, @mention, commander, batas ronde.',projects:'Folder akun, side chat berlabel, status dan catatan keputusan.',home:'Ringkasan tim dan kartu akun.',sessions:'Sesi aktif/tidur tiap akun; ekspor biasa tanpa sesi, atau ekspor terenkripsi kata sandi yang membawa sesi login semua akun.',
 decisions:'Antrean hal yang menunggu keputusan Nova. Tidak ada yang terkirim sebelum Nova memutuskan.',
 mcp:'Papan catatan & tugas bersama tim. Instruksi disalin manual ke panel akun.',
 pairing:'Kode pairing lokal untuk menandai perangkat/grup tim; sinkronisasi nyata butuh server milik sendiri.',
@@ -356,7 +356,7 @@ accSub:'Nova signs in herself on each account panel; the app never automates sig
 fillName:'Enter an account name',delAccQ:'Remove this account from the team?',
 sessSub:'In the native app each account lives in its own isolated process/session, active at the same time; the web prototype opens panels in new tabs.',
 running:'Running',noRunning:'No running sessions.',sleepAll:'Sleep all',noSleeping:'No sleeping accounts.',reopen:'Reopen',
-moveDevice:'Move to another device',moveSub:'Export/import team data (accounts, tasks, skills, presets) as JSON. Login cookies/sessions are never exported — sign in again manually on the new device, safer.',
+moveDevice:'Move to another device',moveSub:'Plain export without login sessions, or a password-encrypted export that also carries every account session cookie. A session file equals account keys: store it safely and never share it.',exportSessions:'🔐 Export + login sessions (encrypted)',sessionWarn:'WARNING: this file contains login session cookies for all accounts, encrypted with your chosen password. Anyone with the file + password can sign in as those accounts. Store it safely, never send it by chat/email, and delete it after import. Continue?',sessionPass:'Create an export password (at least 10 characters):',sessionPass2:'Repeat the export password:',sessionPassImport:'Enter the encrypted export password:',sessionPassShort:'Password must be at least 10 characters.',sessionPassMismatch:'Passwords do not match.',sessionCollecting:'Collecting account sessions one by one… do not close the app.',sessionNone:'No session cookies were readable. Open/sign in to account panels first, then retry.',sessionExported:'Encrypted export created: ',sessionImported:'Data + login sessions restored for ',sessionAccounts:' accounts. Open an account panel to verify sign-in.',sessionBadPass:'Wrong password or damaged file.',sessionNativeOnly:'Session export is only available in the native app.',
 exportTeam:'Export team data',importWord:'Import',
 chatSub:'One shared team note room. Mention @Name to tag a target account; forwarding to accounts is manual.',
 searchMsg:'Search messages…',msgPh:'Team message/note',sendRoom:'Send to room',allWord:'all',
@@ -439,8 +439,8 @@ approval:'Replacement for Auto Approve: important approvals are always manual by
 keybank:'Store labeled API keys, locally encrypted. Never share an export file containing keys.'}}};
 
 Object.assign(L.id,{roomsSub:'Ruang bersama tim: lokal di perangkat ini, atau server Supabase milikmu sendiri. Broadcast selalu konfirmasi Nova, relay dibatasi ronde.',roomName:'Nama ruang',addRoom:'+ Ruang',members:'Anggota',commander:'Commander',roundCap:'Batas ronde',roomMsg:'Pesan ke ruang… (@nama / @semua)',sendRoomMsg:'Kirim ke ruang',supaTitle:'Server Supabase milikmu (opsional)',supaUrl:'URL proyek Supabase',supaKey:'Anon key (disimpan terenkripsi)',supaSave:'Simpan server',supaSaved:'Server tersimpan, anon key terenkripsi lokal.',supaNote:'Tanpa server pun ruang lokal tetap jalan. Tabel yang dibutuhkan: rooms_messages (room, sender, text, ts).',supaPush:'Kirim pesan ruang ke Supabase',supaPull:'Tarik pesan dari Supabase',projSub:'Folder akun + proyek: side chat berlabel, status, catatan keputusan.',folderName:'Nama folder akun',addFolder:'+ Folder',projName:'Nama proyek',addProj:'+ Proyek',sideLabel:'Label side chat',decisionNote:'Catatan keputusan',stRunning:'Running',stDone:'Done',stStuck:'Stuck',accFolder:'Folder akun',noFolder:'Tanpa folder',weeklyLeft:'sisa mingguan',infoRooms:'Ruang lokal/Supabase milik sendiri, @mention, commander, batas ronde.',infoProjects:'Folder akun, side chat berlabel, status dan catatan keputusan.'});
-Object.assign(L.id,{protoVer:'Muse Team v0.5.2',
-hsub:'Tim produksi Muse · multi-akun tanpa batas · semua fitur terbuka · data lokal · v0.5.2',
+Object.assign(L.id,{protoVer:'Muse Team v0.5.3',
+hsub:'Tim produksi Muse · multi-akun tanpa batas · semua fitur terbuka · data lokal · v0.5.3',
 monSub:'Status nyata dari probe native (login, kuota, avatar) + laporan token semua akun: sisa mingguan gratis, sisa redeem/tambahan, dan tanggal reset bila terbaca. Tanpa bridge native / belum terbaca dinyatakan jujur; % manual hanya cadangan.',
 bcSub:'Satu pesan ke akun terpilih. Dengan bridge native: kirim terverifikasi lewat antrean, selalu dialog konfirmasi Nova dulu. Tanpa native: salin-tempel manual (dinyatakan jujur).',
 chatSub:'Satu window chat bersama: Nova dan semua akun dalam satu timeline. Kirim sekali diterima semua tercentang (@semua bawaan) lewat antrean native aman satu-satu setelah konfirmasi Nova; balasan akun masuk timeline dan di-relay ke akun lain dengan batas ronde; commander mengoordinasikan.',
@@ -489,8 +489,8 @@ decWaitN:'keputusan menunggu',refresh:'Segarkan',manualNote:'Catatan manual',det
 sysVer:'Versi',sysQueue:'Antrean kirim',sysDl:'Log unduhan',sysProbe:'Probe terbaca',sysIp:'IP',
 aiLogClear:'Bersihkan transkrip',relayTo:'Relay ke',manualFiles:'Catatan berkas manual',chatTargets:'Penerima (@semua bawaan — semua tercentang)',sendAll:'Kirim ke semua tercentang…',delivery:'Status terkirim per akun',relayReply:'Relay balasan antar-akun',relayFrom:'Balasan dari',relayAllOthers:'Relay ke semua akun lain…',coordCmd:'Kamu commander ronde ini: koordinasikan tim dan rangkum keputusan untuk Nova.',coordMem:'Koordinasikan dengan tim; sampaikan hasil/pertanyaanmu agar diteruskan ke commander.',queuedSt:'antre',localOnly:'catatan lokal',chatWindow:'Satu window chat bersama',participants:'Peserta',chatEmpty:'Belum ada pesan. Tulis pesan pertama untuk semua akun di bawah.',chatAs:'Kirim sebagai',chatAsNova:'Nova (ke semua tercentang)',chatAsAcc:'Balasan akun (relay ke akun lain)',chatHint:'Pilih Nova untuk mengirim ke semua; pilih nama akun untuk memasukkan balasannya ke timeline dan me-relay ke akun lain. Balasan akun tidak tertangkap otomatis — tempel balasannya di sini.',online:'aktif',offline:'tidur'});
 Object.assign(L.en,{roomsSub:'Shared team rooms: local on this device, or your own Supabase server. Broadcast always needs Nova confirmation, relay is round-capped.',roomName:'Room name',addRoom:'+ Room',members:'Members',commander:'Commander',roundCap:'Round cap',roomMsg:'Message to room… (@name / @all)',sendRoomMsg:'Send to room',supaTitle:'Your own Supabase server (optional)',supaUrl:'Supabase project URL',supaKey:'Anon key (stored encrypted)',supaSave:'Save server',supaSaved:'Server saved, anon key encrypted locally.',supaNote:'Local rooms work without a server. Required table: rooms_messages (room, sender, text, ts).',supaPush:'Push room messages to Supabase',supaPull:'Pull messages from Supabase',projSub:'Account folders + projects: labeled side chats, status, decision notes.',folderName:'Account folder name',addFolder:'+ Folder',projName:'Project name',addProj:'+ Project',sideLabel:'Side chat label',decisionNote:'Decision note',stRunning:'Running',stDone:'Done',stStuck:'Stuck',accFolder:'Account folder',noFolder:'No folder',weeklyLeft:'weekly left',infoRooms:'Local/own-Supabase rooms, @mentions, commander, round cap.',infoProjects:'Account folders, labeled side chats, status and decision notes.'});
-Object.assign(L.en,{protoVer:'Muse Team v0.5.2',
-hsub:'Muse production team · unlimited accounts · all features open · local data · v0.5.2',
+Object.assign(L.en,{protoVer:'Muse Team v0.5.3',
+hsub:'Muse production team · unlimited accounts · all features open · local data · v0.5.3',
 monSub:'Real status from the native probe (sign-in, quota, avatar) + token report for all accounts: free weekly left, redeem/extra left, and reset date when readable. Without the native bridge / not yet read is stated honestly; manual % is only a fallback.',
 bcSub:'One message to selected accounts. With the native bridge: verified send via the queue, always after Nova\u2019s confirmation dialog. Without native: manual copy-paste (stated honestly).',
 chatSub:'One shared chat window: Nova and every account on one timeline. Send once and everyone checked receives it (@all by default) via the safe one-at-a-time native queue after Nova\u2019s confirmation; account replies join the timeline and relay to the others within the round cap; the commander coordinates.',
@@ -569,7 +569,7 @@ const accCard=a=>{const p=probeOf(a);const used=(p&&p.used!=null)?p.used:(a.used
  <button class="mini" onclick="window.open('https://muse.ai/#akun-'+${a.id},'akun-'+${a.id})">${t('openPanel')}</button>
  <button class="mini" onclick="go('accounts')">${t('manage')}</button></div>`};
 /* ---------- v0.2.0 native bridge (AndroidTeam / teamNative) ---------- */
-const APP_VER='0.5.2';
+const APP_VER='0.5.3';
 const NAT=()=>window.AndroidTeam||window.teamNative||null;
 let NS={probes:{},downloads:[],decisions:[],queue:[],vpn:{},ip:{},tokenProbe:{}};
 function refreshNative(){const n=NAT();if(!n||!n.getNativeState)return false;
@@ -740,6 +740,7 @@ sessions(){const run=S.accounts.filter(a=>!a.sleep),sl=S.accounts.filter(a=>a.sl
  <div class="card"><b>${t('sleeping')} (${sl.length})</b>${sl.map(a=>`<div class="qrow"><b>${esc(a.name)}</b> <button class="mini" onclick="tog(${a.id},'sleep')">${t('reopen')}</button>${tokenHtml(a)}</div>`).join('')||`<p class="sub">${t('noSleeping')}</p>`}</div>
  <div class="card"><b>${t('moveDevice')}</b><p class="sub">${t('moveSub')}</p>
  <button class="mini" onclick="exportData()">${t('exportTeam')}</button>
+ <button class="mini" onclick="exportSessions()">${t('exportSessions')}</button>
  <label>${t('importWord')}: <input type="file" accept=".json" onchange="impData(this)"></label></div>`},
 chat(){if(!S.accounts.some(a=>a.id==S.chatCfg.commander))S.chatCfg.commander=(S.accounts[0]||{}).id||0;
  const parts=`<span class="chatpart"><span class="ava avaInit">N</span>Nova<span class="dot"></span></span>`
@@ -1350,23 +1351,96 @@ window.impVpn=async inp=>{const f=inp.files[0];if(!f)return;const txt=await f.te
 window.addVpnPaste=async()=>{const txt=$('#vconf').value;if(!txt.trim())return;
  const meta=parseVpn(txt);if(!meta)return alert(t('vpnUnknown'));
  S.vpn.push({name:$('#vname').value||'Config',...meta,on:false,conf:await enc(txt)});save();views[cur]()};
-window.exportData=async()=>{const txt=JSON.stringify(S,null,2);
- // Android WebView tidak mengunduh blob URL sendiri: kirim isi ekspor ke
- // jembatan native untuk disimpan ke folder Download.
+function saveExportFile(txt,name){
  if(window.AndroidTeam&&AndroidTeam.saveExport){
    const bytes=new TextEncoder().encode(txt);let bin='';
    bytes.forEach(c=>bin+=String.fromCharCode(c));
-   AndroidTeam.saveExport(btoa(bin),'muse-team-data.json','application/json');return}
+   AndroidTeam.saveExport(btoa(bin),name,'application/json');return}
  if(window.webkit&&webkit.messageHandlers&&webkit.messageHandlers.saveExport){
    const bytes=new TextEncoder().encode(txt);let bin='';
    bytes.forEach(c=>bin+=String.fromCharCode(c));
-   webkit.messageHandlers.saveExport.postMessage(
-     {base64:btoa(bin),fileName:'muse-team-data.json'});return}
+   webkit.messageHandlers.saveExport.postMessage({base64:btoa(bin),fileName:name});return}
  const b=new Blob([txt],{type:'application/json'});
- const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='muse-team-data.json';a.click();
- setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
+ const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+window.exportData=async()=>{saveExportFile(JSON.stringify(S,null,2),'muse-team-data.json')};
+// --- Ekspor sesi login terenkripsi kata sandi (PBKDF2 + AES-GCM) ---
+// Cookie sesi setara kunci akun: hanya diekspor atas klik + peringatan +
+// kata sandi pengguna; tidak pernah masuk ekspor biasa/state/log.
+const b64u=buf=>{let bin='';new Uint8Array(buf).forEach(c=>bin+=String.fromCharCode(c));return btoa(bin)};
+const ub64=str=>Uint8Array.from(atob(str),c=>c.charCodeAt(0));
+async function sessionKey(pass,salt){
+ const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:310000,hash:'SHA-256'},base,
+  {name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function collectSessionsNative(){
+ const n=NAT();
+ if(n&&n.collectSessions){let r=await n.collectSessions(JSON.stringify(S.accounts.map(a=>a.id)));
+  r=typeof r=='string'?JSON.parse(r):r;
+  if(r&&r.requestId&&n.getSessionExport){
+   for(let i=0;i<90;i++){await new Promise(x=>setTimeout(x,1500));
+    let g=n.getSessionExport(r.requestId);g=typeof g=='string'?JSON.parse(g):g;
+    if(g&&g.ready)return g.accounts||[]}
+   throw new Error('timeout')}
+  return r}
+ if(window.webkit&&webkit.messageHandlers&&webkit.messageHandlers.teamNative){
+  return new Promise((resolve,reject)=>{window.__sessionCollectResolve=resolve;
+   webkit.messageHandlers.teamNative.postMessage({action:'collectSessions',
+    ids:S.accounts.map(a=>String(a.id))});
+   setTimeout(()=>reject(new Error('timeout')),120000)})}
+ throw new Error('native-only')}
+async function restoreSessionsNative(sessions){
+ const n=NAT();
+ if(n&&n.restoreSessions){let r=await n.restoreSessions(JSON.stringify(sessions));
+  r=typeof r=='string'?JSON.parse(r):r;
+  if(r&&r.requestId&&n.getSessionRestore){
+   for(let i=0;i<90;i++){await new Promise(x=>setTimeout(x,1500));
+    let g=n.getSessionRestore(r.requestId);g=typeof g=='string'?JSON.parse(g):g;
+    if(g&&g.ready)return g}
+   return{restored:0}}
+  return r}
+ if(window.webkit&&webkit.messageHandlers&&webkit.messageHandlers.teamNative){
+  return new Promise((resolve,reject)=>{window.__sessionRestoreResolve=resolve;
+   webkit.messageHandlers.teamNative.postMessage({action:'restoreSessions',
+    sessions:JSON.stringify(sessions)});
+   setTimeout(()=>reject(new Error('timeout')),120000)})}
+ return{restored:0}}
+window.exportSessions=async()=>{
+ if(!confirm(t('sessionWarn')))return;
+ const pass=prompt(t('sessionPass'));if(pass==null)return;
+ if(pass.length<10)return alert(t('sessionPassShort'));
+ if(prompt(t('sessionPass2'))!==pass)return alert(t('sessionPassMismatch'));
+ alert(t('sessionCollecting'));
+ let sessions;
+ try{sessions=await collectSessionsNative()}catch(e){return alert(t('sessionNativeOnly'))}
+ const withCookies=(sessions||[]).filter(x=>x&&x.cookies&&x.cookies.length);
+ if(!withCookies.length)return alert(t('sessionNone'));
+ const payload=JSON.stringify({format:'muse-team-session-payload-v1',exportedAt:Date.now(),team:S,sessions:withCookies});
+ const salt=crypto.getRandomValues(new Uint8Array(16));
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const key=await sessionKey(pass,salt);
+ const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(payload));
+ const file=JSON.stringify({format:'muse-team-encrypted-v1',kdf:'PBKDF2-SHA256',iterations:310000,
+  salt:b64u(salt),iv:b64u(iv),ciphertext:b64u(ct)},null,2);
+ saveExportFile(file,'muse-team-data-sesi-terenkripsi.json');
+ alert(t('sessionExported')+withCookies.length+t('sessionAccounts'))};
 window.impData=async inp=>{const f=inp.files[0];if(!f)return;
- try{S=JSON.parse(await f.text());save();location.reload()}catch(e){alert(t('invalidFile'))}};
+ try{const obj=JSON.parse(await f.text());
+  if(obj&&obj.format=='muse-team-encrypted-v1'){
+   const pass=prompt(t('sessionPassImport'));if(pass==null)return;
+   let payload;
+   try{const key=await sessionKey(pass,ub64(obj.salt));
+    const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(obj.iv)},key,ub64(obj.ciphertext));
+    payload=JSON.parse(new TextDecoder().decode(pt))}
+   catch(e){return alert(t('sessionBadPass'))}
+   if(!payload||payload.format!='muse-team-session-payload-v1'||!payload.team)
+    return alert(t('invalidFile'));
+   S=payload.team;save();
+   let restored=0;
+   try{const r=await restoreSessionsNative(payload.sessions||[]);restored=(r&&r.restored)||0}catch(e){}
+   alert(t('sessionImported')+restored+t('sessionAccounts'));
+   location.reload();return}
+  S=obj;save();location.reload()}catch(e){alert(t('invalidFile'))}};
 window.applyTheme=()=>document.body.classList.toggle('light',S.settings.theme=='Terang');
 window.toggleTheme=()=>{S.settings.theme=S.settings.theme=='Terang'?'Gelap':'Terang';save();applyTheme()};
 

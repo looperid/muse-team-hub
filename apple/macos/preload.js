@@ -6,5 +6,7 @@ contextBridge.exposeInMainWorld('teamNative',{
  enqueueSend:(a,t,k)=>call('enqueue',a,t,k), scheduleSend:(i,e,a,t)=>call('schedule',i,e,a,t),
  cancelSchedule:i=>call('cancelSchedule',i), decide:(i,c)=>call('decide',i,c),
  startVpn:(c,t)=>call('startVpn',c,t), stopVpn:()=>call('stopVpn'), checkIp:()=>call('checkIp'),
- setAccountProxy:(a,p)=>call('proxy',a,p), setGlobalProxy:p=>call('globalProxy',p)});
+ setAccountProxy:(a,p)=>call('proxy',a,p), setGlobalProxy:p=>call('globalProxy',p),
+ collectSessions:j=>ipcRenderer.invoke('team:collectSessions',j),
+ restoreSessions:j=>ipcRenderer.invoke('team:restoreSessions',j)});
 ipcRenderer.on('team:event',(_e,json)=>{if(window.__nativeEvent)window.__nativeEvent(json)});

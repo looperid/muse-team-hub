@@ -1,6 +1,6 @@
 package id.nova.museteam
 // Penyimpanan state native v0.2.0 (adaptasi orisinal, tanpa heartbeat,
-// tanpa bridge publik, tanpa ekspor cookie). State disimpan sebagai berkas
+// tanpa bridge publik; cookie hanya lewat ekspor terenkripsi kata sandi). State disimpan sebagai berkas
 // JSON per item di filesDir/native-state/ karena tiap akun berjalan di
 // proses sendiri (:akun1..:akun30) — SharedPreferences tidak aman
 // multi-proses, berkas per item aman ditulis proses mana pun.

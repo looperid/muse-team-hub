@@ -50,6 +50,15 @@ Indonesian–English, full-height side menu.*
   menutup dialognya. Pola konteks multi-baris + progressbar; nilai
   lama yang sudah terbaca tidak ditimpa hasil kosong. Probe rutin
   tetap hanya membaca halaman, tidak mengklik apa pun.
+  v0.5.3: ekspor-impor sesi login terenkripsi kata sandi pengguna
+  (PBKDF2-SHA256 310.000 iterasi + AES-GCM): tombol Ekspor + sesi
+  login mengumpulkan cookie domain login semua akun berurutan,
+  mengenkripsinya bersama data tim, dan impor memulihkan cookie ke
+  panel/session tiap akun. Ekspor biasa tetap tanpa sesi. Berkas
+  terenkripsi setara kunci akun — kata sandi lemah/hilang tidak bisa
+  dipulihkan, cookie kedaluwarsa/dicabut server tetap bisa ditolak,
+  dan atribut cookie Android (HttpOnly/umur asli) tidak terbaca dari
+  CookieManager sehingga dipasang ulang Secure Path=/ umur panjang.
 - `windows/` — Electron, session partition per akun. Installer:
   Actions `windows.yml`.
 - `apple/macos/` — Electron macOS, dmg unsigned (Gatekeeper:

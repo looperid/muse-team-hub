@@ -4,7 +4,7 @@ package id.nova.museteam
 // tiap akun WebView data-directory suffix = id akun, cookie/storage
 // terisolasi. Login manual; kirim/keputusan hanya atas konfirmasi Nova di
 // UI; jadwal tidak pernah mengirim sendiri. Tanpa heartbeat/bridge publik/
-// ekspor cookie.
+// ekspor cookie hanya lewat ekspor terenkripsi kata sandi di UI.
 // Kontrak bridge:
 //   getNativeState(): String JSON {probes,downloads,decisions,queue,vpn,ip,...}
 //   wakeAll(idsJson), probeTokens(idsJson), enqueueSend(accountId,text,kind),
@@ -279,6 +279,124 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface
         fun getNativeState(): String = NativeStore.stateJson(this@MainActivity).toString()
+
+        /** Ekspor sesi: buka tiap panel akun berurutan (proses slotnya
+         *  sendiri) untuk membaca cookie domain login; hasil dikumpulkan
+         *  di NativeStore lalu diambil UI untuk dienkripsi kata sandi.
+         *  UI memanggil getSessionExport(requestId) sampai ready=true;
+         *  pengambilan menghapus salinan plaintext lokal. */
+        @JavascriptInterface
+        fun collectSessions(idsJson: String): String {
+            val ids = try {
+                val arr = JSONArray(idsJson)
+                (0 until arr.length()).map { SlotPool.canonical(arr.optString(it)) }
+                    .filter { it.isNotBlank() }.distinct()
+            } catch (e: Exception) { emptyList() }
+            val requestId = "ses-" + UUID.randomUUID().toString().take(12)
+            NativeStore.putSingleton(this@MainActivity, "sessionOp", JSONObject()
+                .put("requestId", requestId).put("kind", "export")
+                .put("total", ids.size).put("done", 0).put("ready", ids.isEmpty())
+                .put("ts", System.currentTimeMillis()))
+            runOnUiThread {
+                ids.forEachIndexed { index, accountId ->
+                    handler.postDelayed({
+                        openAccount(accountId, Bundle().apply {
+                            putString("sessionOp", "export")
+                            putString("sessionRequestId", requestId)
+                        })
+                        if (index == ids.size - 1) handler.postDelayed({
+                            val op = NativeStore.getSingleton(this@MainActivity, "sessionOp")
+                            if (op?.optString("requestId") == requestId) {
+                                op.put("ready", true).put("done", ids.size)
+                                NativeStore.putSingleton(this@MainActivity, "sessionOp", op)
+                            }
+                            emitNativeEvent("session")
+                        }, 2500)
+                    }, index * 3000L)
+                }
+            }
+            return JSONObject().put("requestId", requestId).put("total", ids.size).toString()
+        }
+
+        @JavascriptInterface
+        fun getSessionExport(requestId: String): String {
+            val op = NativeStore.getSingleton(this@MainActivity, "sessionOp")
+            if (op == null || op.optString("requestId") != requestId ||
+                op.optString("kind") != "export")
+                return JSONObject().put("ready", false).toString()
+            if (!op.optBoolean("ready"))
+                return JSONObject().put("ready", false).toString()
+            val accounts = JSONArray()
+            NativeStore.listItems(this@MainActivity, "session-export")
+                .filter { it.optString("requestId") == requestId }
+                .forEach { item ->
+                    accounts.put(JSONObject()
+                        .put("accountId", item.optString("accountId"))
+                        .put("cookies", item.optJSONArray("cookies") ?: JSONArray()))
+                    NativeStore.removeItem(this@MainActivity, "session-export",
+                        item.optString("id"))
+                }
+            NativeStore.removeItem(this@MainActivity, "meta", "sessionOp")
+            return JSONObject().put("ready", true).put("accounts", accounts).toString()
+        }
+
+        /** Impor sesi: cookie hasil dekripsi UI ditulis ke antrean
+         *  pemulihan per akun; panel akun (proses slotnya) memasangnya
+         *  ke CookieManager-nya lalu menghapus salinan plaintext. */
+        @JavascriptInterface
+        fun restoreSessions(sessionsJson: String): String {
+            val sessions = try { JSONArray(sessionsJson) } catch (e: Exception) { JSONArray() }
+            val requestId = "ses-" + UUID.randomUUID().toString().take(12)
+            val ids = mutableListOf<String>()
+            for (i in 0 until sessions.length()) {
+                val item = sessions.optJSONObject(i) ?: continue
+                val accountId = SlotPool.canonical(item.optString("accountId"))
+                if (accountId.isBlank()) continue
+                ids.add(accountId)
+                NativeStore.putItem(this@MainActivity, "session-restore", accountId,
+                    JSONObject().put("id", accountId).put("requestId", requestId)
+                        .put("accountId", accountId)
+                        .put("cookies", item.optJSONArray("cookies") ?: JSONArray())
+                        .put("ts", System.currentTimeMillis()))
+            }
+            NativeStore.putSingleton(this@MainActivity, "sessionOp", JSONObject()
+                .put("requestId", requestId).put("kind", "import")
+                .put("total", ids.size).put("done", 0).put("ready", ids.isEmpty())
+                .put("ts", System.currentTimeMillis()))
+            runOnUiThread {
+                ids.forEachIndexed { index, accountId ->
+                    handler.postDelayed({
+                        openAccount(accountId, Bundle().apply {
+                            putString("sessionOp", "import")
+                            putString("sessionRequestId", requestId)
+                        })
+                        if (index == ids.size - 1) handler.postDelayed({
+                            val op = NativeStore.getSingleton(this@MainActivity, "sessionOp")
+                            if (op?.optString("requestId") == requestId) {
+                                op.put("ready", true).put("done", ids.size)
+                                NativeStore.putSingleton(this@MainActivity, "sessionOp", op)
+                            }
+                            emitNativeEvent("session")
+                        }, 2500)
+                    }, index * 3000L)
+                }
+            }
+            return JSONObject().put("requestId", requestId)
+                .put("total", ids.size).toString()
+        }
+
+        @JavascriptInterface
+        fun getSessionRestore(requestId: String): String {
+            val op = NativeStore.getSingleton(this@MainActivity, "sessionOp")
+            if (op == null || op.optString("requestId") != requestId ||
+                op.optString("kind") != "import")
+                return JSONObject().put("ready", false).toString()
+            val ready = op.optBoolean("ready")
+            val restored = if (ready) op.optInt("total") else 0
+            if (ready) NativeStore.removeItem(this@MainActivity, "meta", "sessionOp")
+            return JSONObject().put("ready", ready)
+                .put("restored", restored).toString()
+        }
 
         /** Bangunkan semua akun: notifikasi per akun berjeda; ketuk membuka
          *  panel akun (probe berjalan saat panel dimuat). */

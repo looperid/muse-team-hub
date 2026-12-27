@@ -43,6 +43,7 @@ import androidx.webkit.ProxyConfig
 import androidx.webkit.ProxyController
 import androidx.webkit.WebViewFeature
 import androidx.webkit.WebSettingsCompat
+import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
 import java.util.concurrent.Executors
@@ -75,6 +76,86 @@ open class AccountActivity : ComponentActivity() {
         // akun v0.4.2). Ingat suffix yang sudah terpasang di proses ini.
         @Volatile private var suffixApplied: String? = null
         private const val MAX_TABS = 3 // utama + maks 2 popup login
+    }
+
+
+    // Domain login yang cookie-nya ikut ekspor sesi terenkripsi.
+    private val sessionDomains = listOf(
+        "muse.ai", "meta.com", "facebook.com", "google.com",
+        "googleusercontent.com")
+
+    /** Ekspor/impor cookie sesi di proses slot akun ini (satu-satunya
+     *  proses yang bisa melihat CookieManager akun ini). Dipanggil dari
+     *  UI lewat ekspor terenkripsi kata sandi; plaintext hanya singgah
+     *  di NativeStore lokal lalu dihapus setelah diambil/dipasang. */
+    private fun handleSessionOp(op: String?, requestId: String?): Boolean {
+        if (op.isNullOrBlank() || requestId.isNullOrBlank()) return false
+        try {
+            // WebView sementara memastikan CookieManager terinisialisasi
+            // dengan data-directory suffix akun ini.
+            val probeView = WebView(this)
+            val cm = CookieManager.getInstance()
+            cm.setAcceptCookie(true)
+            cm.setAcceptThirdPartyCookies(probeView, true)
+            if (op == "export") {
+                val cookies = JSONArray()
+                val seen = mutableSetOf<String>()
+                for (domain in sessionDomains) {
+                    val raw = cm.getCookie("https://$domain/") ?: continue
+                    for (pair in raw.split(";")) {
+                        val kv = pair.trim()
+                        val eq = kv.indexOf('=')
+                        if (eq <= 0) continue
+                        val name = kv.substring(0, eq).trim()
+                        val value = kv.substring(eq + 1).trim()
+                        if (name.isBlank() || value.isBlank()) continue
+                        if (!seen.add("$domain|$name")) continue
+                        cookies.put(JSONObject().put("name", name)
+                            .put("value", value).put("domain", domain)
+                            .put("path", "/").put("secure", true))
+                    }
+                }
+                NativeStore.putItem(this, "session-export",
+                    "$requestId-$accountId", JSONObject()
+                        .put("id", "$requestId-$accountId")
+                        .put("requestId", requestId)
+                        .put("accountId", accountId)
+                        .put("cookies", cookies)
+                        .put("ts", System.currentTimeMillis()))
+            } else if (op == "import") {
+                val item = NativeStore.getItem(this, "session-restore", accountId)
+                if (item != null && item.optString("requestId") == requestId) {
+                    val cookies = item.optJSONArray("cookies") ?: JSONArray()
+                    for (i in 0 until cookies.length()) {
+                        val c = cookies.optJSONObject(i) ?: continue
+                        val domain = c.optString("domain").lowercase()
+                            .removePrefix(".")
+                        if (sessionDomains.none { domain == it || domain.endsWith(".$it") })
+                            continue
+                        val name = c.optString("name").trim()
+                        val value = c.optString("value")
+                        if (name.isBlank() || value.isBlank()) continue
+                        val path = c.optString("path", "/").ifBlank { "/" }
+                        // Umur panjang agar sesi bertahan; server tetap
+                        // berhak menolak cookie kedaluwarsa/dicabut.
+                        cm.setCookie("https://$domain/",
+                            "$name=$value; Domain=.$domain; Path=$path; " +
+                            "Secure; Max-Age=31536000")
+                    }
+                    cm.flush()
+                    NativeStore.removeItem(this, "session-restore", accountId)
+                }
+            }
+            destroyWebView(probeView)
+        } catch (e: Exception) {
+            CrashLog.record(this, "panel-$accountId", "sessionOp-$op", e)
+        }
+        Toast.makeText(this,
+            if (op == "export") "Sesi $accountId terkumpul untuk ekspor terenkripsi"
+            else "Sesi $accountId dipulihkan dari impor terenkripsi",
+            Toast.LENGTH_SHORT).show()
+        finish()
+        return true
     }
 
     private fun flushCookies() {
@@ -634,6 +715,8 @@ open class AccountActivity : ComponentActivity() {
                 Toast.LENGTH_LONG).show()
             finish(); return
         }
+        if (handleSessionOp(intent.getStringExtra("sessionOp"),
+                intent.getStringExtra("sessionRequestId"))) return
         readDecisionExtra(intent)
         tokenProbePending = intent.getBooleanExtra("tokenProbe", false)
         if (tokenProbePending) armTokenProbeTimeout()
@@ -753,6 +836,8 @@ open class AccountActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (handleSessionOp(intent.getStringExtra("sessionOp"),
+                intent.getStringExtra("sessionRequestId"))) return
         readDecisionExtra(intent)
         tokenProbePending = intent.getBooleanExtra("tokenProbe", false)
         if (tokenProbePending) {
