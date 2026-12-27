@@ -13,14 +13,14 @@ jobs:
         env: {KS: "${{ secrets.MUSETEAM_KEYSTORE_B64 }}"}
         run: |
           if [ -z "$KS" ]; then echo "::error::Secret MUSETEAM_KEYSTORE_B64 kosong/tidak ada"; exit 1; fi
-          mkdir -p ~/.android
-          echo "$KS" | base64 -d > ~/.android/debug.keystore || { echo "::error::Secret bukan base64 valid"; exit 1; }
-          if ! keytool -list -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey > /dev/null 2>&1; then
+          mkdir -p android/keystore
+          echo "$KS" | base64 -d > android/keystore/debug.keystore || { echo "::error::Secret bukan base64 valid"; exit 1; }
+          if ! keytool -list -keystore android/keystore/debug.keystore -storepass android -alias androiddebugkey > /dev/null 2>&1; then
             echo "::error::Keystore dari secret tidak valid atau alias/password bukan androiddebugkey/android"
             exit 1
           fi
           echo "keystore tetap terverifikasi valid"
-          keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep -E "SHA256:|Owner:"
+          keytool -list -v -keystore android/keystore/debug.keystore -storepass android -alias androiddebugkey | grep -E "SHA256:|Owner:"
       - run: gradle -p android assembleDebug
       - name: Sidik jari sertifikat APK hasil build
         run: |
