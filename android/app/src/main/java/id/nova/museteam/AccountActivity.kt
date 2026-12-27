@@ -84,6 +84,18 @@ open class AccountActivity : ComponentActivity() {
         "muse.ai", "meta.com", "facebook.com", "google.com",
         "googleusercontent.com")
 
+    // v0.5.4 keamanan panel: hanya domain Muse/login resmi yang boleh
+    // dimuat di WebView akun dan memanggil bridge AndroidAccount.
+    private fun isTrustedHost(host: String?): Boolean {
+        val h = host?.lowercase() ?: return false
+        return sessionDomains.any { h == it || h.endsWith("." + it) }
+    }
+    @Volatile private var lastMainUrl: String? = null
+    private fun currentPageTrusted(): Boolean = try {
+        val u = lastMainUrl
+        u != null && isTrustedHost(Uri.parse(u).host)
+    } catch (_: Exception) { false }
+
     /** Ekspor/impor cookie sesi di proses slot akun ini (satu-satunya
      *  proses yang bisa melihat CookieManager akun ini). Dipanggil dari
      *  UI lewat ekspor terenkripsi kata sandi; plaintext hanya singgah
@@ -248,10 +260,15 @@ open class AccountActivity : ComponentActivity() {
         view.setDownloadListener { url, userAgent, contentDisposition, mimeType, contentLength ->
             try {
                 val name = URLUtil.guessFileName(url, contentDisposition, mimeType)
-                val req = DownloadManager.Request(Uri.parse(url))
+                val uri = Uri.parse(url)
+                val req = DownloadManager.Request(uri)
                     .setMimeType(mimeType)
                     .addRequestHeader("User-Agent", userAgent)
-                    .addRequestHeader("Cookie", CookieManager.getInstance().getCookie(url) ?: "")
+                // Cookie sesi hanya untuk host tepercaya lewat HTTPS.
+                if (uri.scheme == "https" && isTrustedHost(uri.host)) {
+                    req.addRequestHeader("Cookie",
+                        CookieManager.getInstance().getCookie(url) ?: "")
+                }
                     .setNotificationVisibility(
                         DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                     .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
@@ -267,7 +284,9 @@ open class AccountActivity : ComponentActivity() {
         override fun shouldOverrideUrlLoading(view: WebView?,
                                               request: WebResourceRequest?): Boolean {
             val uri = request?.url ?: return false
-            if (uri.scheme == "http" || uri.scheme == "https") return false
+            if ((uri.scheme == "https" && isTrustedHost(uri.host)) ||
+                uri.scheme == "about" || uri.scheme == "blob" ||
+                uri.scheme == "data") return false
             return try { startActivity(Intent(Intent.ACTION_VIEW, uri)); true }
             catch (e: Exception) { true }
         }
@@ -276,7 +295,7 @@ open class AccountActivity : ComponentActivity() {
                 statusText.text = "Memuat muse.ai…" }
         }
         override fun onPageFinished(view: WebView?, url: String?) {
-            if (isMain) { progressBar.visibility = View.GONE; statusText.text = "muse.ai" }
+            if (isMain) { lastMainUrl = url; progressBar.visibility = View.GONE; statusText.text = "muse.ai" }
             flushCookies()
             if (isMain && view != null && (url?.contains("muse.ai") == true)) {
                 mainLoaded = true
@@ -643,14 +662,17 @@ open class AccountActivity : ComponentActivity() {
     inner class AccountBridge {
         @JavascriptInterface
         fun onProbeResult(json: String) {
+            if (!currentPageTrusted()) return
             runOnUiThread { handleProbeResult(json) }
         }
         @JavascriptInterface
         fun onSendResult(queueId: String, ok: Boolean, detail: String) {
+            if (!currentPageTrusted()) return
             runOnUiThread { finishSend(queueId, ok, detail) }
         }
         @JavascriptInterface
         fun onDecideResult(decisionId: String, ok: Boolean, detail: String) {
+            if (!currentPageTrusted()) return
             runOnUiThread {
                 val item = NativeStore.getItem(this@AccountActivity, "decisions", decisionId)
                     ?: return@runOnUiThread
