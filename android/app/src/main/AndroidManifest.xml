@@ -9,7 +9,7 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
-    <application android:label="Muse Team" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:hardwareAccelerated="true">
+    <application android:label="Muse Team" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:hardwareAccelerated="true">
         <activity android:name=".MainActivity" android:launchMode="singleTop" android:configChanges="orientation|screenSize|keyboardHidden|uiMode|fontScale" android:exported="true">
             <intent-filter><action android:name="android.intent.action.MAIN"/>
             <category android:name="android.intent.category.LAUNCHER"/></intent-filter>

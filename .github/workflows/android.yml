@@ -9,10 +9,23 @@ jobs:
         with: {distribution: temurin, java-version: '17'}
       - uses: gradle/actions/setup-gradle@v4
         with: {gradle-version: '8.9'}
-      - name: Keystore tetap (bila secret ada)
+      - name: Keystore tetap (wajib valid, gagal keras bila tidak)
         env: {KS: "${{ secrets.MUSETEAM_KEYSTORE_B64 }}"}
         run: |
-          if [ -n "$KS" ]; then mkdir -p ~/.android; echo "$KS" | base64 -d > ~/.android/debug.keystore; echo "keystore tetap dipakai"; else echo "secret belum ada, debug keystore runner"; fi
+          if [ -z "$KS" ]; then echo "::error::Secret MUSETEAM_KEYSTORE_B64 kosong/tidak ada"; exit 1; fi
+          mkdir -p ~/.android
+          echo "$KS" | base64 -d > ~/.android/debug.keystore || { echo "::error::Secret bukan base64 valid"; exit 1; }
+          if ! keytool -list -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey > /dev/null 2>&1; then
+            echo "::error::Keystore dari secret tidak valid atau alias/password bukan androiddebugkey/android"
+            exit 1
+          fi
+          echo "keystore tetap terverifikasi valid"
+          keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep -E "SHA256:|Owner:"
       - run: gradle -p android assembleDebug
+      - name: Sidik jari sertifikat APK hasil build
+        run: |
+          APK=$(ls android/app/build/outputs/apk/debug/*.apk | head -1)
+          APKSIGNER=$(ls $ANDROID_HOME/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs "$APK" | grep -E "Signer #1 certificate (DN|SHA-256 digest)"
       - uses: actions/upload-artifact@v4
         with: {name: muse-team-android-debug, path: android/app/build/outputs/apk/debug/*.apk}

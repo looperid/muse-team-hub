@@ -1,6 +1,6 @@
 {
   "name": "muse-team-hub",
-  "version": "0.5.5",
+  "version": "0.5.6",
   "description": "Muse Team Hub - aplikasi tim multi-akun Nova-Winova",
   "main": "main.js",
   "scripts": {
@@ -18,7 +18,8 @@
     "files": [
       "main.js",
       "preload.js",
-      "web/index.html"
+      "web/index.html",
+      "icon.png"
     ],
     "win": {
       "target": "nsis"
@@ -27,6 +28,7 @@
       "target": "dmg",
       "identity": null,
       "category": "public.app-category.productivity"
-    }
+    },
+    "icon": "icon.png"
   }
 }
