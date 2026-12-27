@@ -1,4 +1,4 @@
-// Muse Team Hub Electron v0.5.3 — orisinal Nova-Winova.
+// Muse Team Hub Electron v0.5.5 — orisinal Nova-Winova.
 // Panel akun session partition persisten; probe/antrean/jadwal/keputusan
 // hanya berjalan atas tindakan pengguna di UI (kirim selalu konfirmasi UI).
 const {app,BrowserWindow,Menu,session,shell,dialog,ipcMain,Notification}=require('electron');
@@ -267,10 +267,14 @@ function openPopup(id,url){const ses=session.fromPartition('persist:'+id);config
  const p=new BrowserWindow({width:900,height:760,title:'Masuk / Sign in — '+id,
   webPreferences:{session:ses,contextIsolation:true,nodeIntegration:false,sandbox:true}});
  attachOpen(p,id);p.loadURL(url).catch(()=>errorPage(p,url));return p;}
-function attachOpen(win,accountId){win.webContents.setWindowOpenHandler(({url,frameName})=>{
+function guardNav(win){const check=(e,url)=>{if(url.startsWith('about:')||url.startsWith('blob:')||url.startsWith('data:'))return;
+  if(!OK_ORIGIN.test(url)){e.preventDefault();if(/^https?:\/\//.test(url))shell.openExternal(url);}};
+ win.webContents.on('will-navigate',check);win.webContents.on('will-redirect',check);}
+function attachOpen(win,accountId){if(accountId)guardNav(win);
+ win.webContents.setWindowOpenHandler(({url,frameName})=>{
  if(/^https:\/\/muse\.ai(\/|$)/.test(url)&&!accountId){const frag=url.split('#')[1]||'';
   openAccount(frameName&&frameName!=='_blank'?frameName:(frag.startsWith('akun-')?frag:'akun-utama'),url.split('#')[0]);}
- else if(accountId&&/^https?:\/\//.test(url))openPopup(accountId,url);
+ else if(accountId&&OK_ORIGIN.test(url))openPopup(accountId,url);
  else if(/^https?:\/\//.test(url))shell.openExternal(url);
  return{action:'deny'};});}
 const SEND_JS=text=>`(()=>{const el=document.querySelector('[contenteditable="true"],textarea');if(!el)return 'no-composer';
