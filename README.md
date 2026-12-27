@@ -33,7 +33,7 @@ Indonesian–English, full-height side menu.*
   tercentang) lewat antrean aman satu-satu setelah konfirmasi Nova,
   relay balasan antar-akun dengan batas ronde yang bisa diatur,
   commander pengoordinasi, status terkirim per akun di tiap pesan.
-  v0.4.6: laporan token semua akun di Beranda + Monitor (sisa
+  v0.4.9: laporan token semua akun di Beranda + Monitor (sisa
   mingguan gratis, sisa redeem/tambahan, tanggal reset mingguan bila
   terbaca di halaman akun, waktu probe terakhir). Probe token semua
   berjalan berurutan satu panel pada satu waktu (Android panel menutup
