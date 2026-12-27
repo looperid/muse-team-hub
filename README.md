@@ -33,7 +33,7 @@ Indonesian–English, full-height side menu.*
   tercentang) lewat antrean aman satu-satu setelah konfirmasi Nova,
   relay balasan antar-akun dengan batas ronde yang bisa diatur,
   commander pengoordinasi, status terkirim per akun di tiap pesan.
-  v0.4.9: laporan token semua akun di Beranda + Monitor (sisa
+  v0.4.6–v0.4.9: laporan token semua akun di Beranda + Monitor (sisa
   mingguan gratis, sisa redeem/tambahan, tanggal reset mingguan bila
   terbaca di halaman akun, waktu probe terakhir). Probe token semua
   berjalan berurutan satu panel pada satu waktu (Android panel menutup
@@ -42,6 +42,14 @@ Indonesian–English, full-height side menu.*
   lagi. Tombol Tanya semua via Ruang Obrolan mengisi pertanyaan token
   ke semua akun untuk dikirim setelah konfirmasi Nova. iOS: probe
   native belum didukung, hasil terakhir/manual + tanya semua tetap ada.
+  v0.5.0: perbaikan probe token — angka token tidak tampil di halaman
+  chat (penyebab "belum terbaca" di hampir semua akun), jadi probe
+  eksplisit kini membuka Settings → General → Usage di panel akun,
+  membaca token mingguan + token tambahan/redeem (% atau jumlah) +
+  tanggal/jam reset (termasuk format "Resets Thu 9:00 AM"), lalu
+  menutup dialognya. Pola konteks multi-baris + progressbar; nilai
+  lama yang sudah terbaca tidak ditimpa hasil kosong. Probe rutin
+  tetap hanya membaca halaman, tidak mengklik apa pun.
 - `windows/` — Electron, session partition per akun. Installer:
   Actions `windows.yml`.
 - `apple/macos/` — Electron macOS, dmg unsigned (Gatekeeper:

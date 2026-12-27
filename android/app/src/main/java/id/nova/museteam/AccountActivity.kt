@@ -66,6 +66,7 @@ open class AccountActivity : ComponentActivity() {
     private var pendingPermission: PermissionRequest? = null
     @Volatile private var destroyed = false
     private var tokenProbePending = false
+    private var pendingProbeDone: (() -> Unit)? = null
 
     companion object {
         // setDataDirectorySuffix hanya boleh sekali per proses; proses slot
@@ -200,7 +201,7 @@ open class AccountActivity : ComponentActivity() {
                 mainLoaded = true
                 // SPA butuh waktu render; probe + proses antrean sesudahnya.
                 handler.postDelayed({
-                    if (tokenProbePending) probe(view) { finishTokenProbe() }
+                    if (tokenProbePending) probe(view, deep = true) { finishTokenProbe() }
                     else probe(view)
                     processQueue(); processDecision() }, 2500)
             }
@@ -382,32 +383,54 @@ open class AccountActivity : ComponentActivity() {
     private fun armTokenProbeTimeout() {
         // Panel gagal muat/renderer mati: jangan tahan antrean probe
         // berurutan di MainActivity; tutup panel sesudah batas aman.
-        handler.postDelayed({ finishTokenProbe() }, 14000)
+        handler.postDelayed({ finishTokenProbe() }, 28000)
     }
 
-    private fun probe(view: WebView, onDone: (() -> Unit)? = null) {
-        safeEvaluate(view, PageScripts.PROBE_JS) { raw ->
-            try {
-                val jsonText = JSONTokener(raw ?: "null").nextValue() as? String
-                if (jsonText != null) {
-                val result = JSONObject(jsonText)
-                if (!result.has("error")) {
+    private fun probe(view: WebView, deep: Boolean = false,
+                      onDone: (() -> Unit)? = null) {
+        // Hasil datang asinkron via AndroidAccount.onProbeResult karena
+        // probe deep membuka dialog Usage dan menunggu render-nya.
+        var finished = false
+        val finishOnce = {
+            if (!finished) { finished = true; pendingProbeDone = null; onDone?.invoke() }
+        }
+        pendingProbeDone = finishOnce
+        handler.postDelayed({ finishOnce() }, if (deep) 20000 else 8000)
+        safeEvaluate(view, PageScripts.probeJs(deep))
+    }
+
+    private fun handleProbeResult(jsonText: String) {
+        try {
+            val result = JSONObject(jsonText)
+            if (!result.has("error")) {
                 val ts = System.currentTimeMillis()
+                val old = NativeStore.getItem(this, "probes", accountId)
+                // Nilai lama yang sudah terbaca tidak ditimpa null oleh
+                // probe halaman chat yang memang tidak menampilkan token.
+                fun keepNum(key: String): Any =
+                    if (!result.isNull(key)) result.optDouble(key)
+                    else if (old != null && !old.isNull(key)) old.optDouble(key)
+                    else JSONObject.NULL
+                fun keepText(key: String): String =
+                    result.optString(key, "").ifBlank { old?.optString(key, "") ?: "" }
                 NativeStore.putItem(this, "probes", accountId, JSONObject()
                     .put("accountId", accountId)
                     .put("loggedIn", if (result.isNull("loggedIn")) JSONObject.NULL
                         else result.optBoolean("loggedIn"))
-                    .put("quotaPct", if (result.isNull("quotaPct")) JSONObject.NULL
-                        else result.optDouble("quotaPct"))
-                    .put("quotaText", result.optString("quotaText", "belum terbaca"))
-                    .put("weeklyPct", if (result.isNull("weeklyPct")) JSONObject.NULL else result.optDouble("weeklyPct"))
-                    .put("weeklyText", result.optString("weeklyText", ""))
-                    .put("redeemPct", if (result.isNull("redeemPct")) JSONObject.NULL else result.optDouble("redeemPct"))
-                    .put("redeemText", result.optString("redeemText", ""))
-                    .put("weeklyResetText", result.optString("weeklyResetText", ""))
-                    .put("weeklyResetAt", if (result.isNull("weeklyResetAt")) JSONObject.NULL else result.optLong("weeklyResetAt"))
-                    .put("avatar", result.optString("avatar", ""))
-                    .put("plan", result.optString("plan", ""))
+                    .put("quotaPct", keepNum("quotaPct"))
+                    .put("quotaText", keepText("quotaText").ifBlank { "belum terbaca" })
+                    .put("weeklyPct", keepNum("weeklyPct"))
+                    .put("weeklyText", keepText("weeklyText"))
+                    .put("redeemPct", keepNum("redeemPct"))
+                    .put("redeemText", keepText("redeemText"))
+                    .put("weeklyResetText", keepText("weeklyResetText"))
+                    .put("weeklyResetAt",
+                        if (!result.isNull("weeklyResetAt")) result.optLong("weeklyResetAt")
+                        else if (old != null && !old.isNull("weeklyResetAt"))
+                            old.optLong("weeklyResetAt")
+                        else JSONObject.NULL)
+                    .put("avatar", keepText("avatar"))
+                    .put("plan", keepText("plan"))
                     .put("ts", ts))
                 val found = result.optJSONArray("decisions")
                 if (found != null) for (i in 0 until found.length()) {
@@ -415,7 +438,6 @@ open class AccountActivity : ComponentActivity() {
                     if (text.isBlank()) continue
                     val id = "dec-" + (accountId + "|" + text).hashCode()
                         .toString().replace("-", "m")
-                    // Kartu yang sama tidak menimpa status keputusan lama.
                     if (NativeStore.getItem(this, "decisions", id) == null) {
                         NativeStore.putItem(this, "decisions", id, JSONObject()
                             .put("id", id).put("accountId", accountId)
@@ -426,11 +448,9 @@ open class AccountActivity : ComponentActivity() {
                             text.take(160), null)
                     }
                 }
-                }
-                }
-            } catch (e: Exception) { /* probe gagal: state lama tetap, ts jujur */ }
-            onDone?.invoke()
-        }
+            }
+        } catch (e: Exception) { /* probe gagal: state lama tetap */ }
+        pendingProbeDone?.invoke()
     }
 
     // ---------- antrean kirim terverifikasi ----------
@@ -540,6 +560,10 @@ open class AccountActivity : ComponentActivity() {
     }
 
     inner class AccountBridge {
+        @JavascriptInterface
+        fun onProbeResult(json: String) {
+            runOnUiThread { handleProbeResult(json) }
+        }
         @JavascriptInterface
         fun onSendResult(queueId: String, ok: Boolean, detail: String) {
             runOnUiThread { finishSend(queueId, ok, detail) }
@@ -734,7 +758,7 @@ open class AccountActivity : ComponentActivity() {
         if (tokenProbePending) {
             armTokenProbeTimeout()
             if (mainLoaded) handler.postDelayed({
-                tabs.firstOrNull()?.let { probe(it.webView) { finishTokenProbe() } }
+                tabs.firstOrNull()?.let { probe(it.webView, deep = true) { finishTokenProbe() } }
             }, 1500)
         }
         handler.postDelayed({ processQueue(); processDecision() }, 800)

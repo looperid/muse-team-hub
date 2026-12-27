@@ -204,9 +204,149 @@ object OriginPolicy {
  *  Probe + deteksi kartu keputusan hanya MEMBACA DOM; kirim/keputusan
  *  hanya berjalan atas perintah eksplisit dari UI setelah konfirmasi Nova. */
 object PageScripts {
-    // Baca status login/kuota/avatar/plan + kartu keputusan. Tanpa kirim pesan.
-    val PROBE_JS = """
-(function(){
+    // Baca status login/kuota/avatar/plan + kartu keputusan. Tanpa kirim
+    // pesan. deep=true (probe token eksplisit): buka Settings -> General
+    // -> Usage karena angka token tidak tampil di halaman chat (penyebab
+    // "belum terbaca" di semua akun kecuali yang chat-nya menyebut kuota),
+    // baca dialognya, lalu tutup lagi. Hasil dikirim via
+    // AndroidAccount.onProbeResult (evaluateJavascript tidak menunggu
+    // Promise). Probe rutin deep=false: baca halaman apa adanya.
+    fun probeJs(deep: Boolean): String = """
+(async function(){
+  var DEEP = __DEEP__;
+  function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
+  function txt(el){return ((el&&(el.innerText||el.textContent))||'').trim();}
+  var monthMap={jan:0,januari:0,january:0,feb:1,februari:1,february:1,mar:2,maret:2,march:2,apr:3,april:3,mei:4,may:4,jun:5,juni:5,june:5,jul:6,juli:6,july:6,agu:7,ags:7,agustus:7,aug:7,august:7,sep:8,september:8,okt:9,oktober:9,oct:9,october:9,nov:10,november:10,des:11,desember:11,dec:11,december:11};
+  var dayMap={sun:0,sunday:0,minggu:0,mon:1,monday:1,senin:1,tue:2,tues:2,tuesday:2,selasa:2,wed:3,wednesday:3,rabu:3,thu:4,thur:4,thurs:4,thursday:4,kamis:4,fri:5,friday:5,jumat:5,sat:6,saturday:6,sabtu:6};
+  function resetEpoch(text){
+    var now=new Date(),low=text.toLowerCase(),m;
+    var timeM=low.match(/(\d{1,2})[:.](\d{2})\s*(am|pm|wib|wita|wit)?/);
+    var hh=timeM?parseInt(timeM[1],10):0,mm=timeM?parseInt(timeM[2],10):0;
+    if(timeM&&timeM[3]==='pm'&&hh<12)hh+=12;
+    if(timeM&&timeM[3]==='am'&&hh===12)hh=0;
+    function mk(y,mo,d){var dt=new Date(y||now.getFullYear(),mo,d,hh,mm,0,0);
+      if(!y&&dt.getTime()<now.getTime()-86400000)dt.setFullYear(now.getFullYear()+1);
+      return dt.getTime();}
+    if(m=low.match(/(20\d{2})-(\d{1,2})-(\d{1,2})/))return mk(+m[1],+m[2]-1,+m[3]);
+    if((m=low.match(/(\d{1,2})\s+([a-z]+)\s+(20\d{2})/))&&monthMap[m[2]]!=null)return mk(+m[3],monthMap[m[2]],+m[1]);
+    if((m=low.match(/([a-z]+)\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(20\d{2})/))&&monthMap[m[1]]!=null)return mk(+m[3],monthMap[m[1]],+m[2]);
+    if((m=low.match(/(\d{1,2})\s+([a-z]+)(?!\s+20\d{2})/))&&monthMap[m[2]]!=null)return mk(0,monthMap[m[2]],+m[1]);
+    if((m=low.match(/([a-z]+)\s+(\d{1,2})(?:st|nd|rd|th)?(?!\s*,?\s*20\d{2})/))&&monthMap[m[1]]!=null)return mk(0,monthMap[m[1]],+m[2]);
+    if(m=low.match(/(\d{1,2})[\/](\d{1,2})(?:[\/](20\d{2}))?/))return mk(m[3]?+m[3]:0,+m[2]-1,+m[1]);
+    var dm=low.match(/\b(sun|mon|tue|tues|wed|thu|thur|thurs|fri|sat|sunday|monday|tuesday|wednesday|thursday|friday|saturday|minggu|senin|selasa|rabu|kamis|jumat|sabtu)\b/);
+    if(dm&&dayMap[dm[1]]!=null){var dt2=new Date(now.getFullYear(),now.getMonth(),now.getDate(),hh,mm,0,0);
+      var add=(dayMap[dm[1]]-now.getDay()+7)%7;
+      if(add===0&&dt2.getTime()<=now.getTime())add=7;
+      dt2.setDate(dt2.getDate()+add);return dt2.getTime();}
+    if((m=low.match(/(?:in|dalam)\s+(\d+)\s*(days?|hari)/))||(m=low.match(/(\d+)\s*(days?|hari)\s*(?:left|lagi|remaining)/)))
+      return now.getTime()+parseInt(m[1],10)*86400000;
+    if((m=low.match(/(?:in|dalam)\s+(\d+)\s*(hours?|jam)/))||(m=low.match(/(\d+)\s*(hours?|jam)\s*(?:left|lagi|remaining)/)))
+      return now.getTime()+parseInt(m[1],10)*3600000;
+    if(/tomorrow|besok/.test(low))return new Date(now.getFullYear(),now.getMonth(),now.getDate()+1,hh,mm).getTime();
+    return null;}
+  function pctIn(ctx){
+    var re=/(\d{1,3}(?:[.,]\d+)?)\s*%/g,m,best=null;
+    while((m=re.exec(ctx))!==null){
+      var v=parseFloat(m[1].replace(',','.'));
+      if(v<0||v>100)continue;
+      var around=ctx.slice(Math.max(0,m.index-40),m.index+m[0].length+40).toLowerCase();
+      var used=v;
+      if(/remaining|sisa|left|tersisa/.test(around)&&!/used|terpakai|pemakaian/.test(around))used=100-v;
+      if(best==null)best=Math.round(used*10)/10;
+    }
+    return best;}
+  function parseUsage(text){
+    var out={weeklyPct:null,weeklyText:'',redeemPct:null,redeemText:'',
+      weeklyResetText:'',weeklyResetAt:null};
+    if(!text)return out;
+    var lines=text.split('\n').map(function(s){return s.trim();})
+      .filter(function(s){return s.length>0;});
+    function ctx(i){return lines.slice(Math.max(0,i-1),Math.min(lines.length,i+3)).join(' ');}
+    var weeklyRe=/weekly\s*limit|batas\s*mingguan|token\s*mingguan|weekly|mingguan/i;
+    var redeemRe=/additional\s*tokens?|token\s*tambahan|redeem|bonus|kredit|credit|top[\s-]?up/i;
+    var i,c;
+    for(i=0;i<lines.length&&out.weeklyPct==null;i++){
+      if(!weeklyRe.test(lines[i]))continue;
+      c=ctx(i);var v=pctIn(c);
+      if(v!=null){out.weeklyPct=v;out.weeklyText=c.replace(/\s+/g,' ').slice(0,160);}}
+    for(i=0;i<lines.length&&out.redeemPct==null;i++){
+      if(!redeemRe.test(lines[i]))continue;
+      c=ctx(i);var v2=pctIn(c);
+      if(v2!=null){out.redeemPct=v2;out.redeemText=c.replace(/\s+/g,' ').slice(0,160);}
+      else if(!out.redeemText&&/\d/.test(c)&&!/redeem\s*(invite|code)|kode/i.test(c))
+        out.redeemText=c.replace(/\s+/g,' ').slice(0,160);}
+    for(i=0;i<lines.length;i++){
+      c=ctx(i);
+      if(!/resets?\b|renews?\b|renewal|refresh(?:es)?\b|diperbarui|mulai lagi/i.test(c))continue;
+      if(!/weekly|mingguan|limit|token|usage|kuota|quota/i.test(c))continue;
+      out.weeklyResetText=c.replace(/\s+/g,' ').slice(0,180);
+      out.weeklyResetAt=resetEpoch(c);
+      if(out.weeklyResetAt!=null)break;}
+    return out;}
+  function parseBars(){
+    var out={weeklyPct:null,redeemPct:null};
+    try{
+      var bars=document.querySelectorAll('[role="progressbar"]');
+      for(var i=0;i<bars.length;i++){
+        var now=bars[i].getAttribute('aria-valuenow');
+        if(now==null)continue;
+        var v=parseFloat(now);if(isNaN(v)||v<0||v>100)continue;
+        var el=bars[i],label='';
+        for(var up=0;up<5&&el;up++){label=txt(el);if(label.length>12)break;el=el.parentElement;}
+        if(out.weeklyPct==null&&/weekly|mingguan/i.test(label))out.weeklyPct=v;
+        else if(out.redeemPct==null&&/additional|tambahan|redeem|bonus|credit|kredit/i.test(label))out.redeemPct=v;
+      }
+    }catch(e){}
+    return out;}
+  function merge(dst,src,prefer){
+    ['weeklyPct','redeemPct','weeklyResetAt'].forEach(function(k){
+      if(src[k]!=null&&(prefer||dst[k]==null))dst[k]=src[k];});
+    ['weeklyText','redeemText','weeklyResetText'].forEach(function(k){
+      if(src[k]&&(prefer||!dst[k]))dst[k]=src[k];});
+    return dst;}
+  function clickables(){
+    return Array.prototype.slice.call(document.querySelectorAll(
+      'button,a,[role="button"],[role="menuitem"],[role="tab"],[aria-label]'));}
+  function labelOf(el){
+    return ((el.getAttribute&&el.getAttribute('aria-label'))||txt(el)||
+      (el.getAttribute&&el.getAttribute('title'))||'').trim();}
+  function findClick(re,exactRe){
+    var els=clickables(),fallback=null;
+    for(var i=0;i<els.length;i++){
+      var l=labelOf(els[i]);if(!l||l.length>60)continue;
+      if(exactRe&&exactRe.test(l))return els[i];
+      if(!fallback&&re.test(l))fallback=els[i];}
+    return fallback;}
+  function usageVisible(){
+    var t=document.body?document.body.innerText:'';
+    return /weekly\s*limit|batas\s*mingguan|additional\s*tokens?|token\s*tambahan/i.test(t);}
+  var opened=false;
+  async function openUsage(){
+    if(usageVisible())return true;
+    var settings=findClick(/settings|pengaturan/i,/^(settings|pengaturan)$/i);
+    if(!settings){
+      var menu=findClick(/^(menu|profile|profil|account|akun)$/i,null);
+      if(menu){menu.click();opened=true;await sleep(900);
+        settings=findClick(/settings|pengaturan/i,/^(settings|pengaturan)$/i);}}
+    if(!settings)return false;
+    settings.click();opened=true;
+    for(var i=0;i<10;i++){
+      await sleep(700);
+      if(usageVisible())return true;
+      var usage=findClick(/^usage$|^penggunaan$/i,/^(usage|penggunaan)$/i);
+      if(usage){usage.click();continue;}
+      var general=findClick(/^general$|^umum$/i,/^(general|umum)$/i);
+      if(general)general.click();
+    }
+    return usageVisible();}
+  function closeUsage(){
+    if(!opened)return;
+    try{
+      var close=findClick(/^(close|tutup|done|selesai)$/i,/^(close|tutup)$/i);
+      if(close)close.click();
+      document.dispatchEvent(new KeyboardEvent('keydown',
+        {key:'Escape',code:'Escape',keyCode:27,bubbles:true}));
+    }catch(e){}}
   try{
     var url=location.href;
     var bodyText=(document.body?document.body.innerText:'')||'';
@@ -229,51 +369,30 @@ object PageScripts {
       var r=im2.getBoundingClientRect();
       if(im2.src&&im2.src.indexOf('http')===0&&r.width>=20&&r.width<=64&&
          Math.abs(r.width-r.height)<8&&r.top<160){avatar=im2.src;break;}}}
-    var quotaPct=null,quotaText='belum terbaca';
-    var weeklyPct=null,weeklyText='',redeemPct=null,redeemText='';
-    var lines=bodyText.split('\n');
-    function pctOf(line){var m=line.match(/(\d{1,3}(?:[.,]\d+)?)\s*%/);
-      if(!m)return null;var v=parseFloat(m[1].replace(',','.'));
-      // "sisa/remaining X%" -> pemakaian = 100-X
-      if(/sisa|remaining|left/i.test(line)&&!/terpakai|used/i.test(line))v=100-v;
-      return Math.max(0,Math.min(100,v));}
-    for(var k=0;k<lines.length;k++){var line=lines[k];var v=pctOf(line);
-      if(v==null)continue;
-      if(weeklyPct==null&&/mingguan|weekly|free|gratis/i.test(line)){weeklyPct=v;weeklyText=line.trim().slice(0,120);}
-      else if(redeemPct==null&&/redeem|kredit|credit|bonus|top.?up/i.test(line)){redeemPct=v;redeemText=line.trim().slice(0,120);}
-      else if(quotaPct==null&&/usage|quota|kuota|limit|used|terpakai|token/i.test(line)){quotaPct=v;quotaText=line.trim().slice(0,120);}}
-    if(quotaPct==null&&weeklyPct!=null){quotaPct=weeklyPct;quotaText=weeklyText;}
-    var weeklyResetText='',weeklyResetAt=null;
-    var monthMap={jan:0,januari:0,january:0,feb:1,februari:1,february:1,mar:2,maret:2,march:2,apr:3,april:3,mei:4,may:4,jun:5,juni:5,june:5,jul:6,juli:6,july:6,agu:7,ags:7,agustus:7,aug:7,august:7,sep:8,september:8,okt:9,oktober:9,oct:9,october:9,nov:10,november:10,des:11,desember:11,dec:11,december:11};
-    function resetEpoch(text){
-      var now=new Date(),low=text.toLowerCase(),m;
-      var timeM=low.match(/(\d{1,2})[:.](\d{2})\s*(am|pm|wib|wita|wit)?/);
-      var hh=timeM?parseInt(timeM[1],10):0,mm=timeM?parseInt(timeM[2],10):0;
-      if(timeM&&timeM[3]==='pm'&&hh<12)hh+=12;
-      if(timeM&&timeM[3]==='am'&&hh===12)hh=0;
-      function mk(y,mo,d){var dt=new Date(y,mo,d,hh,mm,0,0);
-        if(!y||y<2000){dt.setFullYear(now.getFullYear());
-          if(dt.getTime()<now.getTime()-86400000)dt.setFullYear(now.getFullYear()+1);}
-        return dt.getTime();}
-      if(m=low.match(/(20\d{2})-(\d{1,2})-(\d{1,2})/))return mk(+m[1],+m[2]-1,+m[3]);
-      if(m=low.match(/(\d{1,2})\s+([a-z]+)\s+(20\d{2})/)&&monthMap[m[2]]!=null)return mk(+m[3],monthMap[m[2]],+m[1]);
-      if(m=low.match(/([a-z]+)\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(20\d{2})/)&&monthMap[m[1]]!=null)return mk(+m[3],monthMap[m[1]],+m[2]);
-      if(m=low.match(/(\d{1,2})[\/](\d{1,2})(?:[\/](20\d{2}))?/))return mk(m[3]?+m[3]:0,+m[2]-1,+m[1]);
-      if(m=low.match(/(\d{1,2})\s+([a-z]+)(?!\s+20\d{2})/)&&monthMap[m[2]]!=null)return mk(0,monthMap[m[2]],+m[1]);
-      if(m=low.match(/(?:in|dalam)\s+(\d+)\s*(days?|hari)/)||low.match(/(\d+)\s*(days?|hari)\s*(?:left|lagi|remaining)/))
-        return now.getTime()+parseInt(m[1],10)*86400000;
-      if(m=low.match(/(?:in|dalam)\s+(\d+)\s*(hours?|jam)/)||low.match(/(\d+)\s*(hours?|jam)\s*(?:left|lagi|remaining)/))
-        return now.getTime()+parseInt(m[1],10)*3600000;
-      if(/tomorrow|besok/.test(low)){var t=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1,hh,mm);return t.getTime();}
-      return null;}
-    for(var r=0;r<lines.length;r++){
-      var ctx=((lines[r-1]||'')+' '+(lines[r]||'')+' '+(lines[r+1]||'')).trim();
-      if(!/reset|renews?|renewal|refresh(?:es)?|diperbarui|berakhir|mulai lagi/i.test(ctx))continue;
-      if(!/mingguan|weekly|free|gratis|token|limit|kuota|quota|usage/i.test(ctx))continue;
-      weeklyResetText=ctx.replace(/\s+/g,' ').slice(0,180);
-      weeklyResetAt=resetEpoch(ctx);
-      break;}
-
+    var usage=parseUsage(bodyText);
+    merge(usage,parseBars(),false);
+    // Angka token TIDAK tampil di halaman chat; sumbernya dialog
+    // Settings -> General -> Usage. Probe eksplisit (tombol Probe token
+    // semua) membuka dialog itu, membaca, lalu menutupnya lagi.
+    // Probe rutin hanya membaca halaman apa adanya (tidak mengklik).
+    if(DEEP&&loggedIn!==false&&(usage.weeklyPct==null||usage.redeemPct==null||!usage.weeklyResetText)){
+      var ok=false;
+      try{ok=await openUsage();}catch(e){}
+      if(ok){
+        for(var w=0;w<8;w++){
+          var dlg=document.querySelector('[role="dialog"]');
+          var dlgText=dlg?txt(dlg):(document.body?document.body.innerText:'');
+          var du=parseUsage(dlgText);
+          merge(du,parseBars(),false);
+          if(du.weeklyPct!=null||du.redeemPct!=null||du.redeemText){
+            merge(usage,du,true);break;}
+          await sleep(700);
+        }
+      }
+      closeUsage();
+    }
+    var quotaPct=usage.weeklyPct;
+    var quotaText=usage.weeklyText||'belum terbaca';
     var plan='';
     var shortEls=Array.prototype.slice.call(document.querySelectorAll('span,div,p'));
     for(var p=0;p<shortEls.length&&!plan;p++){var t2=(shortEls[p].innerText||'').trim();
@@ -288,11 +407,22 @@ object PageScripts {
           if(ct.length>20&&ct.length<=600)break;}
         var text=((card.innerText||'').trim().replace(/\s+/g,' ')).slice(0,400);
         if(text&&!seen[text]){seen[text]=1;decisions.push({text:text});}}});
-    return JSON.stringify({loggedIn:loggedIn,quotaPct:quotaPct,quotaText:quotaText,weeklyPct:weeklyPct,weeklyText:weeklyText,redeemPct:redeemPct,redeemText:redeemText,weeklyResetText:weeklyResetText,weeklyResetAt:weeklyResetAt,
+    var result=JSON.stringify({loggedIn:loggedIn,quotaPct:quotaPct,quotaText:quotaText,
+      weeklyPct:usage.weeklyPct,weeklyText:usage.weeklyText,
+      redeemPct:usage.redeemPct,redeemText:usage.redeemText,
+      weeklyResetText:usage.weeklyResetText,weeklyResetAt:usage.weeklyResetAt,
       avatar:avatar,plan:plan,url:url,decisions:decisions});
-  }catch(e){return JSON.stringify({error:String(e)});}
+    try{if(window.AndroidAccount&&AndroidAccount.onProbeResult)
+      AndroidAccount.onProbeResult(result);}catch(e){}
+    return result;
+  }catch(e){
+    var err=JSON.stringify({error:String(e)});
+    try{if(window.AndroidAccount&&AndroidAccount.onProbeResult)
+      AndroidAccount.onProbeResult(err);}catch(e2){}
+    return err;}
 })()
 """.trimIndent()
+        .replace("__DEEP__", if (deep) "true" else "false")
 
     // Isi composer bertahap (payload transfer skill bisa 60rb char:
     // insertText sekali jalan + innerText.split berulang membebani

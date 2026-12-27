@@ -348,9 +348,10 @@ class MainActivity : ComponentActivity() {
                     emitNativeEvent("tokenProbe")
                     openAccount(accountId, Bundle().apply {
                         putBoolean("tokenProbe", true) })
-                    // Panel probe menutup sendiri <=14 dtk; akun berikut
+                    // Panel probe menutup sendiri <=28 dtk (termasuk
+                    // membuka Settings -> General -> Usage); akun berikut
                     // hanya dibuka sesudah jeda ini (satu-satu, aman).
-                    handler.postDelayed({ step(index + 1) }, 15000)
+                    handler.postDelayed({ step(index + 1) }, 30000)
                 }
                 step(0)
             }
