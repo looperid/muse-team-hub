@@ -42,7 +42,7 @@ Indonesian–English, full-height side menu.*
   lagi. Tombol Tanya semua via Ruang Obrolan mengisi pertanyaan token
   ke semua akun untuk dikirim setelah konfirmasi Nova. iOS: probe
   native belum didukung, hasil terakhir/manual + tanya semua tetap ada.
-  v0.5.1: perbaikan probe token — angka token tidak tampil di halaman
+  v0.5.2: perbaikan probe token — angka token tidak tampil di halaman
   chat (penyebab "belum terbaca" di hampir semua akun), jadi probe
   eksplisit kini membuka Settings → General → Usage di panel akun,
   membaca token mingguan + token tambahan/redeem (% atau jumlah) +
