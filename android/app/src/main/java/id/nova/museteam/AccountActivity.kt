@@ -264,14 +264,14 @@ open class AccountActivity : ComponentActivity() {
                 val req = DownloadManager.Request(uri)
                     .setMimeType(mimeType)
                     .addRequestHeader("User-Agent", userAgent)
+                    .setNotificationVisibility(
+                        DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
                 // Cookie sesi hanya untuk host tepercaya lewat HTTPS.
                 if (uri.scheme == "https" && isTrustedHost(uri.host)) {
                     req.addRequestHeader("Cookie",
                         CookieManager.getInstance().getCookie(url) ?: "")
                 }
-                    .setNotificationVisibility(
-                        DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                    .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
                 (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(req)
                 NativeStore.logDownload(this, name, accountId, contentLength)
             } catch (e: Exception) {
