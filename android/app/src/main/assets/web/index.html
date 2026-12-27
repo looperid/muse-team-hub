@@ -67,6 +67,21 @@ dialog::backdrop{background:rgba(0,0,0,.55)}pre{white-space:pre-wrap}
 .bubmeta{font-size:11px;color:var(--mut);margin-bottom:3px}.bubrow.own .bubmeta{color:#d7f5ee;text-align:right}
 .chatcomp{padding:12px 14px;border-top:1px solid var(--line);background:var(--card);position:sticky;bottom:0}
 .chatcomp textarea{width:100%;resize:vertical}.chatempty{text-align:center;color:var(--mut);padding:36px 10px}
+
+.skillTop{display:flex;align-items:flex-start;gap:8px}.skillBadges{display:flex;gap:5px;flex-wrap:wrap;flex:1;min-width:0}.skillName{font-size:17px;margin-top:8px;overflow-wrap:anywhere}.skillDesc{margin:5px 0 11px}.skillInstalled{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.skillInstalled>b{color:var(--accD)}body:not(.light) .skillInstalled>b{color:#5eead4}
+.avatarStack{display:inline-flex;align-items:center;padding-left:8px}.avatarStack>span{display:inline-flex}.avatarStack .ava{width:32px;height:32px;margin:0 0 0 -8px;border:2px solid var(--card);font-size:13px}.avatarStack .more{background:var(--soft);color:var(--tx)}
+.skillTransferStatus{margin-top:9px}.skillActions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:11px}.skillActions .sub{flex:1;min-width:180px}
+body.sheetOpen{overflow:hidden}.sheetOverlay{position:fixed;inset:0;z-index:80;background:rgba(3,20,17,.58);display:flex;align-items:flex-end;justify-content:center}.skillSheet{background:var(--card);color:var(--tx);width:min(680px,100%);max-height:92dvh;border-radius:24px 24px 0 0;padding:10px 18px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;box-shadow:0 -12px 42px rgba(0,0,0,.28);outline:none}
+.sheetHandle{width:52px;height:5px;border-radius:99px;background:var(--line);margin:0 auto 12px;flex:0 0 auto}.sheetHead{display:flex;align-items:flex-start;gap:10px}.sheetHead h3{margin:0;font-size:22px}.sheetClose{margin-left:auto;background:none;border:0;color:var(--mut);font-size:28px;line-height:1;cursor:pointer;padding:0 2px}
+.skillSheet input[type=search]{width:100%;padding:11px 13px;border-radius:13px;margin:12px 0;background:var(--soft)}
+.sheetPick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:6px}.sheetPick button{background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:13px;padding:10px;cursor:pointer;font:inherit;font-weight:800}.sheetPick button.missing{background:#d9f5e8;color:#065f46;border-color:#a7e8cb}body:not(.light) .sheetPick button.missing{background:#123c32;color:#a7f3d0;border-color:#166534}
+.sheetList{overflow-y:auto;min-height:110px;overscroll-behavior:contain;padding-right:2px}.sheetRow{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}.sheetRow .ava{width:38px;height:38px;margin:0;font-size:15px}
+.sheetAcc{min-width:0}.sheetAcc>b,.sheetAcc>.sub{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sheetToggle{background:none;border:0;color:var(--mut);padding:2px 0 0;cursor:pointer;font:inherit;font-size:12px;text-decoration:underline}
+.hasBadge{white-space:nowrap}.missingBadge{color:#b45309;font-size:13px;font-weight:700;white-space:nowrap}body:not(.light) .missingBadge{color:#fbbf24}
+.skillCheck{appearance:none;-webkit-appearance:none;width:30px;height:30px;margin:0;border:2px solid var(--line);border-radius:9px;background:var(--soft);display:grid;place-content:center;cursor:pointer;flex:0 0 auto}.skillCheck:checked{background:var(--acc);border-color:var(--acc)}.skillCheck:checked::after{content:'✓';color:#fff;font-weight:900;font-size:18px;line-height:1}.skillCheck:focus-visible,.sheetPick button:focus-visible,.sheetClose:focus-visible{outline:3px solid color-mix(in srgb,var(--acc) 45%,transparent);outline-offset:2px}
+.sheetFoot{padding-top:12px;border-top:1px solid var(--line);flex:0 0 auto}.sheetFoot .sub{margin-bottom:9px}.sheetFoot .act{width:100%;padding:13px 17px}.sheetFoot .act:disabled{opacity:.45;cursor:not-allowed;filter:none}
+@media(min-width:821px){.sheetOverlay{align-items:center;padding:24px}.skillSheet{border-radius:24px;max-height:88dvh}}
+@media(max-width:520px){.skillSheet{padding-left:14px;padding-right:14px}.sheetRow{gap:7px}.hasBadge,.missingBadge{font-size:11px}.sheetPick button{padding:9px 6px;font-size:13px}}
 @media(max-width:820px){
  .layout,header,footer,body.closed .layout,body.closed header,body.closed footer{margin-left:0}
  #drawer{width:min(284px,86vw);margin-left:-285px;box-shadow:6px 0 24px rgba(0,0,0,.35);z-index:40}
@@ -92,7 +107,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}pre{white-space:pre-wrap}
 </header>
 <div id="scrim" onclick="document.body.classList.remove('open')"></div>
 <div class="layout">
- <nav id="drawer"><div class="dhead"><div class="dbrand"><div class="brandmark">🤝</div><div><div class="dtitle">Muse Team</div><div class="dsub">Nova–Winova · v0.5.3</div></div></div><input id="mq" oninput="renderNav()"></div><div id="nav"></div><div class="dfoot">Nova–Winova · v0.5.3</div></nav>
+ <nav id="drawer"><div class="dhead"><div class="dbrand"><div class="brandmark">🤝</div><div><div class="dtitle">Muse Team</div><div class="dsub">Nova–Winova · v0.5.7</div></div></div><input id="mq" oninput="renderNav()"></div><div id="nav"></div><div class="dfoot">Nova–Winova · v0.5.7</div></nav>
  <main id="main"></main>
 </div>
 <footer>Aplikasi ini dibuat oleh Nova Teddy C (087741406981) &amp; Winova (AI agent/assistant)</footer>
@@ -186,40 +201,88 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const accName=id=>{const raw=String(id==null?'':id);const num=raw.replace(/^akun-/,'');return (S.accounts.find(a=>String(a.id)==num||String(a.id)==raw)||{}).name||(raw?('Akun '+raw):'-')};
 const accOpts=sel=>S.accounts.map(a=>`<option value="${a.id}" ${a.id==sel?'selected':''}>${esc(a.name)}</option>`).join('');
 const pkgNameOf=p=>p.builtin?((S.settings.lang=='en'?p.nameEn:p.nameId)||p.name||''):p.name;
-let edChain=-1,edStep='',edPkg=-1,ED='',skillQ='',skillCat='';
+let edChain=-1,edStep='',edPkg=-1,ED='',skillQ='',skillCat='',skillManage=null;
 const edDel=(key,del)=>`<button class="mini" onclick="ED='${key}';views[cur]()">${t('edit')}</button><button class="mini" onclick="${del}">${t('del')}</button>`;
 const saveCancel=fn=>`<button class="mini" onclick="${fn}">${t('saveChanges')}</button><button class="mini" onclick="ED='';views[cur]()">${t('cancel')}</button>`;
 const catLabel=c=>t('cat_'+(c||'others'))||c;
 const skillDesc=k=>S.settings.lang=='en'?(k.descEn||k.desc):k.desc;
 const skillCats=()=>[...new Set(S.skills.map(k=>k.cat||'others'))];
 const skillFiltered=()=>S.skills.map((k,i)=>[k,i]).filter(([k])=>(!skillCat||(k.cat||'others')==skillCat)&&(!skillQ||(k.name+' '+k.desc+' '+(k.descEn||'')+' '+catLabel(k.cat)).toLowerCase().includes(skillQ.toLowerCase())));
-const skillTools=mode=>`<div class="card"><b>${S.skills.length} ${t('skillCount')}</b><br>
+const skillHas=(k,a)=>(k.on||[]).some(x=>String(x)==String(a.id));
+const skillInstalled=k=>S.accounts.filter(a=>skillHas(k,a));
+const skillAvatarStack=k=>{const on=skillInstalled(k);if(!on.length)return '';
+ const shown=on.slice(0,8).map(a=>`<span title="${esc(a.name)}">${avatarHtml(a,probeOf(a))}</span>`).join('');
+ const more=on.length>8?`<span class="ava avaInit more" title="${esc(on.slice(8).map(a=>a.name).join(', '))}">+${on.length-8}</span>`:'';
+ return `<span class="avatarStack">${shown}${more}</span>`};
+const skillTools=mode=>`<div class="card"><b>${S.skills.length} ${t('skillCount')} · ${S.accounts.length} ${t('agentAccounts')}</b><br>
  <input placeholder="${t('searchSkill')}" value="${esc(skillQ)}" oninput="skillQ=this.value;renderSkillList('${mode}')">
  <select onchange="skillCat=this.value;views[cur]()"><option value="">${t('allCats')}</option>
  ${skillCats().map(c=>`<option value="${esc(c)}" ${skillCat==c?'selected':''}>${esc(catLabel(c))} (${S.skills.filter(k=>(k.cat||'others')==c).length})</option>`).join('')}</select><br>
  <label>${t('importSkill')}: <input type="file" accept=".md,.txt" multiple onchange="impSkill(this)"></label><br>
  <input id="skn" placeholder="${t('skillName')}"><select id="skc">${['gis','dashboard','content','ebook','research','jobs','agents','game','video','office','writing','webapp','dataresearch','design','others'].map(c=>`<option value="${c}">${catLabel(c)}</option>`).join('')}</select>
  <input id="skd" placeholder="${t('skillDesc')}" size="34"><button class="act" onclick="addSkill()">${t('addSkill')}</button></div>
- <div id="skillList"></div>`;
-const skillCard=(k,i,mode)=>ED=='skill-'+i
- ?`<div class="card"><input id="e1" value="${esc(k.name)}"><select id="e2">${[...new Set([...skillCats(),'gis','dashboard','content','ebook','research','jobs','agents','imported','others'])].map(c=>`<option value="${esc(c)}" ${(k.cat||'others')==c?'selected':''}>${esc(catLabel(c))}</option>`).join('')}</select><br>
- <textarea id="e3" rows="3" cols="60">${esc(k.desc)}</textarea><br>${saveCancel(`saveSkill(${i})`)}</div>`
- :`<div class="card"><b>${esc(k.name)}</b> <span class="badge">${esc(catLabel(k.cat))}</span> <span class="badge">${esc(k.builtin?t('builtinSrc'):k.example?t('exampleSrc'):k.src||'')}</span><br>${esc(skillDesc(k))}<br>
- <span class="sub">${t('activeIn')} ${k.on.map(accName).join(', ')||'-'}</span><br>
- ${mode=='transfer'?S.accounts.map(a=>k.on.includes(a.id)
-  ?`<button class="mini" onclick="S.skills[${i}].on=S.skills[${i}].on.filter(x=>x!=${a.id});save();views[cur]()">${t('deactivateFrom')} ${esc(a.name)}</button>`
-  :`<button class="mini" onclick="S.skills[${i}].on.push(${a.id});save();views[cur]()">${t('activateTo')} ${esc(a.name)}</button>`).join('')
- :S.accounts.map(a=>`<label><input type="checkbox" ${k.on.includes(a.id)?'checked':''} onchange="togSkill(${i},${a.id})"> ${esc(a.name)}</label>`).join(' ')}
- <br><span class="sub">${t('transferTarget')}:</span> ${S.accounts.map(a=>`<label><input type="checkbox" class="trc-${i}" value="${a.id}" checked> ${esc(a.name)}</label>`).join(' ')}
- <button class="mini" onclick="document.querySelectorAll('.trc-${i}').forEach(c=>c.checked=true)">${t('transferAll')}</button><button class="mini" onclick="document.querySelectorAll('.trc-${i}').forEach(c=>c.checked=false)">${t('transferNone')}</button>
- <button class="act" onclick="transferSkill(${i})">🔁 ${t('transferBtn')}</button>
- <span class="sub">${k.body?t('transferWithBody'):t('transferMetaOnly')}</span>${transferStatusHtml(k)}
- <br>${edDel('skill-'+i,`delItem('skills',${i})`)}</div>`;
-const transferStatusHtml=k=>{const rows=S.accounts.map(a=>{const q=[...NS.queue].reverse().find(x=>x.kind=='skill-transfer'&&String(x.accountId).replace(/^akun-/,'')==String(a.id)&&String(x.text||'').includes(k.name));
- return q?`<span class="badge ${/fail|gagal|error/i.test(q.status||'')?'wait':/done|selesai|sent|terkirim|verified/i.test(q.status||'')?'':'sleep'}">${esc(a.name)}: ${esc(q.status||'-')}</span>`:''}).filter(Boolean);
- return rows.length?`<br><span class="sub">${t('transferLast')}:</span> ${rows.join(' ')}`:''};
-window.transferSkill=i=>{const k=S.skills[i];
- const accs=[...document.querySelectorAll('.trc-'+i+':checked')].map(c=>+c.value);
+ <div id="skillList"></div><div id="skillManage"></div>`;
+const skillCard=(k,i,mode)=>{if(ED=='skill-'+i)
+ return `<div class="card"><input id="e1" value="${esc(k.name)}"><select id="e2">${[...new Set([...skillCats(),'gis','dashboard','content','ebook','research','jobs','agents','imported','others'])].map(c=>`<option value="${esc(c)}" ${(k.cat||'others')==c?'selected':''}>${esc(catLabel(c))}</option>`).join('')}</select><br>
+ <textarea id="e3" rows="3" cols="60">${esc(k.desc)}</textarea><br>${saveCancel(`saveSkill(${i})`)}</div>`;
+ const src=k.builtin?t('builtinSrc'):k.example?t('exampleSrc'):(k.src||'');
+ return `<div class="card"><div class="skillTop"><div class="skillBadges"><span class="badge">${esc(catLabel(k.cat))}</span>${src?`<span class="badge">${esc(src)}</span>`:''}</div><button class="act" onclick="openSkillManage(${i},'${mode}')">${t('manageAccounts')}</button></div>
+ <div class="skillName"><b>${esc(k.name)}</b></div><div class="skillDesc">${esc(skillDesc(k))}</div>
+ <div class="skillInstalled"><b>${t('installedCount')(skillInstalled(k).length,S.accounts.length)}</b>${skillAvatarStack(k)}</div>
+ ${transferStatusHtml(k)}
+ <div class="skillActions"><span class="sub">${k.body?t('transferWithBody'):t('transferMetaOnly')}</span>${edDel('skill-'+i,`delItem('skills',${i})`)}</div></div>`};
+const latestSkillQueue=(k,a)=>[...NS.queue].reverse().find(x=>x.kind=='skill-transfer'&&String(x.accountId).replace(/^akun-/,'')==String(a.id)&&String(x.text||'').includes(k.name));
+const queueMark=q=>!q?'':/fail|gagal|error/i.test(q.status||'')?'❌':/done|selesai|sent|terkirim|verified/i.test(q.status||'')?'✅':'⏳';
+const transferStatusHtml=k=>{const counts={done:0,pending:0,failed:0};
+ S.accounts.forEach(a=>{const q=latestSkillQueue(k,a);if(!q)return;
+  if(/fail|gagal|error/i.test(q.status||''))counts.failed++;
+  else if(/done|selesai|sent|terkirim|verified/i.test(q.status||''))counts.done++;
+  else counts.pending++});
+ const rows=[counts.done?`<span class="badge">✅ ${counts.done}</span>`:'',
+  counts.pending?`<span class="badge sleep">⏳ ${counts.pending}</span>`:'',
+  counts.failed?`<span class="badge wait">❌ ${counts.failed}</span>`:''].filter(Boolean);
+ return rows.length?`<div class="skillTransferStatus"><span class="sub">${t('transferLast')}:</span> ${rows.join(' ')}</div>`:''};
+const updateSkillTransferBtn=()=>{const b=$('#skillTransferBtn');if(!b||!skillManage)return;
+ const n=skillManage.selected.length;b.textContent='🔁 '+t('transferToN')(n);b.disabled=!n};
+const syncSkillChecks=()=>{if(!skillManage)return;
+ document.querySelectorAll('.skillCheck').forEach(c=>c.checked=skillManage.selected.some(x=>String(x)==String(c.dataset.id)));
+ updateSkillTransferBtn()};
+window.openSkillManage=(i,mode)=>{const k=S.skills[i];if(!k)return;
+ skillManage={i,mode,q:'',selected:S.accounts.filter(a=>!skillHas(k,a)).map(a=>a.id)};
+ document.body.classList.add('sheetOpen');renderSkillManage();
+ const sh=$('#skillSheet');if(sh)sh.focus()};
+window.closeSkillManage=()=>{skillManage=null;document.body.classList.remove('sheetOpen');
+ const el=$('#skillManage');if(el)el.innerHTML=''};
+const renderSkillManage=()=>{const el=$('#skillManage');if(!el||!skillManage)return;
+ const k=S.skills[skillManage.i];if(!k){closeSkillManage();return}
+ el.innerHTML=`<div class="sheetOverlay" onclick="if(event.target===this)closeSkillManage()"><section class="skillSheet" id="skillSheet" tabindex="-1" role="dialog" aria-modal="true" aria-label="${esc(t('manageAccounts'))}">
+ <div class="sheetHandle"></div><div class="sheetHead"><div><h3>${t('manageAccounts')}</h3><div class="sub">${esc(k.name)} · ${t('installedCount')(skillInstalled(k).length,S.accounts.length)}</div></div><button class="sheetClose" onclick="closeSkillManage()" aria-label="${esc(t('close'))}">×</button></div>
+ <input type="search" placeholder="${esc(t('searchAccount'))}" value="${esc(skillManage.q)}" oninput="skillManage.q=this.value;renderSkillManageList()">
+ <div class="sheetPick"><button class="missing" onclick="pickSkillMissing()">${t('pickMissing')}</button><button onclick="pickSkillAll()">${t('transferAll')}</button></div>
+ <div class="sheetList" id="skillManageList"></div>
+ <div class="sheetFoot"><div class="sub">${k.body?t('transferWithBody'):t('transferMetaOnly')}</div><button class="act" id="skillTransferBtn" onclick="transferSkill(${skillManage.i},skillManage.selected.slice())"></button></div>
+ </section></div>`;renderSkillManageList()};
+window.renderSkillManageList=()=>{const el=$('#skillManageList');if(!el||!skillManage)return;
+ const k=S.skills[skillManage.i];if(!k)return;const q=skillManage.q.trim().toLowerCase();
+ const list=S.accounts.filter(a=>!q||(a.name+' '+(a.role||'')+' '+(skillHas(k,a)?t('hasSkill'):t('missingSkill'))).toLowerCase().includes(q));
+ el.innerHTML=list.length?list.map(a=>{const has=skillHas(k,a),qq=latestSkillQueue(k,a);
+  return `<div class="sheetRow">${avatarHtml(a,probeOf(a))}<div class="sheetAcc"><b>${esc(a.name)}</b><span class="sub">${esc(a.role||'')}${qq?' · '+queueMark(qq)+' '+esc(qq.status||''):''}</span><button class="sheetToggle" onclick="toggleSkillActive(${a.id})">${has?t('deactivate'):t('markActive')}</button></div><span class="${has?'badge hasBadge':'missingBadge'}">${has?t('hasSkill'):t('missingSkill')}</span><input class="skillCheck" type="checkbox" data-id="${a.id}" aria-label="${esc(a.name)}" ${skillManage.selected.some(x=>String(x)==String(a.id))?'checked':''} onchange="toggleSkillTarget(${a.id},this.checked)"></div>`}).join('')
+  :`<p class="sub">${t('noAccountMatch')}</p>`;updateSkillTransferBtn()};
+window.toggleSkillTarget=(id,on)=>{if(!skillManage)return;
+ skillManage.selected=on?[...new Set([...skillManage.selected,id])]:skillManage.selected.filter(x=>String(x)!=String(id));
+ updateSkillTransferBtn()};
+window.pickSkillMissing=()=>{if(!skillManage)return;const k=S.skills[skillManage.i];
+ skillManage.selected=S.accounts.filter(a=>!skillHas(k,a)).map(a=>a.id);syncSkillChecks()};
+window.pickSkillAll=()=>{if(!skillManage)return;
+ skillManage.selected=S.accounts.map(a=>a.id);syncSkillChecks()};
+window.toggleSkillActive=id=>{if(!skillManage)return;const k=S.skills[skillManage.i];if(!k)return;
+ const has=(k.on||[]).some(x=>String(x)==String(id));
+ k.on=has?(k.on||[]).filter(x=>String(x)!=String(id)):[...(k.on||[]),id];
+ if(!has)skillManage.selected=skillManage.selected.filter(x=>String(x)!=String(id));
+ save();renderSkillList(skillManage.mode)};
+document.addEventListener('keydown',e=>{if(e.key=='Escape'&&skillManage)closeSkillManage()});
+window.transferSkill=(i,selected)=>{const k=S.skills[i];if(!k)return;
+ const accs=(selected||[]).filter(id=>S.accounts.some(a=>String(a.id)==String(id)));
  if(!accs.length)return alert(t('transferPick'));
  const en=S.settings.lang=='en';
  const head=en?`Nova asks you to install/activate this team skill on your account:\n- Name: ${k.name}\n- Category: ${catLabel(k.cat)}\n- Description: ${skillDesc(k)}\n`
@@ -227,9 +290,11 @@ window.transferSkill=i=>{const k=S.skills[i];
  const body=k.body?(en?'\nFull SKILL.md content (user-imported) — save it as this skill and confirm once installed:\n\n':'\nIsi SKILL.md utuh (impor milik pengguna) — simpan sebagai skill ini dan konfirmasi setelah terpasang:\n\n')+k.body
   :(en?'\nThis catalog entry carries metadata only. Create the skill from the name/category/description above, following our usual skill format, then confirm once installed.':'\nEntri katalog ini hanya membawa metadata. Buat skill-nya dari nama/kategori/deskripsi di atas mengikuti format skill kita, lalu konfirmasi setelah terpasang.');
  if(confirmEnqueue(accs.map(acc=>({acc,text:head+body})),'skill-transfer')){
-  accs.forEach(acc=>{if(!k.on.includes(acc))k.on.push(acc)});save();views[cur]()}};
+  accs.forEach(acc=>{if(!(k.on||[]).some(x=>String(x)==String(acc)))k.on=[...(k.on||[]),acc]});
+  skillManage=null;document.body.classList.remove('sheetOpen');save();views[cur]()}};
 window.renderSkillList=mode=>{const el=document.querySelector('#skillList');if(!el)return;
- const list=skillFiltered();el.innerHTML=list.length?list.map(([k,i])=>skillCard(k,i,mode)).join(''):`<div class="card">${t('noSkill')}</div>`};
+ const list=skillFiltered();el.innerHTML=list.length?list.map(([k,i])=>skillCard(k,i,mode)).join(''):`<div class="card">${t('noSkill')}</div>`;
+ if(skillManage)renderSkillManage()};
 
 /* ---------- i18n ---------- */
 const MENUS=[
@@ -249,7 +314,7 @@ report:'Lapor Bug & Saran',about:'Tentang',settings:'Pengaturan',
 hsub:'Tim produksi Muse · multi-akun tanpa batas · semua fitur terbuka · data lokal',
 search:'Cari menu…',theme:'Tema',ok:'Mengerti',infoBtn:'Info',
 active:'Aktif',sleeping:'Tidur',openPanel:'Buka panel',manage:'Kelola',usedManual:'% terpakai (catatan manual)',
-addAccount:'+ Tambah akun',accName:'Nama akun/agen',role:'Peran',plan:'Plan (opsional)',pctUsed:'% terpakai',
+addAccount:'+ Tambah akun',accName:'Nama akun/agen',avatarFile:'Avatar agen (Choose File)',avatarClear:'Hapus avatar manual',avatarNote:'Avatar diambil otomatis dari panel muse.ai saat probe dan disimpan lokal; unggahan manual menang. Tanpa avatar tampil inisial.',role:'Peran',plan:'Plan (opsional)',pctUsed:'% terpakai',
 pin:'Pin',unpin:'Lepas pin',sleep:'Tidurkan',wake:'Bangunkan',del:'Hapus',openAccPanel:'Buka panel akun',
 teamSummary:'Ringkasan tim',accActive:'akun aktif',tasksRunning:'tugas berjalan',waitDec:'menunggu keputusan Nova',skillWord:'skill',
 homeSub:n=>`${n} akun tim — tanpa batas 15, semua fitur terbuka.`,
@@ -266,7 +331,7 @@ from:'Dari',approve:'Setujui',reject:'Tolak',noneWaiting:'Tidak ada yang menungg
 approved:'Disetujui Nova',rejected:'Ditolak Nova',
 monSub:'Status tiap akun. Persentase pemakaian dicatat manual dari panel akun (prototipe tidak membaca kuota server).',
 summary:'Ringkasan',needAtt:'perlu perhatian (≥80%)',pctLabel:'% terpakai:',
-skillSub:'Katalog skill orisinal Nova–Winova + impor milikmu. Aktifkan per akun agar tim tidak diajari satu-satu.',
+skillSub:'Katalog skill orisinal Nova–Winova + impor milikmu. Kartu ringkas menunjukkan akun yang sudah punya; Kelola akun untuk mencari, memilih tujuan, dan transfer.',
 importSkill:'Impor SKILL.md (bisa banyak sekaligus)',activeIn:'Aktif di:',others:'Lainnya',imported:'Impor',userImport:'Impor milik pengguna',searchSkill:'Cari skill…',allCats:'Semua kategori',addSkill:'+ Tambah skill',skillName:'Nama skill',skillDesc:'Deskripsi singkat',skillCatPh:'Kategori',cat_gis:'GIS & Peta',cat_dashboard:'Dashboard & WebGIS',cat_content:'Konten & Video',cat_ebook:'Ebook & Produk Digital',cat_research:'Riset & Data',cat_jobs:'Lamaran & Proyek',cat_agents:'Tim Agen & Metode',cat_imported:'Impor',cat_others:'Lainnya',cat_game:'Game',cat_video:'Video & Motion',cat_office:'Kantor & Produktivitas',cat_writing:'Tulisan & Konten',cat_webapp:'Web & Aplikasi',cat_dataresearch:'Riset & Data',cat_design:'Desain & Logo',exampleSrc:'Katalog contoh (MuseHub)',noSkill:'Tidak ada skill yang cocok.',skillCount:'skill di katalog',importedN:'skill terimpor',builtinSrc:'Katalog orisinal Nova–Winova',
 mcpSub:'Papan catatan bersama agen: perintah, penugasan, dan status dalam satu tempat.',
 mcpConn:'Koneksi server catatan (opsional, milik sendiri)',mcpUrlPh:'https://server-catatan-kamu.example',agentKey:'Kunci agen',
@@ -285,7 +350,7 @@ chainSub:'Langkah berurutan antar-akun; hasil tiap langkah diteruskan manual.',
 chainName:'Nama rantai',addChain:'+ Rantai',done:'Selesai',mark:'Tandai',copy:'Salin',stepPh:'Instruksi langkah',addStep:'+ Langkah',edit:'Edit/Ubah',saveChanges:'Simpan perubahan',cancel:'Batal',delChainQ:'Hapus rantai tugas ini beserta semua langkahnya?',delStepQ:'Hapus langkah ini?',delItemQ:'Hapus item ini?',fillRequired:'Isi kolom wajib dulu',pairLabel:'Label perangkat/grup',deactivateFrom:'Nonaktifkan dari',newKeyOpt:'API key baru (opsional, kosong = tetap)',clearProxy:'Hapus proxy',
 schedSub:'Pengingat penugasan terjadwal; pengiriman tetap manual/persetujuan Nova.',
 schedPh:'Judul/pesan',addSched:'+ Jadwal',noSched:'Belum ada jadwal.',
-transferSub:'Transfer skill sungguhan ke akun tujuan lewat antrean kirim terverifikasi (konfirmasi Nova dulu).',activateTo:'Aktifkan ke',transferBtn:'Transfer ke akun tercentang',transferTarget:'Akun tujuan (centang banyak/semua)',transferAll:'Semua akun',transferNone:'Kosongkan',transferPick:'Centang minimal satu akun tujuan dulu.',transferLast:'Transfer terakhir',transferMetaOnly:'Entri katalog hanya nama/kategori/deskripsi — akun tujuan diminta membuat skill-nya dari keterangan itu.',transferWithBody:'Isi SKILL.md impor milikmu ikut dikirim utuh.',
+transferSub:'Transfer skill sungguhan ke akun tujuan lewat antrean kirim terverifikasi (konfirmasi Nova dulu).',activateTo:'Aktifkan ke',transferBtn:'Transfer ke akun tercentang',transferTarget:'Akun tujuan (centang banyak/semua)',transferAll:'Semua akun',transferNone:'Kosongkan',transferPick:'Centang minimal satu akun tujuan dulu.',transferLast:'Transfer terakhir',transferMetaOnly:'Entri katalog hanya nama/kategori/deskripsi — akun tujuan diminta membuat skill-nya dari keterangan itu.',transferWithBody:'Isi SKILL.md impor milikmu ikut dikirim utuh.',manageAccounts:'Kelola akun',installedCount:(x,y)=>`Terpasang ${x}/${y} akun`,searchAccount:'Cari akun…',pickMissing:'Pilih yang belum punya',hasSkill:'✓ Sudah punya',missingSkill:'Belum punya',transferToN:n=>`Transfer ke ${n} akun tercentang`,noAccountMatch:'Tidak ada akun yang cocok.',markActive:'Tandai aktif',deactivate:'Nonaktifkan',agentAccounts:'akun agen',close:'Tutup',
 aiSub:'Daftarkan penyedia AI lain dengan API key milik sendiri (tersimpan terenkripsi lokal) atau buka situs resminya.',
 provider:'Penyedia',labelName:'Nama/label',model:'Model',saveRegister:'Simpan & daftarkan',keyEnc:'kunci terenkripsi lokal',
 webLogin:'Login web (situs resmi)',webLoginSub:'Buka situs resminya dan login sendiri; sesi tidak dicampur ke akun Muse.',
@@ -348,7 +413,7 @@ report:'Report Bug & Ideas',about:'About',settings:'Settings',
 hsub:'Muse production team · unlimited accounts · all features open · local data',
 search:'Search menu…',theme:'Theme',ok:'Got it',infoBtn:'Info',
 active:'Active',sleeping:'Sleeping',openPanel:'Open panel',manage:'Manage',usedManual:'% used (manual note)',
-addAccount:'+ Add account',accName:'Account/agent name',role:'Role',plan:'Plan (optional)',pctUsed:'% used',
+addAccount:'+ Add account',accName:'Account/agent name',avatarFile:'Agent avatar (Choose File)',avatarClear:'Remove manual avatar',avatarNote:'Avatar is captured automatically from the muse.ai panel during probe and stored locally; a manual upload wins. Initial shown when none.',role:'Role',plan:'Plan (optional)',pctUsed:'% used',
 pin:'Pin',unpin:'Unpin',sleep:'Sleep',wake:'Wake',del:'Delete',openAccPanel:'Open account panel',
 teamSummary:'Team summary',accActive:'active accounts',tasksRunning:'running tasks',waitDec:'waiting for Nova\u2019s decision',skillWord:'skills',
 homeSub:n=>`${n} team accounts — no 15-account limit, all features open.`,
@@ -365,7 +430,7 @@ from:'From',approve:'Approve',reject:'Reject',noneWaiting:'Nothing waiting.',wai
 approved:'Approved by Nova',rejected:'Rejected by Nova',
 monSub:'Status of each account. Usage percentage is noted manually from the account panel (the prototype does not read server quota).',
 summary:'Summary',needAtt:'need attention (≥80%)',pctLabel:'% used:',
-skillSub:'Original Nova–Winova skill catalog + your imports. Activate per account so the team is not taught one by one.',
+skillSub:'Original Nova–Winova skill catalog + your imports. Compact cards show which accounts already have each skill; Manage accounts to search, choose targets and transfer.',
 importSkill:'Import SKILL.md (multiple at once)',activeIn:'Active on:',others:'Others',imported:'Imported',userImport:'User import',searchSkill:'Search skills…',allCats:'All categories',addSkill:'+ Add skill',skillName:'Skill name',skillDesc:'Short description',skillCatPh:'Category',cat_gis:'GIS & Maps',cat_dashboard:'Dashboard & WebGIS',cat_content:'Content & Video',cat_ebook:'Ebooks & Digital Products',cat_research:'Research & Data',cat_jobs:'Jobs & Projects',cat_agents:'Agent Team & Methods',cat_imported:'Imported',cat_others:'Others',cat_game:'Game',cat_video:'Video & Motion',cat_office:'Office & Productivity',cat_writing:'Writing & Content',cat_webapp:'Web & Apps',cat_dataresearch:'Research & Data',cat_design:'Design & Logo',exampleSrc:'Example catalog (MuseHub)',noSkill:'No matching skills.',skillCount:'skills in catalog',importedN:'skills imported',builtinSrc:'Original Nova–Winova catalog',
 mcpSub:'Shared agent board: commands, assignments, and status in one place.',
 mcpConn:'Note-server connection (optional, your own)',mcpUrlPh:'https://your-note-server.example',agentKey:'Agent key',
@@ -384,7 +449,7 @@ chainSub:'Sequential steps across accounts; each result is forwarded manually.',
 chainName:'Chain name',addChain:'+ Chain',done:'Done',mark:'Mark',copy:'Copy',stepPh:'Step instruction',addStep:'+ Step',edit:'Edit',saveChanges:'Save changes',cancel:'Cancel',delChainQ:'Delete this task chain and all its steps?',delStepQ:'Delete this step?',delItemQ:'Delete this item?',fillRequired:'Fill the required field first',pairLabel:'Device/group label',deactivateFrom:'Deactivate on',newKeyOpt:'New API key (optional, blank = keep)',clearProxy:'Clear proxy',
 schedSub:'Scheduled assignment reminders; sending stays manual/with Nova\u2019s approval.',
 schedPh:'Title/message',addSched:'+ Schedule',noSched:'No schedules yet.',
-transferSub:'Really transfer a skill to the target account via the verified send queue (Nova confirms first).',activateTo:'Activate on',transferBtn:'Transfer to ticked accounts',transferTarget:'Target accounts (tick many/all)',transferAll:'All accounts',transferNone:'Clear',transferPick:'Tick at least one target account first.',transferLast:'Last transfer',transferMetaOnly:'Catalog entry has name/category/description only — the target account is asked to create the skill from that.',transferWithBody:'Your imported SKILL.md body is sent in full.',
+transferSub:'Really transfer a skill to the target account via the verified send queue (Nova confirms first).',activateTo:'Activate on',transferBtn:'Transfer to ticked accounts',transferTarget:'Target accounts (tick many/all)',transferAll:'All accounts',transferNone:'Clear',transferPick:'Tick at least one target account first.',transferLast:'Last transfer',transferMetaOnly:'Catalog entry has name/category/description only — the target account is asked to create the skill from that.',transferWithBody:'Your imported SKILL.md body is sent in full.',manageAccounts:'Manage accounts',installedCount:(x,y)=>`Installed on ${x}/${y} accounts`,searchAccount:'Search accounts…',pickMissing:'Select accounts without it',hasSkill:'✓ Already has it',missingSkill:'Does not have it',transferToN:n=>`Transfer to ${n} ticked account${n==1?'':'s'}`,noAccountMatch:'No matching accounts.',markActive:'Mark active',deactivate:'Deactivate',agentAccounts:'agent accounts',close:'Close',
 aiSub:'Register other AI providers with your own API key (stored locally encrypted) or open their official site.',
 provider:'Provider',labelName:'Name/label',model:'Model',saveRegister:'Save & register',keyEnc:'key stored locally encrypted',
 webLogin:'Web sign-in (official sites)',webLoginSub:'Open the official site and sign in yourself; sessions are not mixed into Muse accounts.',
@@ -439,8 +504,8 @@ approval:'Replacement for Auto Approve: important approvals are always manual by
 keybank:'Store labeled API keys, locally encrypted. Never share an export file containing keys.'}}};
 
 Object.assign(L.id,{roomsSub:'Ruang bersama tim: lokal di perangkat ini, atau server Supabase milikmu sendiri. Broadcast selalu konfirmasi Nova, relay dibatasi ronde.',roomName:'Nama ruang',addRoom:'+ Ruang',members:'Anggota',commander:'Commander',roundCap:'Batas ronde',roomMsg:'Pesan ke ruang… (@nama / @semua)',sendRoomMsg:'Kirim ke ruang',supaTitle:'Server Supabase milikmu (opsional)',supaUrl:'URL proyek Supabase',supaKey:'Anon key (disimpan terenkripsi)',supaSave:'Simpan server',supaSaved:'Server tersimpan, anon key terenkripsi lokal.',supaNote:'Tanpa server pun ruang lokal tetap jalan. Tabel yang dibutuhkan: rooms_messages (room, sender, text, ts).',supaPush:'Kirim pesan ruang ke Supabase',supaPull:'Tarik pesan dari Supabase',projSub:'Folder akun + proyek: side chat berlabel, status, catatan keputusan.',folderName:'Nama folder akun',addFolder:'+ Folder',projName:'Nama proyek',addProj:'+ Proyek',sideLabel:'Label side chat',decisionNote:'Catatan keputusan',stRunning:'Running',stDone:'Done',stStuck:'Stuck',accFolder:'Folder akun',noFolder:'Tanpa folder',weeklyLeft:'sisa mingguan',infoRooms:'Ruang lokal/Supabase milik sendiri, @mention, commander, batas ronde.',infoProjects:'Folder akun, side chat berlabel, status dan catatan keputusan.'});
-Object.assign(L.id,{protoVer:'Muse Team v0.5.3',
-hsub:'Tim produksi Muse · multi-akun tanpa batas · semua fitur terbuka · data lokal · v0.5.3',
+Object.assign(L.id,{protoVer:'Muse Team v0.5.7',
+hsub:'Tim produksi Muse · multi-akun tanpa batas · semua fitur terbuka · data lokal · v0.5.7',
 monSub:'Status nyata dari probe native (login, kuota, avatar) + laporan token semua akun: sisa mingguan gratis, sisa redeem/tambahan, dan tanggal reset bila terbaca. Tanpa bridge native / belum terbaca dinyatakan jujur; % manual hanya cadangan.',
 bcSub:'Satu pesan ke akun terpilih. Dengan bridge native: kirim terverifikasi lewat antrean, selalu dialog konfirmasi Nova dulu. Tanpa native: salin-tempel manual (dinyatakan jujur).',
 chatSub:'Satu window chat bersama: Nova dan semua akun dalam satu timeline. Kirim sekali diterima semua tercentang (@semua bawaan) lewat antrean native aman satu-satu setelah konfirmasi Nova; balasan akun masuk timeline dan di-relay ke akun lain dengan batas ronde; commander mengoordinasikan.',
@@ -489,8 +554,8 @@ decWaitN:'keputusan menunggu',refresh:'Segarkan',manualNote:'Catatan manual',det
 sysVer:'Versi',sysQueue:'Antrean kirim',sysDl:'Log unduhan',sysProbe:'Probe terbaca',sysIp:'IP',
 aiLogClear:'Bersihkan transkrip',relayTo:'Relay ke',manualFiles:'Catatan berkas manual',chatTargets:'Penerima (@semua bawaan — semua tercentang)',sendAll:'Kirim ke semua tercentang…',delivery:'Status terkirim per akun',relayReply:'Relay balasan antar-akun',relayFrom:'Balasan dari',relayAllOthers:'Relay ke semua akun lain…',coordCmd:'Kamu commander ronde ini: koordinasikan tim dan rangkum keputusan untuk Nova.',coordMem:'Koordinasikan dengan tim; sampaikan hasil/pertanyaanmu agar diteruskan ke commander.',queuedSt:'antre',localOnly:'catatan lokal',chatWindow:'Satu window chat bersama',participants:'Peserta',chatEmpty:'Belum ada pesan. Tulis pesan pertama untuk semua akun di bawah.',chatAs:'Kirim sebagai',chatAsNova:'Nova (ke semua tercentang)',chatAsAcc:'Balasan akun (relay ke akun lain)',chatHint:'Pilih Nova untuk mengirim ke semua; pilih nama akun untuk memasukkan balasannya ke timeline dan me-relay ke akun lain. Balasan akun tidak tertangkap otomatis — tempel balasannya di sini.',online:'aktif',offline:'tidur'});
 Object.assign(L.en,{roomsSub:'Shared team rooms: local on this device, or your own Supabase server. Broadcast always needs Nova confirmation, relay is round-capped.',roomName:'Room name',addRoom:'+ Room',members:'Members',commander:'Commander',roundCap:'Round cap',roomMsg:'Message to room… (@name / @all)',sendRoomMsg:'Send to room',supaTitle:'Your own Supabase server (optional)',supaUrl:'Supabase project URL',supaKey:'Anon key (stored encrypted)',supaSave:'Save server',supaSaved:'Server saved, anon key encrypted locally.',supaNote:'Local rooms work without a server. Required table: rooms_messages (room, sender, text, ts).',supaPush:'Push room messages to Supabase',supaPull:'Pull messages from Supabase',projSub:'Account folders + projects: labeled side chats, status, decision notes.',folderName:'Account folder name',addFolder:'+ Folder',projName:'Project name',addProj:'+ Project',sideLabel:'Side chat label',decisionNote:'Decision note',stRunning:'Running',stDone:'Done',stStuck:'Stuck',accFolder:'Account folder',noFolder:'No folder',weeklyLeft:'weekly left',infoRooms:'Local/own-Supabase rooms, @mentions, commander, round cap.',infoProjects:'Account folders, labeled side chats, status and decision notes.'});
-Object.assign(L.en,{protoVer:'Muse Team v0.5.3',
-hsub:'Muse production team · unlimited accounts · all features open · local data · v0.5.3',
+Object.assign(L.en,{protoVer:'Muse Team v0.5.7',
+hsub:'Muse production team · unlimited accounts · all features open · local data · v0.5.7',
 monSub:'Real status from the native probe (sign-in, quota, avatar) + token report for all accounts: free weekly left, redeem/extra left, and reset date when readable. Without the native bridge / not yet read is stated honestly; manual % is only a fallback.',
 bcSub:'One message to selected accounts. With the native bridge: verified send via the queue, always after Nova\u2019s confirmation dialog. Without native: manual copy-paste (stated honestly).',
 chatSub:'One shared chat window: Nova and every account on one timeline. Send once and everyone checked receives it (@all by default) via the safe one-at-a-time native queue after Nova\u2019s confirmation; account replies join the timeline and relay to the others within the round cap; the commander coordinates.',
@@ -549,7 +614,7 @@ function renderNav(){const q=($('#mq').value||'').toLowerCase();
    `<button class="mi ${m==cur?'on':''}" onclick="go('${m}')"><span class="ic">${ic}</span>${t(m)}${m=='accounts'?' ('+S.accounts.length+')':''}${m=='decisions'&&decWaitCount()?' <span class="badge wait">'+decWaitCount()+'</span>':''}${BETA.includes(m)?' <span class="badge beta">BETA</span>':''}</button>`).join(''):''}).join('');
  $('#bottom').innerHTML=[['home','🏠'],['monitor','📡'],['sessions','🪟'],['chat','💬'],['settings','⚙️']]
   .map(([m,ic])=>`<button class="${m==cur?'on':''}" onclick="go('${m}')">${ic}<br>${t(m)}</button>`).join('');}
-window.go=m=>{cur=m;ED='';edChain=-1;edStep='';edPkg=-1;document.body.classList.remove('open');renderNav();views[m]();window.scrollTo(0,0)};
+window.go=m=>{cur=m;ED='';edChain=-1;edStep='';edPkg=-1;skillManage=null;document.body.classList.remove('open','sheetOpen');renderNav();views[m]();window.scrollTo(0,0)};
 window.toggleDrawer=()=>{if(innerWidth<=820){document.body.classList.remove('closed');document.body.classList.toggle('open')}
  else document.body.classList.toggle('closed')};
 window.setLang=l=>{S.settings.lang=l;save();applyChrome();renderNav();views[cur]()};
@@ -569,18 +634,18 @@ const accCard=a=>{const p=probeOf(a);const used=(p&&p.used!=null)?p.used:(a.used
  <button class="mini" onclick="window.open('https://muse.ai/#akun-'+${a.id},'akun-'+${a.id})">${t('openPanel')}</button>
  <button class="mini" onclick="go('accounts')">${t('manage')}</button></div>`};
 /* ---------- v0.2.0 native bridge (AndroidTeam / teamNative) ---------- */
-const APP_VER='0.5.3';
+const APP_VER='0.5.7';
 const NAT=()=>window.AndroidTeam||window.teamNative||null;
 let NS={probes:{},downloads:[],decisions:[],queue:[],vpn:{},ip:{},tokenProbe:{}};
 function refreshNative(){const n=NAT();if(!n||!n.getNativeState)return false;
  try{const s=JSON.parse(n.getNativeState()||'{}');
   NS={probes:s.probes||{},downloads:s.downloads||[],decisions:s.decisions||[],
    queue:s.queue||[],vpn:s.vpn||{},ip:s.ip||{},tokenProbe:s.tokenProbe||{}};
-  syncTokenReports();return true}catch(e){return false}}
+  syncTokenReports();syncAvatars();return true}catch(e){return false}}
 window.__nativeEvent=j=>{const keep=cur=='chat'?{ct:($('#ct')||{}).value,cf:($('#cf')||{}).value,
   tg:[...document.querySelectorAll('.ctarget:checked')].map(x=>x.value)}:null;
  refreshNative();renderNav();
- if(!ED&&edChain<0&&edPkg<0&&!edStep){views[cur]();
+ if(!ED&&edChain<0&&edPkg<0&&!edStep&&!skillManage){views[cur]();
   if(keep&&cur=='chat'&&$('#ct')){$('#ct').value=keep.ct||'';if(keep.cf)$('#cf').value=keep.cf;
    document.querySelectorAll('.ctarget').forEach(x=>x.checked=keep.tg.includes(x.value))}}};
 const probeOf=a=>NS.probes[a.id]||NS.probes[String(a.id)]||NS.probes['akun-'+a.id]||null;
@@ -588,9 +653,21 @@ const fmtTs=ts=>ts?new Date(+ts).toLocaleString(S.settings.lang=='en'?'en-GB':'i
 const fmtSize=b=>b==null||b===''?'':+b<1024?b+' B':+b<1048576?(b/1024).toFixed(1)+' KB':(b/1048576).toFixed(1)+' MB';
 const decWaitCount=()=>S.decisions.filter(d=>d.status=='Menunggu').length
  +NS.decisions.filter(d=>!d.status||/wait|menunggu|pending/i.test(d.status)).length;
-const avatarHtml=(a,p)=>p&&p.avatar&&/^(https?:|data:image)/.test(p.avatar)
- ?`<img class="ava" src="${esc(p.avatar)}" alt="">`
- :`<span class="ava avaInit">${esc((a.name||'?').trim().charAt(0).toUpperCase())}</span>`;
+const avatarSrc=(a,p)=>{const v=(a&&a.avatarManual)||(a&&a.avatar)||(p&&p.avatar)||'';
+ return /^(https?:|data:image)/.test(v)?v:''};
+const avatarHtml=(a,p)=>{const v=avatarSrc(a,p);
+ return v?`<img class="ava" src="${esc(v)}" alt="" onerror="this.outerHTML='<span class=&quot;ava avaInit&quot;>${esc((a.name||'?').trim().charAt(0).toUpperCase())}</span>'">`
+ :`<span class="ava avaInit">${esc((a.name||'?').trim().charAt(0).toUpperCase())}</span>`};
+function syncAvatars(){let ch=false;S.accounts.forEach(a=>{const p=probeOf(a);
+ if(p&&p.avatar&&/^(https?:|data:image)/.test(p.avatar)&&a.avatar!==p.avatar){a.avatar=p.avatar;ch=true}});
+ if(ch)save()}
+window.setAvatarFile=(id,inp)=>{const f=inp.files&&inp.files[0];if(!f)return;
+ const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{
+  const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');
+  const m=Math.min(im.width,im.height);x.drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,128,128);
+  const a=S.accounts.find(z=>z.id==id);if(a){a.avatarManual=c.toDataURL('image/jpeg',0.85);save();views[cur]()}};
+  im.src=rd.result};rd.readAsDataURL(f)};
+window.clearAvatar=id=>{const a=S.accounts.find(z=>z.id==id);if(a){a.avatarManual='';save();views[cur]()}};
 const tokBar=(label,used,manual)=>used==null
  ?`<div class="sub">🪙 ${label}: ${t('probeUnread')}</div>`
  :`<div class="sub">🪙 ${label}${manual?' ('+t('tokManual')+')':''}: <b>${used}%</b> ${t('tokUsed')} · <b>${Math.round((100-used)*10)/10}%</b> ${t('tokLeft')}</div><div class="bar"><i style="width:${Math.min(100,Math.max(0,used))}%"></i></div>`;
@@ -726,8 +803,11 @@ accounts(){M.innerHTML=head('accounts',t('accSub'))
  <div class="grid">${[...S.accounts].sort((a,b)=>b.pin-a.pin).map(a=>ED=='acc-'+a.id?`<div class="card">
  <input id="e1" value="${esc(a.name)}" placeholder="${t('accName')}"><input id="e2" value="${esc(a.role)}" placeholder="${t('role')}">
  <input id="e3" value="${esc(a.plan||'')}" placeholder="${t('plan')}"><input id="e4" type="number" min="0" max="100" value="${a.used||0}" placeholder="${t('pctUsed')}"><br>
+ ${avatarHtml(a,probeOf(a))} <label class="sub">${t('avatarFile')}: <input type="file" accept="image/*" onchange="setAvatarFile(${a.id},this)"></label>
+ ${a.avatarManual?`<button class="mini" onclick="clearAvatar(${a.id})">${t('avatarClear')}</button>`:''}
+ <div class="sub">${t('avatarNote')}</div>
  ${saveCancel(`saveAcc(${a.id})`)}</div>`
- :`<div class="card"><b>${a.pin?'📌 ':''}${esc(a.name)}</b>
+ :`<div class="card">${avatarHtml(a,probeOf(a))}<b>${a.pin?'📌 ':''}${esc(a.name)}</b>
  <span class="badge ${a.sleep?'sleep':''}">${a.sleep?t('sleeping'):stMap(a.status)}</span><br><span class="sub">${esc(a.role)}${a.plan?' · '+esc(a.plan):''}</span><br>
  <button class="mini" onclick="window.open('https://muse.ai/#akun-'+${a.id},'akun-'+${a.id})">${t('openAccPanel')}</button>
  <button class="mini" onclick="tog(${a.id},'pin')">${a.pin?t('unpin'):t('pin')}</button>

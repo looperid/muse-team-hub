@@ -173,14 +173,40 @@ const probeJs=deep=>`(async function(){
     else if(composer)loggedIn=true;
     else if(loginBtn)loggedIn=false;
     var avatar='';
-    var imgs=Array.prototype.slice.call(document.querySelectorAll('img'));
-    for(var i=0;i<imgs.length;i++){var im=imgs[i];
-      var hint=((im.alt||'')+' '+(im.className||'')+' '+(im.src||'')).toLowerCase();
-      if(/avatar|profile|user|account/.test(hint)&&im.src&&im.src.indexOf('http')===0){avatar=im.src;break;}}
-    if(!avatar){for(var j=0;j<imgs.length;j++){var im2=imgs[j];
-      var r=im2.getBoundingClientRect();
-      if(im2.src&&im2.src.indexOf('http')===0&&r.width>=20&&r.width<=64&&
-         Math.abs(r.width-r.height)<8&&r.top<160){avatar=im2.src;break;}}}
+    // Avatar agen: cari img avatar/profil di header/nav/aside, srcset,
+    // background-image; simpan sebagai data URL lokal bila canvas mengizinkan.
+    var cand=[];
+    Array.prototype.slice.call(document.querySelectorAll('img')).forEach(function(im){
+      var r=im.getBoundingClientRect();
+      var hint=((im.alt||'')+' '+(im.className||'')+' '+(im.src||'')+' '+
+        ((im.closest&&im.closest('header,nav,aside,[role="banner"],[role="navigation"]'))?'chrome':'')).toLowerCase();
+      var src=im.currentSrc||im.src||'';
+      if(!src&&im.srcset)src=im.srcset.split(',')[0].trim().split(' ')[0];
+      if(!/^(https?:|data:image)/.test(src))return;
+      if(/logo|icon|favicon|sprite|emoji/.test(hint)&&!/avatar|profile/.test(hint))return;
+      var score=0;
+      if(/avatar|profile|user|account|agen|agent/.test(hint))score+=5;
+      if(/chrome/.test(hint))score+=3;
+      if(r.width>=16&&r.width<=96&&Math.abs(r.width-r.height)<10)score+=3;
+      if(r.top<220)score+=2;
+      if(score>=5)cand.push({src:src,score:score,im:im});});
+    cand.sort(function(a,b){return b.score-a.score;});
+    if(cand.length){avatar=cand[0].src;
+      try{var im0=cand[0].im;
+        if(im0.naturalWidth>0){var cv=document.createElement('canvas');
+          cv.width=cv.height=96;var cx=cv.getContext('2d');
+          var mm=Math.min(im0.naturalWidth,im0.naturalHeight);
+          cx.drawImage(im0,(im0.naturalWidth-mm)/2,(im0.naturalHeight-mm)/2,mm,mm,0,0,96,96);
+          var du=cv.toDataURL('image/jpeg',0.85);
+          if(du&&du.length<120000)avatar=du;}}catch(e){}}
+    if(!avatar){var els=Array.prototype.slice.call(
+      document.querySelectorAll('header *,nav *,aside *'));
+      for(var k=0;k<els.length&&!avatar;k++){var el=els[k];
+        var bg='';try{bg=getComputedStyle(el).backgroundImage||'';}catch(e){}
+        var mm2=/url\(["']?(https?:[^"')]+)["']?\)/.exec(bg);
+        var rr=el.getBoundingClientRect();
+        if(mm2&&rr.width>=16&&rr.width<=96&&Math.abs(rr.width-rr.height)<10)
+          avatar=mm2[1];}}
     var usage=parseUsage(bodyText);
     merge(usage,parseBars(),false);
     // Angka token TIDAK tampil di halaman chat; sumbernya dialog
@@ -387,7 +413,7 @@ function menu(){const mac=process.platform==='darwin';
  Menu.setApplicationMenu(Menu.buildFromTemplate([...(mac?[{role:'appMenu'}]:[]),
  {label:'File',submenu:[mac?{role:'close'}:{role:'quit'}]},{role:'editMenu'},{role:'viewMenu'},{role:'windowMenu'},
  {label:'Help',submenu:[{label:'GitHub',click:()=>shell.openExternal('https://github.com/looperid/muse-team-hub')},
- {label:'Tentang / About v0.5.3',enabled:false}]}]));}
+ {label:'Tentang / About v0.5.7',enabled:false}]}]));}
 function createMain(){mainWin=new BrowserWindow({width:1200,height:850,title:'Muse Team Hub',
  webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
  attachOpen(mainWin);mainWin.loadFile(path.join(__dirname,'web','index.html'));}
