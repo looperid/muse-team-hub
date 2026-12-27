@@ -1,4 +1,4 @@
-# iOS (kerangka SwiftUI + WKWebView v0.5.0)
+# iOS (kerangka SwiftUI + WKWebView v0.5.1)
 
 Build simulator tanpa signing lewat GitHub Actions (`ios-simulator.yml`).
 Untuk pasang di iPhone/TestFlight/App Store wajib akun Apple Developer
@@ -13,4 +13,4 @@ v0.4.x: jembatan teamNative (probe/antrean/jadwal notifikasi/keputusan/log), VPN
 
 v0.4.6–v0.4.9: laporan token semua akun tampil dari hasil terakhir/manual; probe token berurutan native belum didukung iOS (dinyatakan jujur di UI), tombol tanya semua via Ruang Obrolan tetap tersedia.
 
-v0.5.0: probe token diperbaiki di Android/Windows/macOS (membuka Settings → General → Usage); iOS tetap hasil terakhir/manual + tanya semua.
+v0.5.1: probe token diperbaiki di Android/Windows/macOS (membuka Settings → General → Usage); iOS tetap hasil terakhir/manual + tanya semua.

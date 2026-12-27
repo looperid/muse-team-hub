@@ -1,4 +1,4 @@
-// Muse Team Hub Electron v0.5.0 — orisinal Nova-Winova.
+// Muse Team Hub Electron v0.5.1 — orisinal Nova-Winova.
 // Panel akun session partition persisten; probe/antrean/jadwal/keputusan
 // hanya berjalan atas tindakan pengguna di UI (kirim selalu konfirmasi UI).
 const {app,BrowserWindow,Menu,session,shell,dialog,ipcMain,Notification}=require('electron');
@@ -344,7 +344,7 @@ function menu(){const mac=process.platform==='darwin';
  Menu.setApplicationMenu(Menu.buildFromTemplate([...(mac?[{role:'appMenu'}]:[]),
  {label:'File',submenu:[mac?{role:'close'}:{role:'quit'}]},{role:'editMenu'},{role:'viewMenu'},{role:'windowMenu'},
  {label:'Help',submenu:[{label:'GitHub',click:()=>shell.openExternal('https://github.com/looperid/muse-team-hub')},
- {label:'Tentang / About v0.5.0',enabled:false}]}]));}
+ {label:'Tentang / About v0.5.1',enabled:false}]}]));}
 function createMain(){mainWin=new BrowserWindow({width:1200,height:850,title:'Muse Team Hub',
  webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
  attachOpen(mainWin);mainWin.loadFile(path.join(__dirname,'web','index.html'));}

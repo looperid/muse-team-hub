@@ -92,7 +92,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}pre{white-space:pre-wrap}
 </header>
 <div id="scrim" onclick="document.body.classList.remove('open')"></div>
 <div class="layout">
- <nav id="drawer"><div class="dhead"><div class="dbrand"><div class="brandmark">🤝</div><div><div class="dtitle">Muse Team</div><div class="dsub">Nova–Winova · v0.5.0</div></div></div><input id="mq" oninput="renderNav()"></div><div id="nav"></div><div class="dfoot">Nova–Winova · v0.5.0</div></nav>
+ <nav id="drawer"><div class="dhead"><div class="dbrand"><div class="brandmark">🤝</div><div><div class="dtitle">Muse Team</div><div class="dsub">Nova–Winova · v0.5.1</div></div></div><input id="mq" oninput="renderNav()"></div><div id="nav"></div><div class="dfoot">Nova–Winova · v0.5.1</div></nav>
  <main id="main"></main>
 </div>
 <footer>Aplikasi ini dibuat oleh Nova Teddy C (087741406981) &amp; Winova (AI agent/assistant)</footer>
@@ -100,7 +100,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}pre{white-space:pre-wrap}
 <dialog id="infoDlg"><h3 id="infoT"></h3><p id="infoB"></p><button class="act" id="infoOk" onclick="infoDlg.close()"></button></dialog>
 <script>
 const $=s=>document.querySelector(s);
-try{const _r=localStorage.getItem('museteam');if(_r&&!localStorage.getItem('museteam-backup-0.5.0'))localStorage.setItem('museteam-backup-0.5.0',_r)}catch(e){}
+try{const _r=localStorage.getItem('museteam');if(_r&&!localStorage.getItem('museteam-backup-0.5.1'))localStorage.setItem('museteam-backup-0.5.1',_r)}catch(e){}
 let S=JSON.parse(localStorage.getItem('museteam')||'null')||{};
 S.accounts??=[{id:1,name:'Winova (utama)',role:'Koordinator',pin:true,sleep:false,status:'Aktif',plan:'',used:0},
  {id:2,name:'Akun Produksi 2',role:'Konten & Video',pin:false,sleep:false,status:'Aktif',plan:'',used:0},
@@ -180,7 +180,7 @@ S.tokenReports??={};S.proxy??={};S.vpnGlobal??={on:false,proxy:''};S.leak??={};S
 const save=()=>localStorage.setItem('museteam',JSON.stringify(S));
 if(window.__catalogMigrated)save();
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const accName=id=>(S.accounts.find(a=>a.id==id)||{}).name||'-';
+const accName=id=>{const raw=String(id==null?'':id);const num=raw.replace(/^akun-/,'');return (S.accounts.find(a=>String(a.id)==num||String(a.id)==raw)||{}).name||(raw?('Akun '+raw):'-')};
 const accOpts=sel=>S.accounts.map(a=>`<option value="${a.id}" ${a.id==sel?'selected':''}>${esc(a.name)}</option>`).join('');
 const pkgNameOf=p=>p.builtin?((S.settings.lang=='en'?p.nameEn:p.nameId)||p.name||''):p.name;
 let edChain=-1,edStep='',edPkg=-1,ED='',skillQ='',skillCat='';
@@ -212,7 +212,7 @@ const skillCard=(k,i,mode)=>ED=='skill-'+i
  <button class="act" onclick="transferSkill(${i})">🔁 ${t('transferBtn')}</button>
  <span class="sub">${k.body?t('transferWithBody'):t('transferMetaOnly')}</span>${transferStatusHtml(k)}
  <br>${edDel('skill-'+i,`delItem('skills',${i})`)}</div>`;
-const transferStatusHtml=k=>{const rows=S.accounts.map(a=>{const q=[...NS.queue].reverse().find(x=>x.kind=='skill-transfer'&&x.accountId==a.id&&String(x.text||'').includes(k.name));
+const transferStatusHtml=k=>{const rows=S.accounts.map(a=>{const q=[...NS.queue].reverse().find(x=>x.kind=='skill-transfer'&&String(x.accountId).replace(/^akun-/,'')==String(a.id)&&String(x.text||'').includes(k.name));
  return q?`<span class="badge ${/fail|gagal|error/i.test(q.status||'')?'wait':/done|selesai|sent|terkirim|verified/i.test(q.status||'')?'':'sleep'}">${esc(a.name)}: ${esc(q.status||'-')}</span>`:''}).filter(Boolean);
  return rows.length?`<br><span class="sub">${t('transferLast')}:</span> ${rows.join(' ')}`:''};
 window.transferSkill=i=>{const k=S.skills[i];
@@ -436,8 +436,8 @@ approval:'Replacement for Auto Approve: important approvals are always manual by
 keybank:'Store labeled API keys, locally encrypted. Never share an export file containing keys.'}}};
 
 Object.assign(L.id,{roomsSub:'Ruang bersama tim: lokal di perangkat ini, atau server Supabase milikmu sendiri. Broadcast selalu konfirmasi Nova, relay dibatasi ronde.',roomName:'Nama ruang',addRoom:'+ Ruang',members:'Anggota',commander:'Commander',roundCap:'Batas ronde',roomMsg:'Pesan ke ruang… (@nama / @semua)',sendRoomMsg:'Kirim ke ruang',supaTitle:'Server Supabase milikmu (opsional)',supaUrl:'URL proyek Supabase',supaKey:'Anon key (disimpan terenkripsi)',supaSave:'Simpan server',supaSaved:'Server tersimpan, anon key terenkripsi lokal.',supaNote:'Tanpa server pun ruang lokal tetap jalan. Tabel yang dibutuhkan: rooms_messages (room, sender, text, ts).',supaPush:'Kirim pesan ruang ke Supabase',supaPull:'Tarik pesan dari Supabase',projSub:'Folder akun + proyek: side chat berlabel, status, catatan keputusan.',folderName:'Nama folder akun',addFolder:'+ Folder',projName:'Nama proyek',addProj:'+ Proyek',sideLabel:'Label side chat',decisionNote:'Catatan keputusan',stRunning:'Running',stDone:'Done',stStuck:'Stuck',accFolder:'Folder akun',noFolder:'Tanpa folder',weeklyLeft:'sisa mingguan',infoRooms:'Ruang lokal/Supabase milik sendiri, @mention, commander, batas ronde.',infoProjects:'Folder akun, side chat berlabel, status dan catatan keputusan.'});
-Object.assign(L.id,{protoVer:'Muse Team v0.5.0',
-hsub:'Tim produksi Muse · multi-akun tanpa batas · semua fitur terbuka · data lokal · v0.5.0',
+Object.assign(L.id,{protoVer:'Muse Team v0.5.1',
+hsub:'Tim produksi Muse · multi-akun tanpa batas · semua fitur terbuka · data lokal · v0.5.1',
 monSub:'Status nyata dari probe native (login, kuota, avatar) + laporan token semua akun: sisa mingguan gratis, sisa redeem/tambahan, dan tanggal reset bila terbaca. Tanpa bridge native / belum terbaca dinyatakan jujur; % manual hanya cadangan.',
 bcSub:'Satu pesan ke akun terpilih. Dengan bridge native: kirim terverifikasi lewat antrean, selalu dialog konfirmasi Nova dulu. Tanpa native: salin-tempel manual (dinyatakan jujur).',
 chatSub:'Satu window chat bersama: Nova dan semua akun dalam satu timeline. Kirim sekali diterima semua tercentang (@semua bawaan) lewat antrean native aman satu-satu setelah konfirmasi Nova; balasan akun masuk timeline dan di-relay ke akun lain dengan batas ronde; commander mengoordinasikan.',
@@ -461,7 +461,7 @@ nativeOn:'Bridge native terhubung',nativeOff:'Bridge native tidak ada (mode web)
 probeUnread:'Belum terbaca',loggedIn:'Sudah login',notLoggedIn:'Belum login',quota:'Kuota terpakai',probeAt:'Probe',tokWeekly:'Token mingguan gratis',tokRedeem:'Token redeem',tokUsed:'terpakai',tokLeft:'sisa',tokManual:'manual',tokEdit:'Isi % manual',tokReport:'Laporan token semua akun',tokProbeAll:'🪙 Probe token semua (berurutan)',tokAskAll:'💬 Tanya semua via Ruang Obrolan',tokReset:'Reset mingguan',tokUpdated:'Terakhir diperbarui',tokAccount:'Akun',tokWeeklyLeft:'Sisa mingguan gratis',tokRedeemLeft:'Sisa redeem/tambahan',tokStatus:'Status',tokProbeRun:'Probe berjalan',tokProbeDone:'Probe selesai',tokProbeNote:'Probe membuka panel satu akun pada satu waktu (aman, tidak serentak), membuka Settings → General → Usage di akun itu untuk membaca token mingguan + token tambahan/redeem + tanggal reset, lalu menutupnya lagi dan menyimpan hasil terakhir di perangkat ini. Bila masih belum terbaca, gunakan Tanya semua via Ruang Obrolan.',tokAskText:'@semua Tolong laporkan token akunmu saat ini dalam format ringkas: (1) sisa token mingguan gratis (% dan jumlah bila terlihat), (2) sisa token redeem/tambahan (% dan jumlah bila terlihat), (3) tanggal dan jam reset token mingguan gratis beserta zona waktu. Periksa halaman penggunaan/usage akunmu bila tersedia. Jangan mengarang; bila suatu angka/tanggal tidak terlihat, tulis "tidak terlihat".',tokManualReset:'Tanggal/jam reset mingguan (teks bebas, kosong=hapus)',tokSourceNative:'probe',tokSourceManual:'manual',tokNoNativeProbe:'Bridge native platform ini belum mendukung probe token; hasil terakhir/manual tetap tampil.',
 wakeAllBtn:'⚡ Bangunkan Semua',dlLog:'Log unduhan nyata (native)',dlNone:'Belum ada unduhan tercatat dari native.',
 filterAcc:'Saring akun',allAcc:'Semua akun',sizeWord:'Ukuran',whenWord:'Waktu',
-queueWord:'Antrean kirim (native)',qNone:'Antrean kosong.',sendVerified:'Kirim terverifikasi…',
+queueWord:'Antrean kirim (native)',skillPerAcc:'Skill terpasang per akun agen',qNone:'Antrean kosong.',sendVerified:'Kirim terverifikasi…',
 confirmSendQ:'Konfirmasi Nova — kirim pesan ini ke akun berikut lewat antrean native?',
 fallbackCopy:'Bridge native tidak ada: teks disalin — tempel & kirim manual di panel akun.',
 relayRound:'Ronde relay',relayMax:'Batas ronde relay tercapai — reset untuk mulai lagi.',resetRound:'Reset ronde',
@@ -486,8 +486,8 @@ decWaitN:'keputusan menunggu',refresh:'Segarkan',manualNote:'Catatan manual',det
 sysVer:'Versi',sysQueue:'Antrean kirim',sysDl:'Log unduhan',sysProbe:'Probe terbaca',sysIp:'IP',
 aiLogClear:'Bersihkan transkrip',relayTo:'Relay ke',manualFiles:'Catatan berkas manual',chatTargets:'Penerima (@semua bawaan — semua tercentang)',sendAll:'Kirim ke semua tercentang…',delivery:'Status terkirim per akun',relayReply:'Relay balasan antar-akun',relayFrom:'Balasan dari',relayAllOthers:'Relay ke semua akun lain…',coordCmd:'Kamu commander ronde ini: koordinasikan tim dan rangkum keputusan untuk Nova.',coordMem:'Koordinasikan dengan tim; sampaikan hasil/pertanyaanmu agar diteruskan ke commander.',queuedSt:'antre',localOnly:'catatan lokal',chatWindow:'Satu window chat bersama',participants:'Peserta',chatEmpty:'Belum ada pesan. Tulis pesan pertama untuk semua akun di bawah.',chatAs:'Kirim sebagai',chatAsNova:'Nova (ke semua tercentang)',chatAsAcc:'Balasan akun (relay ke akun lain)',chatHint:'Pilih Nova untuk mengirim ke semua; pilih nama akun untuk memasukkan balasannya ke timeline dan me-relay ke akun lain. Balasan akun tidak tertangkap otomatis — tempel balasannya di sini.',online:'aktif',offline:'tidur'});
 Object.assign(L.en,{roomsSub:'Shared team rooms: local on this device, or your own Supabase server. Broadcast always needs Nova confirmation, relay is round-capped.',roomName:'Room name',addRoom:'+ Room',members:'Members',commander:'Commander',roundCap:'Round cap',roomMsg:'Message to room… (@name / @all)',sendRoomMsg:'Send to room',supaTitle:'Your own Supabase server (optional)',supaUrl:'Supabase project URL',supaKey:'Anon key (stored encrypted)',supaSave:'Save server',supaSaved:'Server saved, anon key encrypted locally.',supaNote:'Local rooms work without a server. Required table: rooms_messages (room, sender, text, ts).',supaPush:'Push room messages to Supabase',supaPull:'Pull messages from Supabase',projSub:'Account folders + projects: labeled side chats, status, decision notes.',folderName:'Account folder name',addFolder:'+ Folder',projName:'Project name',addProj:'+ Project',sideLabel:'Side chat label',decisionNote:'Decision note',stRunning:'Running',stDone:'Done',stStuck:'Stuck',accFolder:'Account folder',noFolder:'No folder',weeklyLeft:'weekly left',infoRooms:'Local/own-Supabase rooms, @mentions, commander, round cap.',infoProjects:'Account folders, labeled side chats, status and decision notes.'});
-Object.assign(L.en,{protoVer:'Muse Team v0.5.0',
-hsub:'Muse production team · unlimited accounts · all features open · local data · v0.5.0',
+Object.assign(L.en,{protoVer:'Muse Team v0.5.1',
+hsub:'Muse production team · unlimited accounts · all features open · local data · v0.5.1',
 monSub:'Real status from the native probe (sign-in, quota, avatar) + token report for all accounts: free weekly left, redeem/extra left, and reset date when readable. Without the native bridge / not yet read is stated honestly; manual % is only a fallback.',
 bcSub:'One message to selected accounts. With the native bridge: verified send via the queue, always after Nova\u2019s confirmation dialog. Without native: manual copy-paste (stated honestly).',
 chatSub:'One shared chat window: Nova and every account on one timeline. Send once and everyone checked receives it (@all by default) via the safe one-at-a-time native queue after Nova\u2019s confirmation; account replies join the timeline and relay to the others within the round cap; the commander coordinates.',
@@ -511,7 +511,7 @@ nativeOn:'Native bridge connected',nativeOff:'No native bridge (web mode) — na
 probeUnread:'Not read yet',loggedIn:'Signed in',notLoggedIn:'Not signed in',quota:'Quota used',probeAt:'Probe',tokWeekly:'Free weekly tokens',tokRedeem:'Redeem tokens',tokUsed:'used',tokLeft:'left',tokManual:'manual',tokEdit:'Set % manually',tokReport:'Token report — all accounts',tokProbeAll:'🪙 Probe all tokens (sequential)',tokAskAll:'💬 Ask everyone via Chat Room',tokReset:'Weekly reset',tokUpdated:'Last updated',tokAccount:'Account',tokWeeklyLeft:'Free weekly left',tokRedeemLeft:'Redeem/extra left',tokStatus:'Status',tokProbeRun:'Probe running',tokProbeDone:'Probe finished',tokProbeNote:'The probe opens one account panel at a time (safe, never simultaneous), opens Settings → General → Usage in that account to read weekly tokens + additional/redeem tokens + reset date, then closes it and stores the latest result on this device. If still unread, use Ask everyone via Chat Room.',tokAskText:'@all Please report your account tokens now in a concise format: (1) free weekly tokens left (% and amount if visible), (2) redeem/extra tokens left (% and amount if visible), (3) the free weekly token reset date and time with timezone. Check your account usage page if available. Do not guess; if a number/date is not visible, write "not visible".',tokManualReset:'Weekly reset date/time (free text, empty=clear)',tokSourceNative:'probe',tokSourceManual:'manual',tokNoNativeProbe:'This platform native bridge does not support token probing yet; latest/manual results still show.',
 wakeAllBtn:'⚡ Wake All',dlLog:'Real download log (native)',dlNone:'No downloads recorded from native yet.',
 filterAcc:'Filter account',allAcc:'All accounts',sizeWord:'Size',whenWord:'Time',
-queueWord:'Send queue (native)',qNone:'Queue is empty.',sendVerified:'Verified send…',
+queueWord:'Send queue (native)',skillPerAcc:'Installed skills per agent account',qNone:'Queue is empty.',sendVerified:'Verified send…',
 confirmSendQ:'Nova\u2019s confirmation — send this message to these accounts via the native queue?',
 fallbackCopy:'No native bridge: text copied — paste & send manually on the account panel.',
 relayRound:'Relay round',relayMax:'Relay round limit reached — reset to start again.',resetRound:'Reset rounds',
@@ -566,7 +566,7 @@ const accCard=a=>{const p=probeOf(a);const used=(p&&p.used!=null)?p.used:(a.used
  <button class="mini" onclick="window.open('https://muse.ai/#akun-'+${a.id},'akun-'+${a.id})">${t('openPanel')}</button>
  <button class="mini" onclick="go('accounts')">${t('manage')}</button></div>`};
 /* ---------- v0.2.0 native bridge (AndroidTeam / teamNative) ---------- */
-const APP_VER='0.5.0';
+const APP_VER='0.5.1';
 const NAT=()=>window.AndroidTeam||window.teamNative||null;
 let NS={probes:{},downloads:[],decisions:[],queue:[],vpn:{},ip:{},tokenProbe:{}};
 function refreshNative(){const n=NAT();if(!n||!n.getNativeState)return false;
@@ -677,13 +677,15 @@ function probeHtml(a){const p=probeOf(a);
   +(p.quotaPct!=null?`<div class="bar"><i style="width:${Math.min(100,Math.max(0,+p.quotaPct))}%"></i></div><span class="sub">${t('quota')}: ${esc(p.quotaPct)}%${p.quotaText?' · '+esc(p.quotaText):''}</span>`
     :`<br><span class="sub">${t('probeUnread')}</span>`)
   +(p.ts?`<br><span class="sub">${t('probeAt')} ${fmtTs(p.ts)}</span>`:'')}
+const queueSummaryHtml=kind=>{if(kind!='skill-transfer')return '';const by={};NS.queue.filter(q=>q.kind=='skill-transfer').forEach(q=>{const m=String(q.text||'').match(/(?:Nama|Name):\s*([^\n-]+)/);const nm=m?m[1].trim():'skill';const an=accName(q.accountId);by[an]=by[an]||{};const cur=by[an][nm];const ok=/done|selesai|sent|terkirim|verified/i.test(q.status||'');if(!cur||ok)by[an][nm]=ok?'✅':(/fail|gagal|error/i.test(q.status||'')?'❌':'⏳')});
+ const accs=Object.keys(by);return accs.length?`<div class="card"><b>🧩 ${t('skillPerAcc')}</b>`+accs.map(an=>`<div class="qrow"><b>${esc(an)}</b>: ${Object.entries(by[an]).map(([nm,st])=>st+' '+esc(nm)).join(' · ')}</div>`).join('')+'</div>':''};
 const queueHtml=kind=>{const rows=NS.queue.filter(q=>!kind||q.kind==kind).slice(-20).reverse();
- return `<div class="card"><b>${t('queueWord')}${kind?' · '+esc(kind):''}</b> <button class="mini" onclick="refreshNative();views[cur]()">${t('refresh')}</button>`
+ return queueSummaryHtml(kind)+`<div class="card"><b>${t('queueWord')}${kind?' · '+esc(kind):''}</b> <button class="mini" onclick="refreshNative();views[cur]()">${t('refresh')}</button>`
  +(NAT()?(rows.length?rows.map(q=>`<div class="qrow"><b>${esc(accName(q.accountId))}</b> <span class="badge ${/fail|gagal|error/i.test(q.status||'')?'wait':/done|selesai|sent|terkirim|verified/i.test(q.status||'')?'':'sleep'}">${esc(q.status||'-')}</span> <span class="sub">${esc(q.kind||'')} · ${fmtTs(q.ts)}</span><br>${esc(String(q.text||'').slice(0,240))}</div>`).join('')
    :`<p class="sub">${t('qNone')}</p>`)
   :`<p class="sub">${t('nativeOff')}</p>`)+'</div>'};
 const deliveryHtml=c=>{if(!c.targets||!c.targets.length)return c.local?` <span class="badge sleep">${t('localOnly')}</span>`:'';
- return `<br><span class="sub">${t('delivery')}:</span> `+c.targets.map(id=>{const q=[...NS.queue].reverse().find(q=>q.kind=='relay'&&q.accountId==id&&String(q.text||'').includes('#'+c.mid));
+ return `<br><span class="sub">${t('delivery')}:</span> `+c.targets.map(id=>{const q=[...NS.queue].reverse().find(q=>q.kind=='relay'&&String(q.accountId).replace(/^akun-/,'')==String(id)&&String(q.text||'').includes('#'+c.mid));
   const st=q?(q.status||'-'):t('queuedSt');const cls=/fail|gagal|error/i.test(st)?'wait':/done|selesai|sent|terkirim|verified/i.test(st)?'':'sleep';
   return `<span class="badge ${cls}">${esc(accName(id))}: ${esc(st)}</span>`}).join(' ')};
 /* Kirim terverifikasi: SELALU dialog konfirmasi Nova sebelum enqueueSend.
