@@ -81,6 +81,10 @@ open class AccountActivity : ComponentActivity() {
     private val rendererRecoveryTimes = mutableListOf<Long>()
     private var rendererRecoveryPending = false
     private var mainWebView: WebView? = null
+    // Koordinat sentuh terakhir (px layar) untuk tekan-lama: menu konteks
+    // menyelesaikan elemen media asli di titik itu lewat JS.
+    @Volatile private var lastTouchX = 0f
+    @Volatile private var lastTouchY = 0f
 
     companion object {
         // setDataDirectorySuffix hanya boleh sekali per proses; proses slot
@@ -270,6 +274,13 @@ open class AccountActivity : ComponentActivity() {
             setAcceptThirdPartyCookies(view, true)
         }
         registerForContextMenu(view)
+        view.setOnTouchListener { _, ev ->
+            if (ev.action == android.view.MotionEvent.ACTION_DOWN ||
+                ev.action == android.view.MotionEvent.ACTION_MOVE) {
+                lastTouchX = ev.x; lastTouchY = ev.y
+            }
+            false // jangan ganggu scroll/klik halaman
+        }
         view.addJavascriptInterface(AccountBridge(), "AndroidAccount")
         view.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
             // v0.6.0: blob:/data: hanya hidup di konteks halaman, jadi
@@ -304,30 +315,16 @@ open class AccountActivity : ComponentActivity() {
         }
     }
 
+    /** Unduh blob/data lewat hook halaman: registry Blob (tahan revoke),
+     *  fetch langsung, lalu fallback URL CDN native/canvas di JS.
+     *  Berlaku semua tipe: gambar, video, audio/musik, dokumen, arsip. */
     private fun startBlobDownload(view: WebView, url: String, name: String,
                                   mimeType: String?) {
-        val id = "dl-" + System.nanoTime()
         Toast.makeText(this, "Mengunduh $name…", Toast.LENGTH_SHORT).show()
-        // Streaming reader: video besar tidak dimuat utuh ke RAM renderer
-        // (arrayBuffer lama bisa membunuh panel). Fallback arrayBuffer
-        // hanya bila ReadableStream tidak tersedia.
-        val js = "(async()=>{try{" +
-            "const r=await fetch(" + JSONObject.quote(url) + ",{credentials:'include'});" +
-            "if(!r.ok)throw new Error('HTTP '+r.status);" +
-            "const mime=(r.headers.get('content-type')||" +
-                JSONObject.quote(mimeType ?: "") + ").split(';')[0];" +
-            "const total=Number(r.headers.get('content-length')||0);" +
-            "AndroidAccount.downloadBegin(" + JSONObject.quote(id) + "," +
-                JSONObject.quote(name) + ",mime,total);" +
-            "const send=part=>{let bin='';for(let j=0;j<part.length;j+=32768)" +
-            "bin+=String.fromCharCode.apply(null,part.subarray(j,j+32768));" +
-            "AndroidAccount.downloadChunk(" + JSONObject.quote(id) + ",btoa(bin));};" +
-            "if(r.body&&r.body.getReader){const rd=r.body.getReader();" +
-            "for(;;){const x=await rd.read();if(x.done)break;if(x.value)send(x.value);}}" +
-            "else send(new Uint8Array(await r.arrayBuffer()));" +
-            "AndroidAccount.downloadFinish(" + JSONObject.quote(id) + ",true,'');" +
-            "}catch(e){AndroidAccount.downloadFinish(" +
-                JSONObject.quote(id) + ",false,String(e&&e.message||e));}})()"
+        val js = downloadHooksJs() +
+            ";window.__mtDownloadUrl(" + JSONObject.quote(url) + "," +
+            JSONObject.quote(name) + "," +
+            JSONObject.quote(mimeType ?: "") + ");"
         safeEvaluate(view, js)
     }
 
@@ -338,34 +335,298 @@ open class AccountActivity : ComponentActivity() {
         when {
             url.startsWith("blob:") || url.startsWith("data:") ->
                 startBlobDownload(view, url, name, mime)
-            url.startsWith("https://") || url.startsWith("http://") -> {
-                Toast.makeText(this, "Mengunduh $name…", Toast.LENGTH_SHORT).show()
-                val ua = view.settings.userAgentString
-                val referer = view.url
-                Thread {
-                    val r = Downloader.downloadHttp(this, url, ua, name, mime, referer)
-                    runOnUiThread { reportDownload(r) }
-                }.start()
-            }
+            url.startsWith("https://") || url.startsWith("http://") ->
+                downloadNative(view, url, name, mime)
             else -> Toast.makeText(this,
                 "Unduhan gagal: skema tautan tidak didukung / Download failed",
                 Toast.LENGTH_LONG).show()
         }
     }
 
-    /** Tangkap klik unduh SPA yang tidak selalu memicu DownloadListener
-     *  WebView (anchor download/blob dibuat programatis oleh muse.ai). */
+    /** Unduh http(s) native: tanpa CORS, cookie host tujuan + Referer
+     *  halaman chat. Jalur utama URL CDN dan fallback blob gagal. */
+    private fun downloadNative(view: WebView?, url: String, name: String,
+                               mime: String?) {
+        Toast.makeText(this, "Mengunduh $name…", Toast.LENGTH_SHORT).show()
+        val ua = view?.settings?.userAgentString
+        val referer = view?.url ?: lastMainUrl
+        Thread {
+            val r = Downloader.downloadHttp(this, url, ua, name, mime, referer)
+            runOnUiThread { reportDownload(r) }
+        }.start()
+    }
+
+    /** Coba beberapa URL kandidat (resource timing/DOM) berurutan sampai
+     *  satu berkas valid tersimpan; validasi magic bytes menolak kandidat
+     *  salah tipe/halaman error sehingga fallback aman untuk semua tipe. */
+    private fun downloadNativeCandidates(view: WebView?, urls: List<String>,
+                                         name: String, mime: String?) {
+        val clean = urls.filter {
+            it.startsWith("https://") || it.startsWith("http://") }.distinct()
+        if (clean.isEmpty()) {
+            reportDownload(Downloader.Result(false, name, 0,
+                "sumber berkas tidak ditemukan di halaman — tekan lama " +
+                    "gambar/video/dokumennya lalu pilih Simpan ke Download"))
+            return
+        }
+        Toast.makeText(this, "Mengunduh $name…", Toast.LENGTH_SHORT).show()
+        val ua = view?.settings?.userAgentString
+        val referer = view?.url ?: lastMainUrl
+        Thread {
+            var last: Downloader.Result? = null
+            for (u in clean.take(6)) {
+                val r = Downloader.downloadHttp(this, u, ua, name, mime, referer)
+                last = r
+                if (r.ok) break
+            }
+            val result = last ?: Downloader.Result(false, name, 0, "tidak ada kandidat")
+            runOnUiThread {
+                if (result.ok) reportDownload(result)
+                else reportDownload(Downloader.Result(false, name, 0,
+                    result.detail + " — tekan lama berkasnya lalu pilih " +
+                        "Simpan ke Download"))
+            }
+        }.start()
+    }
+
+    /** Hook unduhan halaman tepercaya (semua tipe berkas):
+     *  1) Registry URL.createObjectURL -> Blob, jadi blob yang langsung
+     *     di-revoke muse.ai sesudah klik programatis tetap terbaca
+     *     (penyebab "Failed to fetch" pada PNG avatar Nox v0.6.3).
+     *  2) Override HTMLAnchorElement.click untuk anchor download/blob
+     *     yang tidak terpasang di DOM (kliknya tidak sampai document).
+     *  3) Interceptor klik anchor download/blob/data/berkas di DOM.
+     *  4) Fallback berurutan: fetch blob/data -> URL media DOM +
+     *     resource timing ke unduh native ber-cookie (tanpa CORS) ->
+     *     canvas untuk gambar yang sudah termuat. */
+    private fun downloadHooksJs(): String = """
+(function(){
+if(window.__mtDownloadHook)return;window.__mtDownloadHook=1;
+var blobs=new Map();
+try{
+  var origCreate=URL.createObjectURL.bind(URL);
+  URL.createObjectURL=function(o){
+    var u=origCreate(o);
+    try{
+      if(o&&typeof o==='object'&&typeof o.size==='number'){
+        blobs.set(u,o);
+        while(blobs.size>24){var k=blobs.keys().next().value;blobs.delete(k);}
+      }
+    }catch(_){}
+    return u;
+  };
+  var origRevoke=URL.revokeObjectURL.bind(URL);
+  URL.revokeObjectURL=function(u){
+    /* Sengaja tidak menghapus registry: unduhan kita membaca Blob-nya
+       langsung, revoke halaman tidak lagi menggagalkan fetch. */
+    return origRevoke(u);
+  };
+}catch(_){}
+function extOf(name,mime){
+  var m=/\.([a-z0-9]{2,5})($|\?|#)/i.exec(name||'');
+  if(m)return m[1].toLowerCase();
+  var map={'image/png':'png','image/jpeg':'jpg','image/webp':'webp','image/gif':'gif','video/mp4':'mp4','video/webm':'webm','video/quicktime':'mov','audio/mpeg':'mp3','audio/mp4':'m4a','audio/wav':'wav','audio/ogg':'ogg','audio/flac':'flac','application/pdf':'pdf','application/zip':'zip','application/json':'json','text/plain':'txt','text/csv':'csv','text/markdown':'md'};
+  return map[(mime||'').split(';')[0].toLowerCase()]||'';
+}
+function family(ext,mime){
+  mime=(mime||'').split(';')[0].toLowerCase();
+  if(mime.indexOf('image/')===0||/^(png|jpe?g|webp|gif|bmp|svg|avif|heic|heif)$/.test(ext))return'image';
+  if(mime.indexOf('video/')===0||/^(mp4|webm|mov|mkv|avi|m4v)$/.test(ext))return'video';
+  if(mime.indexOf('audio/')===0||/^(mp3|m4a|wav|ogg|flac|aac|opus)$/.test(ext))return'audio';
+  if(mime==='application/pdf'||ext==='pdf')return'pdf';
+  if(/^(zip|rar|7z|tar|gz|epub)$/.test(ext))return'archive';
+  if(/^(docx?|xlsx?|pptx?|odt|ods|odp)$/.test(ext))return'doc';
+  return'file';
+}
+function sendChunk(id,part){
+  var bin='';
+  for(var j=0;j<part.length;j+=32768)
+    bin+=String.fromCharCode.apply(null,part.subarray(j,j+32768));
+  AndroidAccount.downloadChunk(id,btoa(bin));
+}
+async function streamBlob(blob,name,mime){
+  var id='dl-'+Date.now()+'-'+Math.floor(Math.random()*1e9);
+  AndroidAccount.downloadBegin(id,name||'unduhan',
+    mime||blob.type||'',blob.size||0);
+  try{
+    if(blob.stream){
+      var rd=blob.stream().getReader();
+      for(;;){var x=await rd.read();if(x.done)break;
+        if(x.value)sendChunk(id,x.value);}
+    }else{
+      var buf=new Uint8Array(await blob.arrayBuffer());
+      for(var i=0;i<buf.length;i+=196608)
+        sendChunk(id,buf.subarray(i,i+196608));
+    }
+    AndroidAccount.downloadFinish(id,true,'');
+    return true;
+  }catch(e){
+    AndroidAccount.downloadFinish(id,false,String(e&&e.message||e));
+    return false;
+  }
+}
+function domCandidates(fam){
+  var out=[];
+  try{
+    var els=[].slice.call(document.querySelectorAll(
+      fam==='image'?'img':fam==='video'?'video':fam==='audio'?'audio,video':'img,video,audio'));
+    els.map(function(el){
+      var r=el.getBoundingClientRect();
+      return{el:el,area:Math.max(0,r.width)*Math.max(0,r.height),
+        visible:r.bottom>0&&r.top<innerHeight&&r.width>40&&r.height>40};
+    }).filter(function(x){return x.visible;})
+      .sort(function(a,b){return b.area-a.area;})
+      .forEach(function(x){
+        var el=x.el;
+        var src=el.currentSrc||el.src||'';
+        if(src)out.push(src);
+        var ss=el.srcset||'';
+        if(ss){
+          var parts=ss.split(',').map(function(p){return p.trim().split(/\s+/)[0];})
+            .filter(Boolean);
+          if(parts.length)out.push(parts[parts.length-1]);
+        }
+        if(el.querySelectorAll)
+          [].forEach.call(el.querySelectorAll('source[src]'),function(s){
+            if(s.src)out.push(s.src);});
+      });
+  }catch(_){}
+  return out;
+}
+function resourceCandidates(ext,fam){
+  var out=[];
+  try{
+    var entries=performance.getEntriesByType('resource').slice().reverse();
+    for(var i=0;i<entries.length&&out.length<8;i++){
+      var e=entries[i],u=e.name||'';
+      if(!/^https?:/.test(u))continue;
+      if(/\.(js|css|woff2?|ttf|ico)(\?|#|$)/i.test(u))continue;
+      var uext=extOf(u,'');
+      var init=e.initiatorType||'';
+      if(ext&&uext===ext){out.push(u);continue;}
+      if((fam==='image'&&init==='img')||(fam==='video'&&init==='video')||
+         (fam==='audio'&&(init==='audio'||init==='video'))){out.push(u);continue;}
+      /* URL CDN bertanda tangan sering tanpa ekstensi: fetch/xhr
+         terbaru yang bukan aset aplikasi adalah kandidat berkas. */
+      if((init==='fetch'||init==='xmlhttprequest')&&
+         u.indexOf(location.origin+'/api/')!==0&&
+         !/\/(api|auth|session|telemetry|analytics)\//i.test(u))
+        out.push(u);
+    }
+  }catch(_){}
+  return out;
+}
+async function canvasFallback(name){
+  try{
+    var imgs=[].slice.call(document.querySelectorAll('img'))
+      .filter(function(im){
+        var r=im.getBoundingClientRect();
+        return im.naturalWidth>40&&r.bottom>0&&r.top<innerHeight;})
+      .sort(function(a,b){
+        return b.naturalWidth*b.naturalHeight-a.naturalWidth*a.naturalHeight;});
+    if(!imgs.length)return false;
+    var im=imgs[0];
+    var c=document.createElement('canvas');
+    c.width=im.naturalWidth;c.height=im.naturalHeight;
+    c.getContext('2d').drawImage(im,0,0);
+    var blob=await new Promise(function(res){
+      try{c.toBlob(res,'image/png');}catch(_){res(null);}});
+    if(!blob)return false;
+    var nm=/\.png$/i.test(name||'')?name:
+      ((name||'gambar').replace(/\.[a-z0-9]+$/i,'')+'.png');
+    return await streamBlob(blob,nm,'image/png');
+  }catch(_){return false;}
+}
+window.__mtDownloadUrl=async function(url,name,mime){
+  name=name||'';mime=mime||'';
+  try{
+    if(url.indexOf('blob:')===0&&blobs.has(url)){
+      await streamBlob(blobs.get(url),name,mime);return;
+    }
+    if(url.indexOf('blob:')===0||url.indexOf('data:')===0){
+      try{
+        var r=await fetch(url,{credentials:'include'});
+        if(!r.ok)throw new Error('HTTP '+r.status);
+        await streamBlob(await r.blob(),name,
+          mime||r.headers.get('content-type')||'');
+        return;
+      }catch(fetchErr){
+        var ext=extOf(name,mime),fam=family(ext,mime);
+        var cand=domCandidates(fam).concat(resourceCandidates(ext,fam))
+          .filter(function(u,i,a){return /^https?:/.test(u)&&a.indexOf(u)===i;});
+        if(cand.length){
+          AndroidAccount.requestNativeDownloadList(
+            JSON.stringify(cand.slice(0,6)),name,mime);
+          return;
+        }
+        if(fam==='image'&&await canvasFallback(name))return;
+        AndroidAccount.downloadFinish('dl-gagal',false,
+          'blob sudah dicabut halaman dan sumber asli tidak ditemukan '+
+          '('+String(fetchErr&&fetchErr.message||fetchErr)+')');
+        return;
+      }
+    }
+    if(/^https?:/.test(url)){
+      AndroidAccount.requestNativeDownload(url,name,mime);return;
+    }
+  }catch(e){
+    try{AndroidAccount.downloadFinish('dl-gagal',false,
+      String(e&&e.message||e));}catch(_){}
+  }
+};
+window.__mtDownloadAtPoint=function(x,y){
+  try{
+    var el=document.elementFromPoint(x,y);
+    for(var n=el;n;n=n.parentElement){
+      if(n.tagName==='IMG'||n.tagName==='VIDEO'||n.tagName==='AUDIO'){
+        var src=n.currentSrc||n.src||'';
+        if(src){window.__mtDownloadUrl(src,'',n.tagName==='IMG'?'image/*':
+          n.tagName==='VIDEO'?'video/*':'audio/*');return true;}
+      }
+      if(n.tagName==='A'&&n.href){
+        window.__mtDownloadUrl(n.href,n.getAttribute('download')||'',
+          n.type||'');return true;
+      }
+      var media=n.querySelector?n.querySelector('img,video,audio'):null;
+      if(media&&(media.currentSrc||media.src)){
+        window.__mtDownloadUrl(media.currentSrc||media.src,'','');
+        return true;
+      }
+    }
+  }catch(_){}
+  return false;
+};
+var fileRe=/\.(mp4|webm|mov|mkv|avi|m4v|mp3|m4a|wav|ogg|flac|aac|opus|png|jpe?g|webp|gif|bmp|svg|avif|heic|heif|pdf|zip|rar|7z|tar|gz|epub|docx?|xlsx?|pptx?|odt|ods|odp|txt|md|csv|json|xml|html?)(\?|#|$)/i;
+function isDownloadAnchor(a){
+  if(!a||!a.href)return false;
+  var u=a.href;
+  return a.hasAttribute('download')||u.indexOf('blob:')===0||
+    u.indexOf('data:')===0||fileRe.test(u);
+}
+try{
+  var origClick=HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click=function(){
+    if(isDownloadAnchor(this)){
+      window.__mtDownloadUrl(this.href,
+        this.getAttribute('download')||'',this.type||'');
+      return;
+    }
+    return origClick.apply(this,arguments);
+  };
+}catch(_){}
+document.addEventListener('click',function(e){
+  try{
+    var a=e.target&&e.target.closest?e.target.closest('a[href]'):null;
+    if(!isDownloadAnchor(a))return;
+    e.preventDefault();e.stopPropagation();
+    window.__mtDownloadUrl(a.href,a.getAttribute('download')||'',a.type||'');
+  }catch(_){}
+},true);
+})();
+"""
+
     private fun installDownloadInterceptor(view: WebView) {
-        val js = "(function(){if(window.__mtDownloadHook)return;window.__mtDownloadHook=1;" +
-            "document.addEventListener('click',function(e){try{" +
-            "var a=e.target&&e.target.closest?e.target.closest('a[href]'):null;if(!a)return;" +
-            "var u=a.href||'';var dl=a.hasAttribute('download');" +
-            "var file=/\\.(mp4|webm|mov|mkv|mp3|m4a|wav|ogg|png|jpe?g|webp|gif|pdf|zip|json|txt|md|csv|docx?|xlsx?|pptx?)(\\?|#|$)/i.test(u);" +
-            "if(!(dl||u.indexOf('blob:')===0||u.indexOf('data:')===0||file))return;" +
-            "e.preventDefault();e.stopPropagation();" +
-            "AndroidAccount.requestDownload(u,a.getAttribute('download')||'',a.type||'');" +
-            "}catch(_){}},true);})()"
-        safeEvaluate(view, js)
+        safeEvaluate(view, downloadHooksJs())
     }
 
     override fun onCreateContextMenu(menu: ContextMenu, v: View,
@@ -373,15 +634,30 @@ open class AccountActivity : ComponentActivity() {
         super.onCreateContextMenu(menu, v, info)
         val wv = v as? WebView ?: return
         val hit = wv.hitTestResult
-        val extra = hit.extra ?: return
-        if (hit.type in listOf(WebView.HitTestResult.IMAGE_TYPE,
-                WebView.HitTestResult.IMAGE_ANCHOR_TYPE,
-                WebView.HitTestResult.SRC_ANCHOR_TYPE,
-                WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE)) {
-            menu.setHeaderTitle("Unduh / Download")
-            menu.add(0, 9101, 0, "Simpan ke Download").setOnMenuItemClickListener {
-                handleDownloadRequest(wv, extra, "", null); true
-            }
+        val extra = hit.extra
+        // Tekan-lama semua tipe: gambar, video, audio, tautan berkas.
+        menu.setHeaderTitle("Unduh / Download")
+        menu.add(0, 9101, 0, "Simpan ke Download").setOnMenuItemClickListener {
+            val density = resources.displayMetrics.density
+            val x = (lastTouchX / density).toInt()
+            val y = (lastTouchY / density).toInt()
+            // Elemen asli di titik sentuh dulu (src CDN -> native
+            // ber-cookie / blob registry / canvas); hit.extra cadangan.
+            val js = downloadHooksJs() +
+                ";window.__mtDownloadAtPoint($x,$y)||" +
+                (if (!extra.isNullOrBlank())
+                    "window.__mtDownloadUrl(" + JSONObject.quote(extra) +
+                        ",'','')"
+                 else "false") + ";"
+            safeEvaluate(wv, js)
+            true
+        }
+        if (!extra.isNullOrBlank() &&
+            (extra.startsWith("https://") || extra.startsWith("http://"))) {
+            menu.add(0, 9102, 0, "Simpan tautan langsung (native)")
+                .setOnMenuItemClickListener {
+                    handleDownloadRequest(wv, extra, "", null); true
+                }
         }
     }
 
@@ -967,6 +1243,34 @@ open class AccountActivity : ComponentActivity() {
             }
         }
         @JavascriptInterface
+        fun requestNativeDownload(url: String, name: String, mime: String) {
+            if (!currentPageTrusted()) return
+            runOnUiThread {
+                val view = tabs.getOrNull(activeTab)?.webView ?: mainWebView
+                val cleanName = Downloader.sanitizeName(name.ifBlank {
+                    URLUtil.guessFileName(url, null, mime.ifBlank { null }) },
+                    mime.ifBlank { null })
+                downloadNative(view, url, cleanName, mime.ifBlank { null })
+            }
+        }
+        @JavascriptInterface
+        fun requestNativeDownloadList(urlsJson: String, name: String,
+                                      mime: String) {
+            if (!currentPageTrusted()) return
+            runOnUiThread {
+                val view = tabs.getOrNull(activeTab)?.webView ?: mainWebView
+                val urls = try {
+                    val arr = JSONArray(urlsJson)
+                    (0 until arr.length()).map { arr.optString(it) }
+                } catch (_: Exception) { emptyList() }
+                val cleanName = Downloader.sanitizeName(name.ifBlank {
+                    "muse-team-" + System.currentTimeMillis() },
+                    mime.ifBlank { null })
+                downloadNativeCandidates(view, urls, cleanName,
+                    mime.ifBlank { null })
+            }
+        }
+        @JavascriptInterface
         fun downloadBegin(id: String, name: String, mime: String, size: Long) {
             if (!currentPageTrusted()) return
             // Sinkron di thread bridge: potongan pertama bisa tiba
@@ -1006,9 +1310,10 @@ open class AccountActivity : ComponentActivity() {
                 dl?.file?.delete()
                 runOnUiThread { reportDownload(Downloader.Result(false,
                     dl?.name ?: "unduhan", 0,
-                    detail.ifBlank { dl?.failed ?: if (incomplete)
+                    (detail.ifBlank { dl?.failed ?: if (incomplete)
                         "unduhan terputus (${dl?.received}/${dl?.expected} byte)"
-                        else "blob tidak terbaca di halaman" })) }
+                        else "blob tidak terbaca di halaman" }) +
+                        " — tekan lama berkasnya lalu pilih Simpan ke Download")) }
                 return
             }
             Thread {

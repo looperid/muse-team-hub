@@ -1,5 +1,5 @@
 package id.nova.museteam
-// Unduhan akun v0.6.3: blob/data tidak bisa diberikan ke DownloadManager
+// Unduhan akun v0.6.6 (semua tipe: gambar/video/audio/dokumen/arsip): blob/data tidak bisa diberikan ke DownloadManager
 // (melempar IllegalArgument -> "Download failed"), dan URL CDN bertanda
 // tangan sering butuh cookie host-nya sendiri + Referer, bukan hanya
 // cookie muse.ai. Berkas disimpan streaming ke MediaStore Downloads
@@ -43,27 +43,63 @@ object Downloader {
         mime?.substringBefore(';')?.trim()?.lowercase()) {
         "video/mp4" -> "mp4"; "video/webm" -> "webm"
         "video/quicktime" -> "mov"; "video/x-matroska" -> "mkv"
+        "video/x-msvideo" -> "avi"; "video/x-m4v" -> "m4v"
         "audio/mpeg" -> "mp3"; "audio/mp4", "audio/x-m4a" -> "m4a"
         "audio/wav", "audio/x-wav" -> "wav"; "audio/ogg" -> "ogg"
+        "audio/flac", "audio/x-flac" -> "flac"; "audio/aac" -> "aac"
+        "audio/opus" -> "opus"
         "image/png" -> "png"; "image/jpeg" -> "jpg"
         "image/webp" -> "webp"; "image/gif" -> "gif"
+        "image/bmp", "image/x-ms-bmp" -> "bmp"; "image/svg+xml" -> "svg"
+        "image/avif" -> "avif"; "image/heic" -> "heic"; "image/heif" -> "heif"
         "application/pdf" -> "pdf"; "application/json" -> "json"
-        "application/zip" -> "zip"; "text/plain" -> "txt"
-        "text/markdown" -> "md"; "text/csv" -> "csv"
+        "application/zip" -> "zip"; "application/x-rar-compressed" -> "rar"
+        "application/x-7z-compressed" -> "7z"; "application/gzip" -> "gz"
+        "application/epub+zip" -> "epub"
+        "application/msword" -> "doc"
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document" -> "docx"
+        "application/vnd.ms-excel" -> "xls"
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" -> "xlsx"
+        "application/vnd.ms-powerpoint" -> "ppt"
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation" -> "pptx"
+        "application/vnd.oasis.opendocument.text" -> "odt"
+        "application/vnd.oasis.opendocument.spreadsheet" -> "ods"
+        "application/vnd.oasis.opendocument.presentation" -> "odp"
+        "text/plain" -> "txt"; "text/markdown" -> "md"; "text/csv" -> "csv"
+        "application/xml", "text/xml" -> "xml"; "text/html" -> "html"
         else -> null
     }
 
     fun mimeForName(name: String, fallback: String?): String {
         val byExt = when (name.substringAfterLast('.', "").lowercase()) {
-            "mp4", "m4v" -> "video/mp4"; "webm" -> "video/webm"
-            "mov" -> "video/quicktime"; "mkv" -> "video/x-matroska"
+            "mp4" -> "video/mp4"; "m4v" -> "video/x-m4v"
+            "webm" -> "video/webm"; "mov" -> "video/quicktime"
+            "mkv" -> "video/x-matroska"; "avi" -> "video/x-msvideo"
             "mp3" -> "audio/mpeg"; "m4a" -> "audio/mp4"
             "wav" -> "audio/wav"; "ogg" -> "audio/ogg"
+            "flac" -> "audio/flac"; "aac" -> "audio/aac"
+            "opus" -> "audio/opus"
             "png" -> "image/png"; "jpg", "jpeg" -> "image/jpeg"
             "webp" -> "image/webp"; "gif" -> "image/gif"
+            "bmp" -> "image/bmp"; "svg" -> "image/svg+xml"
+            "avif" -> "image/avif"; "heic" -> "image/heic"
+            "heif" -> "image/heif"
             "pdf" -> "application/pdf"; "json" -> "application/json"
-            "zip" -> "application/zip"; "txt" -> "text/plain"
-            "md" -> "text/markdown"; "csv" -> "text/csv"
+            "zip" -> "application/zip"; "rar" -> "application/x-rar-compressed"
+            "7z" -> "application/x-7z-compressed"; "gz" -> "application/gzip"
+            "tar" -> "application/x-tar"; "epub" -> "application/epub+zip"
+            "doc" -> "application/msword"
+            "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            "xls" -> "application/vnd.ms-excel"
+            "xlsx" -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            "ppt" -> "application/vnd.ms-powerpoint"
+            "pptx" -> "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+            "odt" -> "application/vnd.oasis.opendocument.text"
+            "ods" -> "application/vnd.oasis.opendocument.spreadsheet"
+            "odp" -> "application/vnd.oasis.opendocument.presentation"
+            "txt" -> "text/plain"; "md" -> "text/markdown"
+            "csv" -> "text/csv"; "xml" -> "application/xml"
+            "html", "htm" -> "text/html"
             else -> null
         }
         val fb = fallback?.substringBefore(';')?.trim()?.lowercase()
@@ -79,7 +115,18 @@ object Downloader {
         return when {
             ascii(4, 4) == "ftyp" -> {
                 val brand = ascii(8, 4)
-                if (brand.startsWith("qt")) "video/quicktime" else "video/mp4"
+                when {
+                    brand.startsWith("qt") -> "video/quicktime"
+                    brand.startsWith("avif") || brand.startsWith("avis") ->
+                        "image/avif"
+                    brand.startsWith("heic") || brand.startsWith("heix") ->
+                        "image/heic"
+                    brand.startsWith("heif") || brand.startsWith("mif") ->
+                        "image/heif"
+                    brand.startsWith("M4A") || brand.startsWith("M4B") ->
+                        "audio/mp4"
+                    else -> "video/mp4"
+                }
             }
             head[0] == 0x1A.toByte() && head[1] == 0x45.toByte() &&
                 head[2] == 0xDF.toByte() && head[3] == 0xA3.toByte() ->
@@ -89,6 +136,19 @@ object Downloader {
             head[0] == 0xFF.toByte() && head[1] == 0xD8.toByte() -> "image/jpeg"
             ascii(0, 4) == "RIFF" && ascii(8, 4) == "WEBP" -> "image/webp"
             ascii(0, 4) == "RIFF" && ascii(8, 4) == "WAVE" -> "audio/wav"
+            ascii(0, 4) == "RIFF" && ascii(8, 4) == "AVI " -> "video/x-msvideo"
+            ascii(0, 4) == "fLaC" -> "audio/flac"
+            head[0] == 'B'.code.toByte() && head[1] == 'M'.code.toByte() ->
+                "image/bmp"
+            ascii(0, 7).startsWith("Rar!") -> "application/x-rar-compressed"
+            head[0] == 0x37.toByte() && head[1] == 0x7A.toByte() &&
+                head[2] == 0xBC.toByte() && head[3] == 0xAF.toByte() ->
+                "application/x-7z-compressed"
+            head[0] == 0x1F.toByte() && head[1] == 0x8B.toByte() ->
+                "application/gzip"
+            head[0] == 0xD0.toByte() && head[1] == 0xCF.toByte() &&
+                head[2] == 0x11.toByte() && head[3] == 0xE0.toByte() ->
+                "application/x-ole-storage"
             ascii(0, 6).startsWith("GIF8") -> "image/gif"
             ascii(0, 3) == "ID3" ||
                 (head[0] == 0xFF.toByte() &&
@@ -145,10 +205,31 @@ object Downloader {
         }
         val sniffed = sniff(head.copyOf(headLen))
         val declared = mime?.substringBefore(';')?.trim()?.lowercase()
-        val wantsMedia = declared?.startsWith("video/") == true ||
+        val extName = rawName.substringAfterLast('.', "").lowercase()
+        // Keluarga tipe yang wajib cocok magic bytes-nya (semua tipe
+        // unduhan agen: gambar, video, audio/musik, PDF, arsip, dokumen
+        // Office lama). Teks/SVG/JSON/CSV dan Office OpenXML (zip)
+        // divalidasi terpisah di bawah.
+        val declaredFamily = when {
+            declared?.startsWith("video/") == true ||
+                extName in listOf("mp4", "webm", "mov", "mkv", "avi", "m4v") -> "video/"
             declared?.startsWith("audio/") == true ||
-            rawName.substringAfterLast('.', "").lowercase() in
-                listOf("mp4", "webm", "mov", "mkv", "mp3", "m4a", "wav")
+                extName in listOf("mp3", "m4a", "wav", "ogg", "flac", "aac", "opus") -> "audio/"
+            (declared?.startsWith("image/") == true && declared != "image/svg+xml") ||
+                extName in listOf("png", "jpg", "jpeg", "webp", "gif", "bmp",
+                    "avif", "heic", "heif") -> "image/"
+            declared == "application/pdf" || extName == "pdf" ->
+                "application/pdf"
+            declared in listOf("application/zip",
+                "application/x-rar-compressed", "application/x-7z-compressed",
+                "application/gzip") ||
+                extName in listOf("zip", "rar", "7z", "gz") -> "archive"
+            extName in listOf("doc", "xls", "ppt") -> "application/x-ole-storage"
+            extName in listOf("docx", "xlsx", "pptx", "odt", "ods", "odp", "epub") ->
+                "application/zip"
+            else -> null
+        }
+        val wantsMedia = declaredFamily != null
         if (sniffed == null && looksLikeErrorPage(head.copyOf(headLen)) &&
             declared != "text/html" && declared != "application/xhtml+xml") {
             tmp.delete()
@@ -156,21 +237,42 @@ object Downloader {
                 "server mengembalikan halaman error, bukan berkas " +
                     "(sesi/URL kedaluwarsa) — muat ulang chat lalu unduh lagi")
         }
-        if (wantsMedia && sniffed == null) {
+        // Ogg bisa audio/video; zip adalah wadah docx/xlsx/pptx/epub.
+        val familyOk = when (declaredFamily) {
+            null -> true
+            "archive" -> sniffed in listOf("application/zip",
+                "application/x-rar-compressed", "application/x-7z-compressed",
+                "application/gzip")
+            "audio/" -> sniffed?.startsWith("audio/") == true ||
+                sniffed == "video/webm" // opus/ogg sering terdeteksi webm-family
+            else -> sniffed?.startsWith(declaredFamily) == true ||
+                sniffed == declaredFamily
+        }
+        if (wantsMedia && !familyOk) {
             tmp.delete()
             return Result(false, rawName, size,
                 if (looksLikeErrorPage(head.copyOf(headLen)))
-                    "server mengembalikan halaman error, bukan berkas media " +
+                    "server mengembalikan halaman error, bukan berkasnya " +
                         "(sesi/URL kedaluwarsa) — muat ulang chat lalu unduh lagi"
-                else "isi berkas tidak dikenali sebagai media valid")
+                else "isi berkas tidak cocok tipe ${declaredFamily} yang diminta")
         }
-        val finalMime = sniffed ?: mimeForName(rawName, mime)
+        val finalMime = when {
+            // Wadah zip untuk dokumen: MIME dokumennya yang dipertahankan.
+            sniffed == "application/zip" && extName in
+                listOf("docx", "xlsx", "pptx", "odt", "ods", "odp", "epub") ->
+                mimeForName(rawName, mime)
+            sniffed == "application/x-ole-storage" ->
+                mimeForName(rawName, mime)
+            else -> sniffed ?: mimeForName(rawName, mime)
+        }
         var name = sanitizeName(rawName, finalMime)
         // Ekstensi mengikuti isi sebenarnya (mis. .bin ternyata mp4).
         val ext = extensionForMime(finalMime)
         if (ext != null &&
             name.substringAfterLast('.', "").lowercase() != ext &&
-            sniffed != null)
+            sniffed != null && extName !in
+                listOf("docx", "xlsx", "pptx", "odt", "ods", "odp", "epub",
+                    "doc", "xls", "ppt", "jpg", "jpeg", "htm"))
             name = name.substringBeforeLast('.', name) + "." + ext
         val published = publish(ctx, tmp, name, finalMime)
         tmp.delete()

@@ -97,6 +97,15 @@ Indonesian–English, full-height side menu.*
   satu-satu lalu ditidurkan). Android: slot proses 30 -> 50. iOS: tab
   lazy tanpa batas jumlah (maks 3 WKWebView hidup, sisanya tidur 💤).
   Beranda tetap utuh (v0.6.4).
+  v0.6.6: unduh Android semua tipe berkas dari percakapan agen
+  (gambar, video, audio/musik, dokumen, arsip). Penyebab "Failed to
+  fetch" (PNG avatar Nox): muse.ai membuat anchor blob programatis
+  lalu langsung me-revoke blob-nya, sehingga fetch sesudah klik gagal.
+  Perbaikan: registry Blob tahan-revoke + override anchor.click +
+  fallback berurutan fetch -> URL CDN native ber-cookie (tanpa CORS,
+  kandidat DOM/resource-timing) -> canvas gambar; tekan-lama
+  menyelesaikan elemen media asli di titik sentuh. Validasi magic
+  bytes diperluas per keluarga tipe.
 - `windows/` — Electron, session partition per akun. Installer:
   Actions `windows.yml`.
 - `apple/macos/` — Electron macOS, dmg unsigned (Gatekeeper:
