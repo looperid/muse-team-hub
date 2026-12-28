@@ -241,7 +241,7 @@ class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDe
     // Unduhan v0.6.0: video/audio/attachment selalu jadi WKDownload
     // walau WKWebView bisa memutarnya, supaya berkas tersimpan valid di
     // Documents dan bisa dibagikan; bukan hanya diputar di panel.
-    func webView(_ webView: WKWebView,
+    override func webView(_ webView: WKWebView,
                  decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         if navigationAction.shouldPerformDownload {
