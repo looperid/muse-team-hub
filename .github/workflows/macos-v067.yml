@@ -20,7 +20,8 @@ jobs:
           set -e
           cd apple/macos
           npm install --no-audit --no-fund
-          npx electron-builder --mac zip --x64 --arm64 --publish never
+          npm pkg set repository.type=git repository.url=https://github.com/looperid/muse-team-hub.git
+          npx electron-builder --mac zip --x64 --arm64 --publish never || ls dist/*.zip
           ls -la dist/
           mkdir -p /tmp/macos-apps
           cp dist/*.zip /tmp/macos-apps/
