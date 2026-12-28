@@ -54,6 +54,26 @@
         <activity android:name=".AccountActivity28" android:process=":akun28" android:launchMode="singleTop" android:configChanges="orientation|screenSize|keyboardHidden|uiMode|fontScale" android:exported="false"/>
         <activity android:name=".AccountActivity29" android:process=":akun29" android:launchMode="singleTop" android:configChanges="orientation|screenSize|keyboardHidden|uiMode|fontScale" android:exported="false"/>
         <activity android:name=".AccountActivity30" android:process=":akun30" android:launchMode="singleTop" android:configChanges="orientation|screenSize|keyboardHidden|uiMode|fontScale" android:exported="false"/>
+        <activity android:name=".AccountActivity31" android:process=":akun31" android:launchMode="singleTop" android:configChanges="orientation|screenSize|keyboardHidden|uiMode|fontScale" android:exported="false"/>
+        <activity android:name=".AccountActivity32" android:process=":akun32" android:launchMode="singleTop" android:configChanges="orientation|screenSize|keyboardHidden|uiMode|fontScale" android:exported="false"/>
+        <activity android:name=".AccountActivity33" android:process=":akun33" android:launchMode="singleTop" android:configChanges="orientation|screenSize|keyboardHidden|uiMode|fontScale" android:exported="false"/>
+        <activity android:name=".AccountActivity34" android:process=":akun34" android:launchMode="singleTop" android:configChanges="orientation|screenSize|keyboardHidden|uiMode|fontScale" android:exported="false"/>
+        <activity android:name=".AccountActivity35" android:process=":akun35" android:launchMode="singleTop" android:configChanges="orientation|screenSize|keyboardHidden|uiMode|fontScale" android:exported="false"/>
+        <activity android:name=".AccountActivity36" android:process=":akun36" android:launchMode="singleTop" android:configChanges="orientation|screenSize|keyboardHidden|uiMode|fontScale" android:exported="false"/>
+        <activity android:name=".AccountActivity37" android:process=":akun37" android:launchMode="singleTop" android:configChanges="orientation|screenSize|keyboardHidden|uiMode|fontScale" android:exported="false"/>
+        <activity android:name=".AccountActivity38" android:process=":akun38" android:launchMode="singleTop" android:configChanges="orientation|screenSize|keyboardHidden|uiMode|fontScale" android:exported="false"/>
+        <activity android:name=".AccountActivity39" android:process=":akun39" android:launchMode="singleTop" android:configChanges="orientation|screenSize|keyboardHidden|uiMode|fontScale" android:exported="false"/>
+        <activity android:name=".AccountActivity40" android:process=":akun40" android:launchMode="singleTop" android:configChanges="orientation|screenSize|keyboardHidden|uiMode|fontScale" android:exported="false"/>
+        <activity android:name=".AccountActivity41" android:process=":akun41" android:launchMode="singleTop" android:configChanges="orientation|screenSize|keyboardHidden|uiMode|fontScale" android:exported="false"/>
+        <activity android:name=".AccountActivity42" android:process=":akun42" android:launchMode="singleTop" android:configChanges="orientation|screenSize|keyboardHidden|uiMode|fontScale" android:exported="false"/>
+        <activity android:name=".AccountActivity43" android:process=":akun43" android:launchMode="singleTop" android:configChanges="orientation|screenSize|keyboardHidden|uiMode|fontScale" android:exported="false"/>
+        <activity android:name=".AccountActivity44" android:process=":akun44" android:launchMode="singleTop" android:configChanges="orientation|screenSize|keyboardHidden|uiMode|fontScale" android:exported="false"/>
+        <activity android:name=".AccountActivity45" android:process=":akun45" android:launchMode="singleTop" android:configChanges="orientation|screenSize|keyboardHidden|uiMode|fontScale" android:exported="false"/>
+        <activity android:name=".AccountActivity46" android:process=":akun46" android:launchMode="singleTop" android:configChanges="orientation|screenSize|keyboardHidden|uiMode|fontScale" android:exported="false"/>
+        <activity android:name=".AccountActivity47" android:process=":akun47" android:launchMode="singleTop" android:configChanges="orientation|screenSize|keyboardHidden|uiMode|fontScale" android:exported="false"/>
+        <activity android:name=".AccountActivity48" android:process=":akun48" android:launchMode="singleTop" android:configChanges="orientation|screenSize|keyboardHidden|uiMode|fontScale" android:exported="false"/>
+        <activity android:name=".AccountActivity49" android:process=":akun49" android:launchMode="singleTop" android:configChanges="orientation|screenSize|keyboardHidden|uiMode|fontScale" android:exported="false"/>
+        <activity android:name=".AccountActivity50" android:process=":akun50" android:launchMode="singleTop" android:configChanges="orientation|screenSize|keyboardHidden|uiMode|fontScale" android:exported="false"/>
         <!-- Tunnel WireGuard resmi (com.wireguard.android:tunnel): service
              VPN milik library; izin sistem diminta ke pengguna saat start. -->
         <service android:name="com.wireguard.android.backend.GoBackend$VpnService" android:permission="android.permission.BIND_VPN_SERVICE" android:exported="false">

@@ -1,4 +1,10 @@
-// Muse Team Hub Electron v0.6.4 — orisinal Nova-Winova.
+// Muse Team Hub Electron v0.6.5 — orisinal Nova-Winova.
+// v0.6.5: akun >12 sampai 20+ (tab tanpa batas jumlah): pool 12 yang
+// menutup tab dihapus, diganti tab LAZY/hibernasi — tab tetap ada di
+// strip, hanya maks LIVE_BUDGET view renderer hidup sekaligus (aktif +
+// terbaru); tab tidur (💤) dibuat lagi dari session partition yang sama
+// saat diklik, sesi login tidak berubah. Wake/probe semua akun berjalan
+// berurutan satu-satu lalu menidurkan tabnya, bukan 20 renderer hidup.
 // v0.6.4: kegagalan muat tab akun TIDAK menimpa UI Beranda/tab bar;
 // halaman error berkode hanya di tab akun/popup, UI internal dipulihkan
 // dari berkas lokal (klik Beranda juga memulihkan UI yang tertimpa).
@@ -10,7 +16,8 @@
 // Popup login OAuth tetap window terpisah (kebutuhan alur OAuth).
 const {app,BrowserWindow,WebContentsView,Menu,session,shell,dialog,ipcMain,Notification}=require('electron');
 const path=require('path'),fs=require('fs'),https=require('https');
-const accountTabs=new Map(); // id -> {view,title,lastUsed,recovery}
+const accountTabs=new Map(); // id -> {view|null,title,lastUsed,url,recovery}
+const LIVE_BUDGET=4; // maks view renderer hidup; jumlah TAB tidak dibatasi
 const orphanViews=new Set(); // view akun tertutup: tetap disembunyikan
 let mainWin=null,homeView=null,tabBarView=null,activeTabId='home';
 const TAB_H=44;
@@ -21,7 +28,9 @@ function prettyTabTitle(id,title){const num=String(id).replace(/^akun-/,'');
  if(!t||/^muse(\.ai)?$/i.test(t)||/^muse team/i.test(t))return 'Akun '+num;
  return t.length>42?t.slice(0,41)+'…':t;}
 function tabsList(){const list=[{id:'home',title:'Beranda',active:activeTabId==='home',closable:false}];
- for(const [id,e] of accountTabs)list.push({id,title:e.title||prettyTabTitle(id),active:activeTabId===id,closable:true});
+ for(const [id,e] of accountTabs){const live=e.view&&!isGone(e.view);
+  list.push({id,title:(e.title||prettyTabTitle(id))+(live?'':' 💤'),
+   active:activeTabId===id,closable:true,sleeping:!live});}
  return list;}
 function renderTabs(){if(tabBarView&&!isGone(tabBarView))
  tabBarView.webContents.send('team:tabs',JSON.stringify(tabsList()));}
@@ -30,15 +39,18 @@ function layoutViews(){if(!mainWin||mainWin.isDestroyed())return;
  if(tabBarView)tabBarView.setBounds({x:0,y:0,width:w,height:Math.min(TAB_H,h)});
  const body={x:0,y:TAB_H,width:w,height:Math.max(0,h-TAB_H)};
  if(homeView)homeView.setBounds(body);
- for(const e of accountTabs.values())e.view.setBounds(body);}
+ for(const e of accountTabs.values())if(e.view&&!isGone(e.view))e.view.setBounds(body);}
 function activeView(){return activeTabId==='home'?homeView
  :(accountTabs.get(activeTabId)||{}).view||homeView;}
 function activeWc(){const v=activeView();return v&&!isGone(v)?v.webContents:null;}
 function activateTab(id){if(id!=='home'&&!accountTabs.has(id))id='home';
  activeTabId=id;const e=accountTabs.get(id);if(e)e.lastUsed=Date.now();
  if(id==='home')ensureInternalUi();
+ else if(e)ensureView(id); // tab tidur dibangunkan lazy saat diklik
  if(homeView)homeView.setVisible(id==='home');
- for(const [tid,te] of accountTabs)te.view.setVisible(tid===id);
+ for(const [tid,te] of accountTabs)
+  if(te.view&&!isGone(te.view))te.view.setVisible(tid===id);
+ enforceLiveBudget(id);
  for(const v of orphanViews)try{v.setVisible(false);}catch(_){}
  layoutViews();renderTabs();
  const wc=activeWc();if(wc)try{wc.focus();}catch(_){}}
@@ -56,6 +68,51 @@ function closeTab(id){const e=accountTabs.get(id);if(!e)return 'tidak-ada';
  accountTabs.delete(id);destroyView(e.view);
  if(activeTabId===id)activateTab('home');else renderTabs();
  return 'ok';}
+// Tab tidur: view renderer dihancurkan (memori bebas), tab + URL +
+// session partition tetap; klik tab membangunkan lagi (ensureView).
+function hibernateTab(id){const e=accountTabs.get(id);
+ if(!e||id===activeTabId||!e.view||isGone(e.view))return false;
+ try{const u=e.view.webContents.getURL();
+  if(u&&OK_ORIGIN.test(u))e.url=u;}catch(_){}
+ const v=e.view;e.view=null;e.recovery=null;destroyView(v);renderTabs();
+ return true;}
+function enforceLiveBudget(keepId){
+ let live=[...accountTabs].filter(([,e])=>e.view&&!isGone(e.view));
+ while(live.length>LIVE_BUDGET){
+  const cand=live.filter(([id])=>id!==activeTabId&&id!==keepId)
+   .sort((a,b)=>a[1].lastUsed-b[1].lastUsed)[0];
+  if(!cand||!hibernateTab(cand[0]))break;
+  live=[...accountTabs].filter(([,e])=>e.view&&!isGone(e.view));}}
+// Buat view renderer tab bila belum hidup (lazy). Tab yang sudah hidup
+// hanya dinavigasi bila URL spesifik diminta (akar muse.ai tidak
+// menavigasi tab yang sedang membuka chat tertentu).
+function ensureView(id,url){const e=accountTabs.get(id);if(!e)return null;
+ if(e.view&&!isGone(e.view)){e.lastUsed=Date.now();
+  if(url&&!/^https:\/\/muse\.ai\/?$/.test(url)&&e.view.webContents.getURL()!==url){
+   e.url=url;
+   e.view.webContents.loadURL(url).catch(err=>{if(e.recovery)e.recovery.fail(err,url);
+    else errorPage(e.view,url,errDetail(err),id);});}
+  return e.view;}
+ e.view=null;e.recovery=null;
+ if(url)e.url=url;
+ const dest=e.url||'https://muse.ai';
+ const ses=session.fromPartition('persist:'+id);configureSession(ses,id);
+ applyRoute(ses,id);
+ const view=new WebContentsView({webPreferences:{session:ses,contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:true}});
+ e.view=view;e.lastUsed=Date.now();
+ try{mainWin.contentView.addChildView(view,1);}
+ catch(_){mainWin.contentView.addChildView(view);}
+ view.setVisible(activeTabId===id);layoutViews();
+ view.webContents.on('page-title-updated',(_ev,title)=>{
+  e.title=prettyTabTitle(id,title);renderTabs();});
+ view.webContents.on('did-finish-load',()=>{try{const u=view.webContents.getURL();
+   if(u&&OK_ORIGIN.test(u))e.url=u;}catch(_){}
+  view.webContents.executeJavaScript(`(()=>{if(document.getElementById('mt-bar'))return;const b=document.createElement('div');b.id='mt-bar';b.style.cssText='position:fixed;top:6px;right:6px;z-index:99999;display:flex;gap:6px';b.innerHTML='<button title="Beranda Muse Team" style="width:34px;height:34px;border-radius:50%;border:1px solid #ccc;background:#fff;cursor:pointer">⌂</button><button title="Refresh" style="width:34px;height:34px;border-radius:50%;border:1px solid #ccc;background:#fff;cursor:pointer">⟳</button>';b.children[0].onclick=()=>window.open('https://muse.ai/#mt-beranda','mt-beranda');b.children[1].onclick=()=>location.reload();document.body.appendChild(b)})()`).catch(()=>{});setTimeout(()=>probe(id,view),1500);});
+ e.recovery=attachRendererRecovery(view,id,dest);
+ attachOpen(view,id);
+ view.webContents.loadURL(dest).catch(err=>e.recovery.fail(err,dest));
+ enforceLiveBudget(id);renderTabs();
+ return view;}
 function cycleTab(dir){const ids=['home',...accountTabs.keys()];if(ids.length<2)return;
  let i=ids.indexOf(activeTabId);if(i<0)i=0;
  activateTab(ids[(i+dir+ids.length)%ids.length]);}
@@ -428,7 +485,7 @@ function errorPage(target,url,detail,accountId){
  const safe=String(detail||'Kode error / Error code: tidak diketahui / unknown').replace(/[<>&]/g,'');
  const who=String(accountId||'').replace(/[<>&]/g,'');
  const retry=(url&&OK_ORIGIN.test(url))?url:'https://muse.ai';
- wcOf(target).loadURL('data:text/html;charset=utf-8,'+encodeURIComponent('<meta charset=utf-8><body style="font-family:sans-serif;padding:2em"><h2>Gagal memuat / Failed</h2>'+(who?'<p>Tab akun / Account tab: '+who+'</p>':'')+'<p>'+safe+'</p><p>Sesi login tidak dihapus. UI Beranda Muse Team tetap utuh di tab Beranda. Tutup tab akun lain yang tidak dipakai bila memori penuh, lalu coba lagi. / Login session is kept. The Muse Team home UI stays intact on the Beranda tab. Close unused account tabs if memory is full, then retry.</p><p><a href="'+retry+'">Coba lagi / Retry</a></p></body>')).catch(()=>{});}
+ wcOf(target).loadURL('data:text/html;charset=utf-8,'+encodeURIComponent('<meta charset=utf-8><body style="font-family:sans-serif;padding:2em"><h2>Gagal memuat / Failed</h2>'+(who?'<p>Tab akun / Account tab: '+who+'</p>':'')+'<p>'+safe+'</p><p>Sesi login tidak dihapus. UI Beranda Muse Team tetap utuh di tab Beranda. Tab lain tidur otomatis demi memori; klik Coba lagi atau klik tab ini lagi. / Login session is kept. The Muse Team home UI stays intact on the Beranda tab. Other tabs sleep automatically to save memory; click Retry or click this tab again.</p><p><a href="'+retry+'">Coba lagi / Retry</a></p></body>')).catch(()=>{});}
 // Pemulihan renderer v0.6.0: layar putih saat chat biasanya renderer
 // Chromium mati/tidak responsif (tekanan memori/GPU), bukan sesi hilang.
 // Muat ulang URL terakhir maks 3x/2 menit pada session partition yang
@@ -538,49 +595,22 @@ function applyGlobalProxy(){applyRoute(session.defaultSession);
  ids.forEach(id=>applyRoute(session.fromPartition('persist:'+id),id));
  ST.vpn=(ST.vpnGlobal.on&&validProxy(ST.vpnGlobal.proxy))?{state:'menyala',detail:'Proxy global seluruh aplikasi: '+ST.vpnGlobal.proxy}
   :{state:'mati',detail:'Rute langsung (proxy per akun tetap berlaku bila diisi).'};saveState();}
-// Buka/aktifkan tab akun di jendela utama. Tab yang sudah ada diaktifkan
-// (bukan window/view baru); probeOnly membuat tab tanpa mengaktifkan agar
-// probe token tidak mengganggu tab yang sedang dilihat pengguna.
+// Buka/aktifkan tab akun di jendela utama (tab lazy v0.6.5, tanpa batas
+// jumlah: akun ke-13/20/50 sama saja). probeOnly membangunkan view
+// tanpa mengaktifkan agar probe tidak mengganggu tab yang dilihat.
 function openAccount(accountId,url,opts={}){
  let id=String(accountId||'utama').replace(/[^A-Za-z0-9_-]/g,'-'); if(!id.startsWith('akun-'))id='akun-'+id;
  if(!mainWin||mainWin.isDestroyed())createMain();
- const ex=accountTabs.get(id);
- if(ex&&!isGone(ex.view)){ex.lastUsed=Date.now();
-  // URL spesifik (bukan akar muse.ai) diikuti; akar tidak menavigasi
-  // tab yang sedang membuka chat tertentu.
-  if(url&&!/^https:\/\/muse\.ai\/?$/.test(url)&&ex.view.webContents.getURL()!==url)
-   ex.view.webContents.loadURL(url).catch(e=>{if(ex.recovery)ex.recovery.fail(e,url);
-    else errorPage(ex.view,url,errDetail(e),id);});
-  if(opts.probeOnly)renderTabs();else activateTab(id);
-  probe(id,ex.view);return ex.view;}
- if(ex)accountTabs.delete(id); // view lama mati: buat ulang tab yang sama
- const ses=session.fromPartition('persist:'+id); configureSession(ses,id);
- applyRoute(ses,id);
- const view=new WebContentsView({webPreferences:{session:ses,contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:true}});
- const entry={view,title:prettyTabTitle(id),lastUsed:Date.now()};
- accountTabs.set(id,entry);
- // Sisipkan di bawah tab bar (indeks 1: Beranda, tab akun..., tab bar).
- try{mainWin.contentView.addChildView(view,1);}
- catch(_){mainWin.contentView.addChildView(view);}
- view.setVisible(false);layoutViews();
- // v0.6.0 pool desktop: >12 tab hidup menekan memori renderer akun
- // baru. Tutup tab tersembunyi tertua (sesi partition tetap tersimpan).
- if(accountTabs.size>12){let oldest=null;
-  for(const [oid,oe] of accountTabs){if(oid===id||oid===activeTabId)continue;
-   if(!oldest||oe.lastUsed<oldest[1].lastUsed)oldest=[oid,oe];}
-  if(oldest)closeTab(oldest[0]);}
- view.webContents.on('page-title-updated',(_e,title)=>{
-  entry.title=prettyTabTitle(id,title);renderTabs();});
- // Tombol ⌂/⟳ melayang di halaman akun. Tab akun tanpa preload (halaman
- // muse.ai tidak boleh memegang teamNative), jadi ⌂ memakai window.open
- // khusus yang dicegat attachOpen untuk kembali ke tab Beranda.
- view.webContents.on('did-finish-load',()=>{view.webContents.executeJavaScript(`(()=>{if(document.getElementById('mt-bar'))return;const b=document.createElement('div');b.id='mt-bar';b.style.cssText='position:fixed;top:6px;right:6px;z-index:99999;display:flex;gap:6px';b.innerHTML='<button title="Beranda Muse Team" style="width:34px;height:34px;border-radius:50%;border:1px solid #ccc;background:#fff;cursor:pointer">⌂</button><button title="Refresh" style="width:34px;height:34px;border-radius:50%;border:1px solid #ccc;background:#fff;cursor:pointer">⟳</button>';b.children[0].onclick=()=>window.open('https://muse.ai/#mt-beranda','mt-beranda');b.children[1].onclick=()=>location.reload();document.body.appendChild(b)})()`).catch(()=>{});setTimeout(()=>probe(id,view),1500);});
- entry.recovery=attachRendererRecovery(view,id,url||'https://muse.ai');
- attachOpen(view,id);
- if(opts.probeOnly)renderTabs();else activateTab(id);
- view.webContents.loadURL(url||'https://muse.ai')
-  .catch(e=>entry.recovery.fail(e,url||'https://muse.ai'));
- return view;}
+ let e=accountTabs.get(id);
+ if(!e){e={view:null,title:prettyTabTitle(id),lastUsed:Date.now(),
+   url:url||'https://muse.ai',recovery:null};
+  accountTabs.set(id,e);} // tab terdaftar lazy; jumlah tab tak dibatasi
+ e.lastUsed=Date.now();
+ if(opts.probeOnly){const view=ensureView(id,url);renderTabs();
+  probe(id,view);return view;}
+ activateTab(id); // ensureView di dalam: tab tidur dibangunkan
+ if(url&&!/^https:\/\/muse\.ai\/?$/.test(url))ensureView(id,url);
+ probe(id,e.view);return e.view;}
 // Popup login OAuth tetap BrowserWindow terpisah (alur OAuth butuh
 // window sendiri), session partition sama dengan tab akunnya. Sesudah
 // popup ditutup fokus kembali ke tab akun; bila tab masih di halaman
@@ -591,8 +621,9 @@ function openPopup(id,url){const ses=session.fromPartition('persist:'+id);config
  const recovery=attachRendererRecovery(p,id,url);attachOpen(p,id);
  p.on('closed',()=>{if(!accountTabs.has(id)||!mainWin||mainWin.isDestroyed())return;
   activateTab(id);mainWin.show();mainWin.focus();
-  const wc=accountTabs.get(id).view.webContents;
-  if(/login|sign-?in|auth/i.test(wc.getURL()))wc.reload();});
+  const e=accountTabs.get(id);
+  if(e&&e.view&&!isGone(e.view)){const wc=e.view.webContents;
+   if(/login|sign-?in|auth/i.test(wc.getURL()))wc.reload();}});
  p.loadURL(url).catch(e=>recovery.fail(e,url));return p;}
 function guardNav(target){const check=(e,url)=>{if(url.startsWith('about:')||url.startsWith('blob:')||url.startsWith('data:'))return;
   if(!OK_ORIGIN.test(url)){e.preventDefault();if(/^https?:\/\//.test(url))shell.openExternal(url);}};
@@ -655,6 +686,9 @@ async function probeTokens(ids){
    const view=openAccount(id,null,{probeOnly:true});
    await new Promise(r=>setTimeout(r,3500));
    if(view&&!isGone(view))await probe(id,view,true);
+   // v0.6.5: sesudah diprobe tab ditidurkan (kecuali sedang dilihat)
+   // agar probe 20+ akun tidak menumpuk renderer hidup.
+   if(activeTabId!==id)hibernateTab(id);
    await new Promise(r=>setTimeout(r,700));
   }
  }finally{
@@ -664,6 +698,23 @@ async function probeTokens(ids){
  }
  return 'ok';}
 
+// Bangunkan semua akun BERURUTAN satu-satu (probeOnly) lalu tidurkan
+// tabnya: 20+ akun terdaftar/diprobe tanpa 20 renderer hidup sekaligus
+// (penyebab akun ke-13 gagal memuat). Tab tetap ada di strip (💤),
+// klik tab membangunkan penuh dari sesi yang sama.
+async function wakeAll(ids){
+ const canon=[...new Set((ids||[]).map(x=>{let id=String(x||'').replace(/[^A-Za-z0-9_-]/g,'-');
+  return id.startsWith('akun-')?id:'akun-'+id;}))].filter(Boolean);
+ if(!canon.length)return 'kosong';
+ notify('Bangunkan akun',canon.length+' akun berurutan; tab tidur tetap di strip, klik untuk membuka.');
+ for(const id of canon){
+  const view=openAccount(id,null,{probeOnly:true});
+  await new Promise(r=>setTimeout(r,3000));
+  if(view&&!isGone(view))await probe(id,view);
+  if(activeTabId!==id)hibernateTab(id);
+  await new Promise(r=>setTimeout(r,400));}
+ notify('Bangunkan akun selesai',canon.length+' akun sudah dibangunkan/diprobe berurutan.');
+ return 'ok';}
 const SESSION_DOMAINS=['muse.ai','meta.com','facebook.com','google.com','googleusercontent.com'];
 const canonId=x=>{let id=String(x||'').replace(/[^A-Za-z0-9_-]/g,'-');return id.startsWith('akun-')?id:'akun-'+id;};
 async function collectSessions(ids){
@@ -709,7 +760,7 @@ function ipc(){const h=(ch,fn)=>ipcMain.on('team:'+ch,(e,...a)=>{e.returnValue=f
  ipcMain.handle('team:restoreSessions',async(_e,j)=>{let v=[];try{v=JSON.parse(j)}catch(e){}return restoreSessions(v);});
  h('probeTokens',j=>{let ids=[];try{ids=JSON.parse(j)}catch(e){} probeTokens(ids);return 'ok';});
  h('wakeAll',j=>{let ids=[];try{ids=JSON.parse(j)}catch(e){}
-  ids.forEach((id,i)=>setTimeout(()=>{openAccount(id);notify('Bangunkan akun',id);},i*1500));return 'ok';});
+  wakeAll(ids);return 'ok';});
  h('enqueue',(a,t,k)=>{const item={id:'q'+Date.now(),accountId:a,text:t,kind:k||'broadcast',status:'antre',ts:Date.now()};
   ST.queue.unshift(item);saveState();processQueue(item);return item.id;});
  h('schedule',(id,epochMs,a,t)=>{ST.schedules[id]={epochMs,accountId:a,text:t};saveState();armSchedule(id);return 'ok';});
@@ -773,7 +824,7 @@ function menu(){const mac=process.platform==='darwin';
    click:()=>{if(activeTabId!=='home')closeTab(activeTabId);}},
   ...(mac?[]:[{type:'separator'},closeWin])]},
  {label:'Help',submenu:[{label:'GitHub',click:()=>shell.openExternal('https://github.com/looperid/muse-team-hub')},
- {label:'Tentang / About v0.6.4',enabled:false}]}]));}
+ {label:'Tentang / About v0.6.5',enabled:false}]}]));}
 // Jendela utama: tab bar (44px) di atas, view aktif di bawahnya.
 // webContents bawaan jendela tidak dipakai (tertutup view).
 function createMain(){

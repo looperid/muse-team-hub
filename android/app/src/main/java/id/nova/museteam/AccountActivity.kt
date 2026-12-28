@@ -1,5 +1,5 @@
 package id.nova.museteam
-// Panel akun muse.ai per proses slot (:akun1..:akun30), cookie/storage
+// Panel akun muse.ai per proses slot (:akun1..:akun50), cookie/storage
 // terisolasi per accountId. Login manual oleh pengguna.
 // v0.2.0: probe status baca-saja, deteksi kartu keputusan, antrean kirim
 // terverifikasi (hanya item berstatus "antre" yang sudah dikonfirmasi Nova
@@ -741,7 +741,7 @@ open class AccountActivity : ComponentActivity() {
         val slot = SlotPool.acquire(this, targetId)
         if (slot == null) {
             Toast.makeText(this,
-                "30 slot akun aktif penuh — tidurkan akun lain dulu",
+                "50 slot akun aktif penuh — tidurkan akun lain dulu",
                 Toast.LENGTH_LONG).show()
             return
         }
@@ -1350,7 +1350,7 @@ open class AccountActivity : ComponentActivity() {
     }
 }
 
-// 30 subclass slot proses (manifest :akun1..:akun30).
+// 50 subclass slot proses (manifest :akun1..:akun50, v0.6.5).
 class AccountActivity1 : AccountActivity()
 class AccountActivity2 : AccountActivity()
 class AccountActivity3 : AccountActivity()
@@ -1381,3 +1381,23 @@ class AccountActivity27 : AccountActivity()
 class AccountActivity28 : AccountActivity()
 class AccountActivity29 : AccountActivity()
 class AccountActivity30 : AccountActivity()
+class AccountActivity31 : AccountActivity()
+class AccountActivity32 : AccountActivity()
+class AccountActivity33 : AccountActivity()
+class AccountActivity34 : AccountActivity()
+class AccountActivity35 : AccountActivity()
+class AccountActivity36 : AccountActivity()
+class AccountActivity37 : AccountActivity()
+class AccountActivity38 : AccountActivity()
+class AccountActivity39 : AccountActivity()
+class AccountActivity40 : AccountActivity()
+class AccountActivity41 : AccountActivity()
+class AccountActivity42 : AccountActivity()
+class AccountActivity43 : AccountActivity()
+class AccountActivity44 : AccountActivity()
+class AccountActivity45 : AccountActivity()
+class AccountActivity46 : AccountActivity()
+class AccountActivity47 : AccountActivity()
+class AccountActivity48 : AccountActivity()
+class AccountActivity49 : AccountActivity()
+class AccountActivity50 : AccountActivity()

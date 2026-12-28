@@ -1,6 +1,6 @@
 package id.nova.museteam
 // Muse Team Android v0.2.0 — layar utama WebView UI tim + jembatan native
-// "AndroidTeam" (kontrak di bawah). Pool 30 proses akun (:akun1..:akun30):
+// "AndroidTeam" (kontrak di bawah). Pool 50 proses akun (:akun1..:akun50):
 // tiap akun WebView data-directory suffix = id akun, cookie/storage
 // terisolasi. Login manual; kirim/keputusan hanya atas konfirmasi Nova di
 // UI; jadwal tidak pernah mengirim sendiri. Tanpa heartbeat/bridge publik/
@@ -211,7 +211,7 @@ class MainActivity : ComponentActivity() {
         val accountId = SlotPool.canonical(rawAccountId)
         val slot = SlotPool.acquire(this, accountId)
         if (slot == null) {
-            Toast.makeText(this, "30 slot akun aktif penuh — tidurkan akun lain dulu",
+            Toast.makeText(this, "50 slot akun aktif penuh — tidurkan akun lain dulu",
                 Toast.LENGTH_LONG).show()
             return false
         }
@@ -270,7 +270,7 @@ class MainActivity : ComponentActivity() {
     inner class Bridge {
         @JavascriptInterface
         fun releaseSlot(accountId: String) {
-            // v0.6.0: slot pool 30 tidak pernah dilepas sebelumnya,
+            // v0.6.0: slot pool 50 tidak pernah dilepas sebelumnya,
             // sehingga akun tidur/terhapus tetap memakan slot selamanya.
             SlotPool.release(this@MainActivity, SlotPool.canonical(accountId))
         }
@@ -460,7 +460,7 @@ class MainActivity : ComponentActivity() {
                             1000 + accountId.hashCode().mod(100000),
                             "Akun $accountId dibangunkan",
                             if (slot != null) "Ketuk untuk membuka panel akun dan memperbarui status."
-                            else "30 slot akun aktif penuh — tidurkan akun lain dulu.",
+                            else "50 slot akun aktif penuh — tidurkan akun lain dulu.",
                             open)
                         if (index == ids.size - 1) emitNativeEvent("wake")
                     }, index * 1500L)
@@ -662,9 +662,11 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** Penugasan slot proses 1..30 yang konsisten per accountId. */
+/** Penugasan slot proses 1..50 yang konsisten per accountId (v0.6.5:
+ *  naik dari 30 agar akun ke-31..50 juga bisa aktif; proses slot hanya
+ *  berjalan saat panel akunnya dibuka, akun terdaftar tanpa batas). */
 object SlotPool {
-    const val MAX_ACTIVE = 30
+    const val MAX_ACTIVE = 50
     /** Id kanonis tunggal per akun: UI panel memakai "akun-<id>",
      *  antrean/broadcast memakai "<id>" mentah. Tanpa kanonikalisasi
      *  keduanya menjadi suffix storage WebView berbeda -> sesi login
@@ -809,6 +811,26 @@ object SlotPool {
         28 -> AccountActivity28::class.java
         29 -> AccountActivity29::class.java
         30 -> AccountActivity30::class.java
+        31 -> AccountActivity31::class.java
+        32 -> AccountActivity32::class.java
+        33 -> AccountActivity33::class.java
+        34 -> AccountActivity34::class.java
+        35 -> AccountActivity35::class.java
+        36 -> AccountActivity36::class.java
+        37 -> AccountActivity37::class.java
+        38 -> AccountActivity38::class.java
+        39 -> AccountActivity39::class.java
+        40 -> AccountActivity40::class.java
+        41 -> AccountActivity41::class.java
+        42 -> AccountActivity42::class.java
+        43 -> AccountActivity43::class.java
+        44 -> AccountActivity44::class.java
+        45 -> AccountActivity45::class.java
+        46 -> AccountActivity46::class.java
+        47 -> AccountActivity47::class.java
+        48 -> AccountActivity48::class.java
+        49 -> AccountActivity49::class.java
+        50 -> AccountActivity50::class.java
         else -> AccountActivity1::class.java
     }
 }

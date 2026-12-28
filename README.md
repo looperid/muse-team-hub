@@ -90,6 +90,13 @@ Indonesian–English, full-height side menu.*
   view internal dipulihkan dari berkas lokal, klik tab Beranda juga
   memulihkan UI yang tertimpa, dan navigasi Beranda ke halaman akun
   membuka tab akun terpisah.
+  v0.6.5: akun lebih dari 12 sampai 20+ di semua platform. Desktop
+  (Windows/macOS): pool 12 yang menutup tab dihapus, tab lazy/hibernasi
+  tanpa batas jumlah (maks 4 renderer hidup, tab tidur 💤 dibangunkan
+  dari sesi yang sama saat diklik; wake/probe semua akun berurutan
+  satu-satu lalu ditidurkan). Android: slot proses 30 -> 50. iOS: tab
+  lazy tanpa batas jumlah (maks 3 WKWebView hidup, sisanya tidur 💤).
+  Beranda tetap utuh (v0.6.4).
 - `windows/` — Electron, session partition per akun. Installer:
   Actions `windows.yml`.
 - `apple/macos/` — Electron macOS, dmg unsigned (Gatekeeper:
