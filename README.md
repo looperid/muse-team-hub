@@ -84,6 +84,12 @@ Indonesian–English, full-height side menu.*
   checkpoint snapshot + Undo, log lokal. Bila aktif, ambil papan
   butuh inspect dan kirim papan butuh control; penimpaan papan
   membuat checkpoint dulu. Skill katalog karakter-3d-mcp-aman.
+  v0.6.4: kegagalan muat tab akun desktop (Windows/macOS) tidak lagi
+  menimpa UI Beranda/tab bar. Halaman "Gagal memuat" berkode error
+  hanya tampil di tab akun/popup yang gagal sesudah retry terbatas;
+  view internal dipulihkan dari berkas lokal, klik tab Beranda juga
+  memulihkan UI yang tertimpa, dan navigasi Beranda ke halaman akun
+  membuka tab akun terpisah.
 - `windows/` — Electron, session partition per akun. Installer:
   Actions `windows.yml`.
 - `apple/macos/` — Electron macOS, dmg unsigned (Gatekeeper:

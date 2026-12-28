@@ -3,7 +3,7 @@ import WebKit
 import CryptoKit
 import UserNotifications
 
-// Muse Team Hub iOS v0.6.3 — kerangka orisinal SwiftUI + WKWebView.
+// Muse Team Hub iOS v0.6.4 — kerangka orisinal SwiftUI + WKWebView.
 // Layar utama memuat UI tim penuh dari bundle (web/index.html, sama dengan
 // prototipe web/Android/Windows/macOS). Tombol "buka panel" di UI web
 // memanggil window.open('https://muse.ai/#akun-<id>', 'akun-<id>'):
@@ -14,7 +14,7 @@ import UserNotifications
 // .default()). WKWebView tiap tab dipertahankan hidup selama tabnya ada,
 // jadi pindah tab tidak memuat ulang halaman.
 // Login manual oleh pengguna; tanpa otomasi login/kirim/persetujuan.
-let museTeamVersion = "0.6.3"
+let museTeamVersion = "0.6.4"
 
 /// UUID stabil dari accountId agar data store akun yang sama selalu sama
 /// antar peluncuran (cookie/login awet per akun).
@@ -29,7 +29,7 @@ func stableUUID(for accountId: String) -> UUID {
                        bytes[12], bytes[13], bytes[14], bytes[15]))
 }
 
-/// State native iOS v0.6.3 (probe/unduhan/antrean/keputusan) di UserDefaults.
+/// State native iOS v0.6.4 (probe/unduhan/antrean/keputusan) di UserDefaults.
 enum NativeStore {
     static var json: String {
         get { UserDefaults.standard.string(forKey: "nativeState") ??
@@ -606,13 +606,9 @@ struct AccountWebView: UIViewRepresentable {
             return ["muse.ai", "meta.com", "facebook.com", "google.com",
                     "googleusercontent.com"].contains { h == $0 || h.hasSuffix("." + $0) }
         }
-        override func webView(_ webView: WKWebView,
+        func webView(_ webView: WKWebView,
                      decidePolicyFor navigationAction: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-            if navigationAction.shouldPerformDownload {
-                super.webView(webView, decidePolicyFor: navigationAction, decisionHandler: decisionHandler)
-                return
-            }
             let url = navigationAction.request.url
             if trusted(url) || url?.scheme == "about" || url?.scheme == "blob" ||
                url?.scheme == "data" {

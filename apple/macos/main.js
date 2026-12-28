@@ -1,4 +1,7 @@
-// Muse Team Hub Electron v0.6.3 — orisinal Nova-Winova.
+// Muse Team Hub Electron v0.6.4 — orisinal Nova-Winova.
+// v0.6.4: kegagalan muat tab akun TIDAK menimpa UI Beranda/tab bar;
+// halaman error berkode hanya di tab akun/popup, UI internal dipulihkan
+// dari berkas lokal (klik Beranda juga memulihkan UI yang tertimpa).
 // Panel akun session partition persisten; probe/antrean/jadwal/keputusan
 // hanya berjalan atas tindakan pengguna di UI (kirim selalu konfirmasi UI).
 // v0.6.0 (tab): akun tampil sebagai TAB di jendela utama (WebContentsView:
@@ -7,7 +10,8 @@
 // Popup login OAuth tetap window terpisah (kebutuhan alur OAuth).
 const {app,BrowserWindow,WebContentsView,Menu,session,shell,dialog,ipcMain,Notification}=require('electron');
 const path=require('path'),fs=require('fs'),https=require('https');
-const accountTabs=new Map(); // id -> {view,title,lastUsed}
+const accountTabs=new Map(); // id -> {view,title,lastUsed,recovery}
+const orphanViews=new Set(); // view akun tertutup: tetap disembunyikan
 let mainWin=null,homeView=null,tabBarView=null,activeTabId='home';
 const TAB_H=44;
 const wcOf=t=>t&&t.webContents?t.webContents:t;
@@ -32,11 +36,15 @@ function activeView(){return activeTabId==='home'?homeView
 function activeWc(){const v=activeView();return v&&!isGone(v)?v.webContents:null;}
 function activateTab(id){if(id!=='home'&&!accountTabs.has(id))id='home';
  activeTabId=id;const e=accountTabs.get(id);if(e)e.lastUsed=Date.now();
+ if(id==='home')ensureInternalUi();
  if(homeView)homeView.setVisible(id==='home');
  for(const [tid,te] of accountTabs)te.view.setVisible(tid===id);
+ for(const v of orphanViews)try{v.setVisible(false);}catch(_){}
  layoutViews();renderTabs();
  const wc=activeWc();if(wc)try{wc.focus();}catch(_){}}
 function destroyView(view){if(!view)return;
+ try{view.setVisible(false);}catch(_){}
+ orphanViews.add(view);setTimeout(()=>orphanViews.delete(view),10000);
  try{if(mainWin&&!mainWin.isDestroyed())mainWin.contentView.removeChildView(view);}catch(_){}
  const wc=view.webContents;
  if(wc&&!wc.isDestroyed())try{
@@ -94,6 +102,20 @@ function loadTabBar(){if(!tabBarView||isGone(tabBarView))return Promise.resolve(
   return tabBarView.webContents.loadFile(f).then(()=>renderTabs());}
  catch(e){return tabBarView.webContents.loadURL(tabBarUrl())
   .then(()=>renderTabs()).catch(()=>{});}}
+// UI internal (Beranda + tab bar) hanya boleh memuat berkas lokalnya.
+// Bila URL-nya sudah tertimpa halaman akun/error, pulihkan dari berkas
+// lokal; jangan pernah menampilkan halaman error akun di view internal.
+function isLocalHomeUrl(u){return /^file:/i.test(u||'')&&/web[\\/]index\.html/i.test(decodeURIComponent(u||''));}
+function isLocalTabBarUrl(u){return (/^file:/i.test(u||'')&&/tabbar\.html/i.test(u||''))||String(u||'').startsWith('data:text/html');}
+function recoverInternal(kind){
+ if(kind==='tab-bar'){loadTabBar().catch(()=>{});return;}
+ if(homeView&&!isGone(homeView))
+  homeView.webContents.loadFile(path.join(__dirname,'web','index.html')).catch(()=>{});}
+function ensureInternalUi(){
+ try{if(homeView&&!isGone(homeView)){const u=homeView.webContents.getURL();
+  if(u&&!isLocalHomeUrl(u))recoverInternal('main-ui');}}catch(_){}
+ try{if(tabBarView&&!isGone(tabBarView)){const u=tabBarView.webContents.getURL();
+  if(u&&!isLocalTabBarUrl(u))recoverInternal('tab-bar');}}catch(_){}}
 let ST={probes:{},downloads:[],decisions:[],queue:[],vpn:{state:'mati',detail:'Tunnel sistem tidak dibundel di Electron; pakai VPN sistem/proxy per akun.'},ip:{before:'',after:''},proxies:{},schedules:{},vpnGlobal:{on:false,proxy:''},tokenProbe:{}};
 const stateFile=()=>path.join(app.getPath('userData'),'native-state.json');
 const validProxy=p=>/^(https?|socks[45]):\/\/[^\s/:@]+(:[^\s/@]+)?@?[^\s/:]+:\d{1,5}$/i.test(p||'')||/^[^\s/:]+:\d{1,5}$/.test(p||'');
@@ -397,9 +419,16 @@ async function probe(id,target,deep){try{if(isGone(target))return;
  (r.decisions||[]).forEach(d=>{const txt=typeof d==="string"?d:d.text;if(!txt)return;const did=id+"-"+txt;if(!ST.decisions.find(x=>x.id===did))
   ST.decisions.unshift({id:did,accountId:id,text:txt,ts:Date.now(),status:"menunggu"});});
  saveState();}catch(e){}}
-function errorPage(target,url,detail){if(isGone(target))return;
- const safe=String(detail||'').replace(/[<>&]/g,'');
- wcOf(target).loadURL('data:text/html;charset=utf-8,'+encodeURIComponent('<meta charset=utf-8><body style="font-family:sans-serif;padding:2em"><h2>Gagal memuat / Failed</h2><p>'+safe+'</p><p>Sesi login tidak dihapus. Tutup tab akun lain yang tidak dipakai bila memori penuh, lalu coba lagi. / Login session is kept. Close unused account tabs if memory is full, then retry.</p><p><a href="https://muse.ai">Coba lagi / Retry</a></p></body>')).catch(()=>{});}
+const errDetail=e=>'Kode error / Error code: '+((e&&e.code)||'tidak diketahui / unknown')+' '+String((e&&e.message)||e||'');
+// Halaman error HANYA untuk tab akun/popup OAuth. View internal
+// (Beranda/tab bar) tidak pernah ditimpa: ia dipulihkan dari berkas lokal.
+function errorPage(target,url,detail,accountId){
+ if(accountId==='main-ui'||accountId==='tab-bar'){recoverInternal(accountId);return;}
+ if(isGone(target))return;
+ const safe=String(detail||'Kode error / Error code: tidak diketahui / unknown').replace(/[<>&]/g,'');
+ const who=String(accountId||'').replace(/[<>&]/g,'');
+ const retry=(url&&OK_ORIGIN.test(url))?url:'https://muse.ai';
+ wcOf(target).loadURL('data:text/html;charset=utf-8,'+encodeURIComponent('<meta charset=utf-8><body style="font-family:sans-serif;padding:2em"><h2>Gagal memuat / Failed</h2>'+(who?'<p>Tab akun / Account tab: '+who+'</p>':'')+'<p>'+safe+'</p><p>Sesi login tidak dihapus. UI Beranda Muse Team tetap utuh di tab Beranda. Tutup tab akun lain yang tidak dipakai bila memori penuh, lalu coba lagi. / Login session is kept. The Muse Team home UI stays intact on the Beranda tab. Close unused account tabs if memory is full, then retry.</p><p><a href="'+retry+'">Coba lagi / Retry</a></p></body>')).catch(()=>{});}
 // Pemulihan renderer v0.6.0: layar putih saat chat biasanya renderer
 // Chromium mati/tidak responsif (tekanan memori/GPU), bukan sesi hilang.
 // Muat ulang URL terakhir maks 3x/2 menit pada session partition yang
@@ -416,15 +445,26 @@ function rendererLog(kind,accountId,detail,url){
 // (popup OAuth); pemulihan bekerja pada webContents-nya.
 function attachRendererRecovery(target,accountId,fallbackUrl){
  const wc=wcOf(target);let times=[],pending=false,unresponsive=false,lastUrl=fallbackUrl||'https://muse.ai';
+ const isInternal=accountId==='main-ui'||accountId==='tab-bar';
+ let lastFail=null; // {code,desc,url} kegagalan muat terakhir tab ini
  const remember=u=>{if(u&&OK_ORIGIN.test(u))lastUrl=u;};
  wc.on('did-start-navigation',(_e,u,_i,main)=>{if(main)remember(u);});
  wc.on('did-navigate',(_e,u)=>remember(u));
  wc.on('did-navigate-in-page',(_e,u,main)=>{if(main)remember(u);});
  function schedule(reason,url){
-  if(isGone(target)||pending)return false;
+  if(isGone(target))return false;
+  if(pending)return true; // pemulihan sudah berjalan: jangan timpa error
   const now=Date.now();times=times.filter(t=>now-t<=120000);
   if(times.length>=5){rendererLog('renderer-recovery-exhausted',accountId,reason,url||lastUrl);
-   errorPage(target,url||lastUrl);return false;}
+   if(isInternal){ // UI internal: pulihkan berkas lokal, bukan error page
+    times=[];pending=true;
+    setTimeout(()=>{pending=false;recoverInternal(accountId);},5000);
+    return true;}
+   // Tab akun: halaman error berkode hanya di tab akun ini.
+   errorPage(target,(lastFail&&lastFail.url)||url||lastUrl,
+    lastFail?('Kode error / Error code: '+lastFail.code+' '+lastFail.desc)
+     :'Kode error / Error code: tidak diketahui / unknown ('+reason+')',accountId);
+   return true;}
   times.push(now);pending=true;
   const attempt=times.length,delay=[800,2000,5000,10000,20000][attempt-1]||20000;
   rendererLog('renderer-recovery',accountId,reason+' attempt='+attempt+' delayMs='+delay,url||lastUrl);
@@ -432,9 +472,10 @@ function attachRendererRecovery(target,accountId,fallbackUrl){
    const dest=(url&&OK_ORIGIN.test(url))?url:lastUrl;
    // reload() mempertahankan riwayat/session; loadURL hanya bila
    // renderer benar-benar gone dan reload tidak lagi bermakna.
-   if(accountId==='main-ui')wc.loadFile(path.join(__dirname,'web','index.html')).catch(()=>{});
-   else if(accountId==='tab-bar')loadTabBar().catch(()=>{});
-   else if(reason.startsWith('render-process-gone'))wc.loadURL(dest).catch(()=>errorPage(target,dest));
+   if(isInternal)recoverInternal(accountId);
+   else if(reason.startsWith('render-process-gone'))
+    wc.loadURL(dest).catch(e=>{lastFail={code:(e&&e.code)||'unknown',desc:String((e&&e.message)||e),url:dest};
+     schedule('loadURL-rejected code='+lastFail.code,dest);});
    else wc.reload();},delay);
   return true;
  }
@@ -456,7 +497,10 @@ function attachRendererRecovery(target,accountId,fallbackUrl){
   rendererLog('renderer-responsive',accountId,'recovered without reload',lastUrl);});
  wc.on('did-fail-load',(_e,code,desc,url,main)=>{
   if(!main||code===-3)return;
+  if(/^(data:|about:)/i.test(url||''))return; // halaman error itu sendiri
+  lastFail={code,desc,url};
   rendererLog('did-fail-load',accountId,'code='+code+' '+desc,url);
+  if(isInternal){schedule('did-fail-load code='+code,url);return;}
   // v0.6.0: akun baru (ke-13+) gagal memuat langsung tampil error tanpa
   // kode. Semua kode kini dicoba ulang terbatas; percobaan >=2 bersihkan
   // cache (bukan cookie/login), >=3 paksa rute langsung (proxy basi
@@ -465,7 +509,7 @@ function attachRendererRecovery(target,accountId,fallbackUrl){
   if(tries>=1&&accountId!=='main-ui'&&accountId!=='tab-bar'){try{wc.session.clearCache();}catch(e){}}
   if(tries>=2&&accountId!=='main-ui'&&accountId!=='tab-bar'){try{wc.session.setProxy({mode:'direct'});}catch(e){}}
   if(schedule('did-fail-load code='+code,url))return;
-  errorPage(target,url||lastUrl,'Kode error / Error code: '+code+' '+desc);
+  errorPage(target,url||lastUrl,'Kode error / Error code: '+code+' '+desc,accountId);
  });
  // Watchdog layar putih: SPA selesai dimuat tetapi body benar-benar
  // kosong sesudah jeda render. Hanya URL tepercaya, retry terbatas.
@@ -477,7 +521,13 @@ function attachRendererRecovery(target,accountId,fallbackUrl){
     if(blank)schedule('blank-page-watchdog',checkUrl);}catch(e){}
   },8000);
  });
- return {reset:()=>{times=[];}};
+ return {reset:()=>{times=[];},
+  // Penolakan loadURL masuk jalur retry yang sama (bukan error page
+  // seketika yang menimpa tab/UI selagi retry terjadwal).
+  fail:(e,url)=>{if(isInternal){schedule('loadURL-rejected',url);return;}
+   lastFail={code:(e&&e.code)||'unknown',desc:String((e&&e.message)||e),url:url||lastUrl};
+   if(!schedule('loadURL-rejected code='+lastFail.code,url||lastUrl))
+    errorPage(target,url||lastUrl,errDetail(e),accountId);}};
 }
 function applyRoute(ses,id){const g=ST.vpnGlobal||{};
  if(g.on&&validProxy(g.proxy))ses.setProxy({proxyRules:g.proxy}).catch(()=>{});
@@ -499,7 +549,8 @@ function openAccount(accountId,url,opts={}){
   // URL spesifik (bukan akar muse.ai) diikuti; akar tidak menavigasi
   // tab yang sedang membuka chat tertentu.
   if(url&&!/^https:\/\/muse\.ai\/?$/.test(url)&&ex.view.webContents.getURL()!==url)
-   ex.view.webContents.loadURL(url).catch(()=>errorPage(ex.view,url));
+   ex.view.webContents.loadURL(url).catch(e=>{if(ex.recovery)ex.recovery.fail(e,url);
+    else errorPage(ex.view,url,errDetail(e),id);});
   if(opts.probeOnly)renderTabs();else activateTab(id);
   probe(id,ex.view);return ex.view;}
  if(ex)accountTabs.delete(id); // view lama mati: buat ulang tab yang sama
@@ -524,10 +575,11 @@ function openAccount(accountId,url,opts={}){
  // muse.ai tidak boleh memegang teamNative), jadi ⌂ memakai window.open
  // khusus yang dicegat attachOpen untuk kembali ke tab Beranda.
  view.webContents.on('did-finish-load',()=>{view.webContents.executeJavaScript(`(()=>{if(document.getElementById('mt-bar'))return;const b=document.createElement('div');b.id='mt-bar';b.style.cssText='position:fixed;top:6px;right:6px;z-index:99999;display:flex;gap:6px';b.innerHTML='<button title="Beranda Muse Team" style="width:34px;height:34px;border-radius:50%;border:1px solid #ccc;background:#fff;cursor:pointer">⌂</button><button title="Refresh" style="width:34px;height:34px;border-radius:50%;border:1px solid #ccc;background:#fff;cursor:pointer">⟳</button>';b.children[0].onclick=()=>window.open('https://muse.ai/#mt-beranda','mt-beranda');b.children[1].onclick=()=>location.reload();document.body.appendChild(b)})()`).catch(()=>{});setTimeout(()=>probe(id,view),1500);});
- attachRendererRecovery(view,id,url||'https://muse.ai');
+ entry.recovery=attachRendererRecovery(view,id,url||'https://muse.ai');
  attachOpen(view,id);
  if(opts.probeOnly)renderTabs();else activateTab(id);
- view.webContents.loadURL(url||'https://muse.ai').catch(()=>errorPage(view,url||'https://muse.ai'));
+ view.webContents.loadURL(url||'https://muse.ai')
+  .catch(e=>entry.recovery.fail(e,url||'https://muse.ai'));
  return view;}
 // Popup login OAuth tetap BrowserWindow terpisah (alur OAuth butuh
 // window sendiri), session partition sama dengan tab akunnya. Sesudah
@@ -536,16 +588,26 @@ function openAccount(accountId,url,opts={}){
 function openPopup(id,url){const ses=session.fromPartition('persist:'+id);configureSession(ses,id);
  const p=new BrowserWindow({width:900,height:760,title:'Masuk / Sign in — '+id,
   webPreferences:{session:ses,contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:true}});
- attachRendererRecovery(p,id,url);attachOpen(p,id);
+ const recovery=attachRendererRecovery(p,id,url);attachOpen(p,id);
  p.on('closed',()=>{if(!accountTabs.has(id)||!mainWin||mainWin.isDestroyed())return;
   activateTab(id);mainWin.show();mainWin.focus();
   const wc=accountTabs.get(id).view.webContents;
   if(/login|sign-?in|auth/i.test(wc.getURL()))wc.reload();});
- p.loadURL(url).catch(()=>errorPage(p,url));return p;}
+ p.loadURL(url).catch(e=>recovery.fail(e,url));return p;}
 function guardNav(target){const check=(e,url)=>{if(url.startsWith('about:')||url.startsWith('blob:')||url.startsWith('data:'))return;
   if(!OK_ORIGIN.test(url)){e.preventDefault();if(/^https?:\/\//.test(url))shell.openExternal(url);}};
  wcOf(target).on('will-navigate',check);wcOf(target).on('will-redirect',check);}
 function attachOpen(target,accountId){if(accountId)guardNav(target);
+ else{ // Beranda: UI utama tidak boleh dinavigasi ke halaman akun/situs
+  // lain; tautan akun membuka tab akun, tautan lain ke browser luar.
+  const homeCheck=(e,url)=>{if(/^(file:|data:|about:|blob:)/i.test(url))return;
+   e.preventDefault();
+   const frag=url.split('#')[1]||'';
+   if(/^https:\/\/muse\.ai(\/|$)/.test(url))
+    openAccount(frag.startsWith('akun-')?frag:'akun-utama',url.split('#')[0]);
+   else if(/^https?:\/\//.test(url))shell.openExternal(url);};
+  wcOf(target).on('will-navigate',homeCheck);
+  wcOf(target).on('will-redirect',homeCheck);}
  wcOf(target).setWindowOpenHandler(({url,frameName})=>{
  if(accountId&&(frameName==='mt-beranda'||/^https:\/\/muse\.ai\/#mt-beranda/.test(url))){
   if(mainWin&&!mainWin.isDestroyed()){activateTab('home');mainWin.show();mainWin.focus();}}
@@ -711,7 +773,7 @@ function menu(){const mac=process.platform==='darwin';
    click:()=>{if(activeTabId!=='home')closeTab(activeTabId);}},
   ...(mac?[]:[{type:'separator'},closeWin])]},
  {label:'Help',submenu:[{label:'GitHub',click:()=>shell.openExternal('https://github.com/looperid/muse-team-hub')},
- {label:'Tentang / About v0.6.3',enabled:false}]}]));}
+ {label:'Tentang / About v0.6.4',enabled:false}]}]));}
 // Jendela utama: tab bar (44px) di atas, view aktif di bawahnya.
 // webContents bawaan jendela tidak dipakai (tertutup view).
 function createMain(){
@@ -725,7 +787,9 @@ function createMain(){
  activeTabId='home';
  attachRendererRecovery(homeView,'main-ui','');attachOpen(homeView);
  attachRendererRecovery(tabBarView,'tab-bar','');
- homeView.webContents.loadFile(path.join(__dirname,'web','index.html')).catch(()=>{});
+ tabBarView.webContents.on('did-finish-load',()=>renderTabs());
+ homeView.webContents.loadFile(path.join(__dirname,'web','index.html'))
+  .catch(()=>setTimeout(()=>recoverInternal('main-ui'),2000));
  loadTabBar().catch(()=>{});
  layoutViews();activateTab('home');
  const relayout=()=>layoutViews();
