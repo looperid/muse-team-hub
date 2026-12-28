@@ -539,7 +539,7 @@ struct AccountWebView: UIViewRepresentable {
         // Popup OAuth: WKWebView anak dari configuration yang diberikan
         // sistem berbagi data store/cookie akun; tanpa ini window.open
         // login hilang diam-diam (return nil).
-        override func webView(_ webView: WKWebView,
+        func webView(_ webView: WKWebView,
                      createWebViewWith configuration: WKWebViewConfiguration,
                               for navigationAction: WKNavigationAction,
                               windowFeatures: WKWindowFeatures) -> WKWebView? {
