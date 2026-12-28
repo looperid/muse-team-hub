@@ -1,0 +1,31 @@
+name: macOS asset v0.6.7
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Build dmg and upload to release v0.6.7
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          cd apple/macos
+          npm install --no-audit --no-fund
+          npm run dist:mac
+          ls -la dist/
+          cd dist && zip -r ../../../MuseTeamHub-v0.6.7-macos.zip *.dmg && cd ../../..
+          gh release upload v0.6.7 MuseTeamHub-v0.6.7-macos.zip --clobber
+          git config user.name "looperid"
+          git config user.email "looperid@users.noreply.github.com"
+          git rm -q .github/workflows/macos-v067.yml
+          git commit -m "Remove one-off macOS v0.6.7 workflow"
+          git push origin HEAD:main
+          gh release view v0.6.7 --json url,assets
