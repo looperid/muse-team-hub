@@ -606,9 +606,13 @@ struct AccountWebView: UIViewRepresentable {
             return ["muse.ai", "meta.com", "facebook.com", "google.com",
                     "googleusercontent.com"].contains { h == $0 || h.hasSuffix("." + $0) }
         }
-        func webView(_ webView: WKWebView,
+        override func webView(_ webView: WKWebView,
                      decidePolicyFor navigationAction: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+            if navigationAction.shouldPerformDownload {
+                super.webView(webView, decidePolicyFor: navigationAction, decisionHandler: decisionHandler)
+                return
+            }
             let url = navigationAction.request.url
             if trusted(url) || url?.scheme == "about" || url?.scheme == "blob" ||
                url?.scheme == "data" {
