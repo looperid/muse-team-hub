@@ -521,7 +521,7 @@ struct AccountWebView: UIViewRepresentable {
             return ["muse.ai", "meta.com", "facebook.com", "google.com",
                     "googleusercontent.com"].contains { h == $0 || h.hasSuffix("." + $0) }
         }
-        func webView(_ webView: WKWebView,
+        override func webView(_ webView: WKWebView,
                      decidePolicyFor navigationAction: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             let url = navigationAction.request.url
@@ -539,7 +539,7 @@ struct AccountWebView: UIViewRepresentable {
         // Popup OAuth: WKWebView anak dari configuration yang diberikan
         // sistem berbagi data store/cookie akun; tanpa ini window.open
         // login hilang diam-diam (return nil).
-        func webView(_ webView: WKWebView,
+        override func webView(_ webView: WKWebView,
                      createWebViewWith configuration: WKWebViewConfiguration,
                               for navigationAction: WKNavigationAction,
                               windowFeatures: WKWindowFeatures) -> WKWebView? {
