@@ -107,7 +107,7 @@ body.sheetOpen{overflow:hidden}.sheetOverlay{position:fixed;inset:0;z-index:80;b
 </header>
 <div id="scrim" onclick="document.body.classList.remove('open')"></div>
 <div class="layout">
- <nav id="drawer"><div class="dhead"><div class="dbrand"><div class="brandmark">🤝</div><div><div class="dtitle">Muse Team</div><div class="dsub">Nova–Winova · v0.5.8</div></div></div><input id="mq" oninput="renderNav()"></div><div id="nav"></div><div class="dfoot">Nova–Winova · v0.5.8</div></nav>
+ <nav id="drawer"><div class="dhead"><div class="dbrand"><div class="brandmark">🤝</div><div><div class="dtitle">Muse Team</div><div class="dsub">Nova–Winova · v0.5.9</div></div></div><input id="mq" oninput="renderNav()"></div><div id="nav"></div><div class="dfoot">Nova–Winova · v0.5.9</div></nav>
  <main id="main"></main>
 </div>
 <footer>Aplikasi ini dibuat oleh Nova Teddy C (087741406981) &amp; Winova (AI agent/assistant)</footer>
@@ -504,8 +504,8 @@ approval:'Replacement for Auto Approve: important approvals are always manual by
 keybank:'Store labeled API keys, locally encrypted. Never share an export file containing keys.'}}};
 
 Object.assign(L.id,{roomsSub:'Ruang bersama tim: lokal di perangkat ini, atau server Supabase milikmu sendiri. Broadcast selalu konfirmasi Nova, relay dibatasi ronde.',roomName:'Nama ruang',addRoom:'+ Ruang',members:'Anggota',commander:'Commander',roundCap:'Batas ronde',roomMsg:'Pesan ke ruang… (@nama / @semua)',sendRoomMsg:'Kirim ke ruang',supaTitle:'Server Supabase milikmu (opsional)',supaUrl:'URL proyek Supabase',supaKey:'Anon key (disimpan terenkripsi)',supaSave:'Simpan server',supaSaved:'Server tersimpan, anon key terenkripsi lokal.',supaNote:'Tanpa server pun ruang lokal tetap jalan. Tabel yang dibutuhkan: rooms_messages (room, sender, text, ts).',supaPush:'Kirim pesan ruang ke Supabase',supaPull:'Tarik pesan dari Supabase',projSub:'Folder akun + proyek: side chat berlabel, status, catatan keputusan.',folderName:'Nama folder akun',addFolder:'+ Folder',projName:'Nama proyek',addProj:'+ Proyek',sideLabel:'Label side chat',decisionNote:'Catatan keputusan',stRunning:'Running',stDone:'Done',stStuck:'Stuck',accFolder:'Folder akun',noFolder:'Tanpa folder',weeklyLeft:'sisa mingguan',infoRooms:'Ruang lokal/Supabase milik sendiri, @mention, commander, batas ronde.',infoProjects:'Folder akun, side chat berlabel, status dan catatan keputusan.'});
-Object.assign(L.id,{protoVer:'Muse Team v0.5.8',
-hsub:'Tim produksi Muse · multi-akun tanpa batas · semua fitur terbuka · data lokal · v0.5.8',
+Object.assign(L.id,{protoVer:'Muse Team v0.5.9',
+hsub:'Tim produksi Muse · multi-akun tanpa batas · semua fitur terbuka · data lokal · v0.5.9',
 monSub:'Status nyata dari probe native (login, kuota, avatar) + laporan token semua akun: sisa mingguan gratis, sisa redeem/tambahan, dan tanggal reset bila terbaca. Tanpa bridge native / belum terbaca dinyatakan jujur; % manual hanya cadangan.',
 bcSub:'Satu pesan ke akun terpilih. Dengan bridge native: kirim terverifikasi lewat antrean, selalu dialog konfirmasi Nova dulu. Tanpa native: salin-tempel manual (dinyatakan jujur).',
 chatSub:'Satu window chat bersama: Nova dan semua akun dalam satu timeline. Kirim sekali diterima semua tercentang (@semua bawaan) lewat antrean native aman satu-satu setelah konfirmasi Nova; balasan akun masuk timeline dan di-relay ke akun lain dengan batas ronde; commander mengoordinasikan.',
@@ -513,7 +513,7 @@ chainSub:'Langkah berurutan antar-akun. Kirim langkah terverifikasi (dialog konf
 schedSub:'Jadwal beralarm native: saat jatuh tempo pesan masuk antrean menunggu konfirmasi Nova — tidak terkirim sendiri. Tanpa native: pengingat lokal saja.',
 decSub:'Kartu izin terdeteksi dari sesi akun (native) + antrean manual. Tombol keputusan hanya bekerja atas klik Nova; tidak ada persetujuan otomatis.',
 aiSub:'Chat API nyata memakai API key milik Nova dari Bank API Key / daftar AI Lain (endpoint resmi penyedia). Bila CORS/jaringan memblokir, dinyatakan jujur. Atau buka situs resminya.',
-vpnWarn:'Tunnel dinyalakan dari profil tersimpan: konfigurasi didekripsi lokal lalu dikirim ke bridge native (Android VpnService / Electron). Tanpa bridge native tunnel tidak bisa jalan dari web. VPN tidak menjamin akses wilayah/fitur dan tidak mengubah kuota/limit akun.',
+vpnWarn:'Android: profil WireGuard menjalankan tunnel sistem asli. Windows/macOS: berkas .conf/.ovpn Proton/WireGuard/OpenVPN hanya tersimpan terenkripsi di Muse Team — Electron tidak membundel tunnel, jadi berkas itu TIDAK mengubah IP dari dalam aplikasi. Di Windows/macOS aktifkan Proton VPN/WireGuard resmi sebagai VPN sistem, atau isi proxy global yang benar-benar berjalan. iOS/web: tunnel tidak dibundel. VPN tidak menjamin akses wilayah/fitur dan tidak mengubah kuota/limit akun.',
 mcpSub:'Papan bersama: lokal, atau live ke server MCP/catatan milik Nova sendiri (URL + kunci agen) — ambil (GET) / kirim (POST) lalu segarkan. Tanpa bridge publik pihak lain.',
 pairSub:'Sinkronisasi ruang lewat server milik Nova sendiri (URL + token): kirim/tarik isi Ruang Obrolan via fetch. Tanpa bridge publik pihak lain. Kode lokal tetap untuk menandai perangkat/grup.',
 fileSub:'Log unduhan nyata dari bridge native (berkas hasil unduhan akun), saring per akun. Catatan berkas manual tetap di bawah.',
@@ -539,7 +539,7 @@ cancelSched:'Batalkan jadwal',schedNative:'Alarm native aktif — jatuh tempo ma
 schedLocal:'Tanpa native: pengingat lokal saja, tidak ada alarm.',
 detectedDec:'Kartu izin terdeteksi (native)',allowOnce:'Izinkan sekali',allowAlways:'Selalu izinkan',
 confirmAlways:'Selalu izinkan jenis tindakan ini di akun tersebut? Keputusan ini tetap dari klik Nova.',
-vpnState:'Keadaan VPN',vpnOn:'Nyalakan tunnel',vpnOff:'Matikan tunnel',checkIp:'Cek IP',vpnGlobal:'VPN satu tombol (seluruh aplikasi)',vpnRoute:'Status rute',routeDirect:'Langsung (tanpa VPN)',routeVpn:'Lewat VPN/proxy global',leakTest:'Leak test IP',leakRun:'Jalankan leak test',leakOk:'IP berubah — rute VPN/proxy terbukti dipakai.',leakBad:'⚠️ IP SAMA sebelum/sesudah — rute bocor atau VPN/proxy tidak dipakai!',leakFail:'Leak test gagal membaca IP (jaringan/CORS).',globalProxy:'Proxy global Windows/macOS (semua session)',globalProxyPh:'http://host:port / socks5://host:port',needProfile:'Pilih/impor profil WireGuard dulu, atau isi proxy global (Windows/macOS).',failClosed:'Fail-closed jujur: Android = VPN sistem (seluruh perangkat; always-on diatur di Setelan Android). Windows/macOS = proxy global semua session aplikasi ini; bila proxy mati permintaan aplikasi gagal, bukan jatuh ke koneksi langsung — tetapi aplikasi lain di luar Muse Team tidak ikut terlindungi. iOS/web: tunnel tidak dibundel.',
+vpnState:'Keadaan VPN',vpnOn:'Nyalakan tunnel',vpnOff:'Matikan tunnel',checkIp:'Cek IP',vpnGlobal:'VPN satu tombol (seluruh aplikasi)',vpnRoute:'Status rute',routeDirect:'Langsung (tanpa VPN)',routeVpn:'Lewat VPN/proxy global',leakTest:'Leak test IP',leakRun:'Jalankan leak test',leakOk:'IP berubah — rute VPN/proxy terbukti dipakai.',leakBad:'⚠️ IP SAMA sebelum/sesudah — rute bocor atau VPN/proxy tidak dipakai!',leakFail:'Leak test gagal membaca IP (jaringan/CORS).',globalProxy:'Proxy global Windows/macOS (semua session)',globalProxyPh:'http://host:port / socks5://host:port',needProfile:'Pilih/impor profil WireGuard dulu, atau isi proxy global (Windows/macOS).',routePending:'Menyiapkan tunnel… (belum terbukti aktif)',leakUnsupported:'VPN/proxy tidak aktif di platform ini, jadi leak test tidak dijalankan — ini bukan vonis bocor. Aktifkan VPN sistem resmi (mis. Proton VPN) atau proxy global yang berjalan, lalu uji lagi.',vpnDesktopProfile:'Profil tersimpan saja di Windows/macOS — aktifkan lewat aplikasi Proton/WireGuard resmi, atau isi proxy global.',vpnNotActive:'VPN tidak menjadi aktif',proxyInvalid:'Format proxy tidak valid. Contoh: http://host:port atau socks5://host:port.',vpnStarting:'Menyiapkan tunnel — status ON hanya setelah native menyatakan menyala.',failClosed:'Fail-closed jujur: Android = VPN sistem (seluruh perangkat; always-on diatur di Setelan Android). Windows/macOS = proxy global semua session aplikasi ini; bila proxy mati permintaan aplikasi gagal, bukan jatuh ke koneksi langsung — tetapi aplikasi lain di luar Muse Team tidak ikut terlindungi. iOS/web: tunnel tidak dibundel.',
 ipBefore:'IP sebelum',ipAfter:'IP sesudah',proxyNative:'tersimpan + dikirim ke native',proxyLocal:'tersimpan lokal (tanpa native)',
 aiChat:'Chat API',aiSend:'Kirim ke AI',aiMsgPh:'Pesan untuk AI…',aiPick:'Sumber key (Bank API Key / AI Lain)',
 aiTopic:'Topik saling ngobrol',aiRounds:'Putaran (maks 5)',aiStart:'Mulai saling ngobrol',aiStop:'Berhenti',
@@ -554,8 +554,8 @@ decWaitN:'keputusan menunggu',refresh:'Segarkan',manualNote:'Catatan manual',det
 sysVer:'Versi',sysQueue:'Antrean kirim',sysDl:'Log unduhan',sysProbe:'Probe terbaca',sysIp:'IP',
 aiLogClear:'Bersihkan transkrip',relayTo:'Relay ke',manualFiles:'Catatan berkas manual',chatTargets:'Penerima (@semua bawaan — semua tercentang)',sendAll:'Kirim ke semua tercentang…',delivery:'Status terkirim per akun',relayReply:'Relay balasan antar-akun',relayFrom:'Balasan dari',relayAllOthers:'Relay ke semua akun lain…',coordCmd:'Kamu commander ronde ini: koordinasikan tim dan rangkum keputusan untuk Nova.',coordMem:'Koordinasikan dengan tim; sampaikan hasil/pertanyaanmu agar diteruskan ke commander.',queuedSt:'antre',localOnly:'catatan lokal',chatWindow:'Satu window chat bersama',participants:'Peserta',chatEmpty:'Belum ada pesan. Tulis pesan pertama untuk semua akun di bawah.',chatAs:'Kirim sebagai',chatAsNova:'Nova (ke semua tercentang)',chatAsAcc:'Balasan akun (relay ke akun lain)',chatHint:'Pilih Nova untuk mengirim ke semua; pilih nama akun untuk memasukkan balasannya ke timeline dan me-relay ke akun lain. Balasan akun tidak tertangkap otomatis — tempel balasannya di sini.',online:'aktif',offline:'tidur'});
 Object.assign(L.en,{roomsSub:'Shared team rooms: local on this device, or your own Supabase server. Broadcast always needs Nova confirmation, relay is round-capped.',roomName:'Room name',addRoom:'+ Room',members:'Members',commander:'Commander',roundCap:'Round cap',roomMsg:'Message to room… (@name / @all)',sendRoomMsg:'Send to room',supaTitle:'Your own Supabase server (optional)',supaUrl:'Supabase project URL',supaKey:'Anon key (stored encrypted)',supaSave:'Save server',supaSaved:'Server saved, anon key encrypted locally.',supaNote:'Local rooms work without a server. Required table: rooms_messages (room, sender, text, ts).',supaPush:'Push room messages to Supabase',supaPull:'Pull messages from Supabase',projSub:'Account folders + projects: labeled side chats, status, decision notes.',folderName:'Account folder name',addFolder:'+ Folder',projName:'Project name',addProj:'+ Project',sideLabel:'Side chat label',decisionNote:'Decision note',stRunning:'Running',stDone:'Done',stStuck:'Stuck',accFolder:'Account folder',noFolder:'No folder',weeklyLeft:'weekly left',infoRooms:'Local/own-Supabase rooms, @mentions, commander, round cap.',infoProjects:'Account folders, labeled side chats, status and decision notes.'});
-Object.assign(L.en,{protoVer:'Muse Team v0.5.8',
-hsub:'Muse production team · unlimited accounts · all features open · local data · v0.5.8',
+Object.assign(L.en,{protoVer:'Muse Team v0.5.9',
+hsub:'Muse production team · unlimited accounts · all features open · local data · v0.5.9',
 monSub:'Real status from the native probe (sign-in, quota, avatar) + token report for all accounts: free weekly left, redeem/extra left, and reset date when readable. Without the native bridge / not yet read is stated honestly; manual % is only a fallback.',
 bcSub:'One message to selected accounts. With the native bridge: verified send via the queue, always after Nova\u2019s confirmation dialog. Without native: manual copy-paste (stated honestly).',
 chatSub:'One shared chat window: Nova and every account on one timeline. Send once and everyone checked receives it (@all by default) via the safe one-at-a-time native queue after Nova\u2019s confirmation; account replies join the timeline and relay to the others within the round cap; the commander coordinates.',
@@ -563,7 +563,7 @@ chainSub:'Sequential steps across accounts. Verified step sends (Nova\u2019s con
 schedSub:'Native alarm schedule: at due time the message enters the queue awaiting Nova\u2019s confirmation — it never sends itself. Without native: local reminder only.',
 decSub:'Permission cards detected from account sessions (native) + manual queue. Decision buttons act only on Nova\u2019s click; no automatic approval.',
 aiSub:'Real API chat using Nova\u2019s own API key from the API Key Bank / Other AI list (official provider endpoints). If CORS/network blocks it, that is stated honestly. Or open the official site.',
-vpnWarn:'The tunnel starts from a saved profile: the config is decrypted locally then handed to the native bridge (Android VpnService / Electron). Without the native bridge the tunnel cannot run from the web. A VPN does not guarantee region/feature access and does not change account quota/limits.',
+vpnWarn:'Android: a WireGuard profile runs a real system tunnel. Windows/macOS: a Proton/WireGuard/OpenVPN .conf/.ovpn file is only stored encrypted in Muse Team — Electron bundles no tunnel, so that file does NOT change the IP from inside the app. On Windows/macOS enable the official Proton VPN/WireGuard app as the system VPN, or fill a global proxy that is actually running. iOS/web: no bundled tunnel. A VPN does not guarantee region/feature access and does not change account quota/limits.',
 mcpSub:'Shared board: local, or live to Nova\u2019s own MCP/note server (URL + agent key) — fetch (GET) / push (POST) and refresh. No third-party public bridge.',
 pairSub:'Room sync via Nova\u2019s own server (URL + token): push/pull the Chat Room via fetch. No third-party public bridge. Local codes still tag devices/groups.',
 fileSub:'Real download log from the native bridge (account download files), filter by account. Manual file records remain below.',
@@ -589,7 +589,7 @@ cancelSched:'Cancel schedule',schedNative:'Native alarm active — at due time i
 schedLocal:'Without native: local reminder only, no alarm.',
 detectedDec:'Detected permission cards (native)',allowOnce:'Allow once',allowAlways:'Always allow',
 confirmAlways:'Always allow this kind of action on that account? This decision still comes from Nova\u2019s click.',
-vpnState:'VPN state',vpnOn:'Start tunnel',vpnOff:'Stop tunnel',checkIp:'Check IP',vpnGlobal:'One-button VPN (whole app)',vpnRoute:'Route status',routeDirect:'Direct (no VPN)',routeVpn:'Via global VPN/proxy',leakTest:'IP leak test',leakRun:'Run leak test',leakOk:'IP changed — VPN/proxy route proven in use.',leakBad:'⚠️ SAME IP before/after — route is leaking or VPN/proxy is not in use!',leakFail:'Leak test could not read the IP (network/CORS).',globalProxy:'Global Windows/macOS proxy (all sessions)',globalProxyPh:'http://host:port / socks5://host:port',needProfile:'Pick/import a WireGuard profile first, or fill the global proxy (Windows/macOS).',failClosed:'Honest fail-closed: Android = system VPN (whole device; always-on is set in Android Settings). Windows/macOS = global proxy for every session in this app; if the proxy dies app requests fail instead of falling back direct — but other apps outside Muse Team are not covered. iOS/web: no bundled tunnel.',
+vpnState:'VPN state',vpnOn:'Start tunnel',vpnOff:'Stop tunnel',checkIp:'Check IP',vpnGlobal:'One-button VPN (whole app)',vpnRoute:'Route status',routeDirect:'Direct (no VPN)',routeVpn:'Via global VPN/proxy',leakTest:'IP leak test',leakRun:'Run leak test',leakOk:'IP changed — VPN/proxy route proven in use.',leakBad:'⚠️ SAME IP before/after — route is leaking or VPN/proxy is not in use!',leakFail:'Leak test could not read the IP (network/CORS).',globalProxy:'Global Windows/macOS proxy (all sessions)',globalProxyPh:'http://host:port / socks5://host:port',needProfile:'Pick/import a WireGuard profile first, or fill the global proxy (Windows/macOS).',routePending:'Preparing tunnel… (not proven active yet)',leakUnsupported:'VPN/proxy is not active on this platform, so the leak test was not run — this is not a leak verdict. Enable the official system VPN (e.g. Proton VPN) or a running global proxy, then test again.',vpnDesktopProfile:'Stored profile only on Windows/macOS — activate it via the official Proton/WireGuard app, or fill a global proxy.',vpnNotActive:'VPN did not become active',proxyInvalid:'Invalid proxy format. Example: http://host:port or socks5://host:port.',vpnStarting:'Preparing tunnel — ON is shown only after native reports it up.',failClosed:'Honest fail-closed: Android = system VPN (whole device; always-on is set in Android Settings). Windows/macOS = global proxy for every session in this app; if the proxy dies app requests fail instead of falling back direct — but other apps outside Muse Team are not covered. iOS/web: no bundled tunnel.',
 ipBefore:'IP before',ipAfter:'IP after',proxyNative:'saved + sent to native',proxyLocal:'saved locally (no native)',
 aiChat:'API chat',aiSend:'Send to AI',aiMsgPh:'Message for the AI…',aiPick:'Key source (API Key Bank / Other AI)',
 aiTopic:'Mutual-chat topic',aiRounds:'Rounds (max 5)',aiStart:'Start mutual chat',aiStop:'Stop',
@@ -622,7 +622,7 @@ function applyChrome(){document.documentElement.lang=S.settings.lang;
  $('#hsub').textContent=t('hsub');$('#mq').placeholder=t('search');
  $('#themeBtn').textContent='◐ '+t('theme');$('#infoOk').textContent=t('ok');
  $('#langId').classList.toggle('on',S.settings.lang=='id');
- $('#langEn').classList.toggle('on',S.settings.lang=='en');const vb=$('#vpnBtn');if(vb){vb.textContent='🛡️ VPN '+(S.vpnGlobal.on?'ON':'OFF');vb.classList.toggle('on',!!S.vpnGlobal.on);vb.title=t('vpnRoute')+': '+(S.vpnGlobal.on?t('routeVpn'):t('routeDirect'));}}
+ $('#langEn').classList.toggle('on',S.settings.lang=='en');const vb=$('#vpnBtn');if(vb){const vs=(NS&&NS.vpn&&NS.vpn.state)||'';const on=vs=='menyala';vb.textContent='🛡️ VPN '+(on?'ON':vs=='menyiapkan'?'…':'OFF');vb.classList.toggle('on',on);vb.title=t('vpnRoute')+': '+(on?t('routeVpn'):vs=='menyiapkan'?t('routePending'):t('routeDirect'));}}
 window.info=m=>{$('#infoT').textContent=t(m);$('#infoB').textContent=t('info')[m]||'';infoDlg.showModal()};
 const head=(m,sub='')=>`<h2>${t(m)} ${t('info')[m]?`<button class="mini" onclick="info('${m}')">ℹ️ ${t('infoBtn')}</button>`:''}</h2>${sub?`<p class="sub">${sub}</p>`:''}`;
 const M=$('#main');
@@ -634,14 +634,20 @@ const accCard=a=>{const p=probeOf(a);const used=(p&&p.used!=null)?p.used:(a.used
  <button class="mini" onclick="window.open('https://muse.ai/#akun-'+${a.id},'akun-'+${a.id})">${t('openPanel')}</button>
  <button class="mini" onclick="go('accounts')">${t('manage')}</button></div>`};
 /* ---------- v0.2.0 native bridge (AndroidTeam / teamNative) ---------- */
-const APP_VER='0.5.8';
+const APP_VER='0.5.9';
 const NAT=()=>window.AndroidTeam||window.teamNative||null;
 let NS={probes:{},downloads:[],decisions:[],queue:[],vpn:{},ip:{},tokenProbe:{}};
 function refreshNative(){const n=NAT();if(!n||!n.getNativeState)return false;
  try{const s=JSON.parse(n.getNativeState()||'{}');
   NS={probes:s.probes||{},downloads:s.downloads||[],decisions:s.decisions||[],
    queue:s.queue||[],vpn:s.vpn||{},ip:s.ip||{},tokenProbe:s.tokenProbe||{}};
-  syncTokenReports();syncAvatars();return true}catch(e){return false}}
+  syncTokenReports();syncAvatars();syncVpnFromNative();return true}catch(e){return false}}
+function syncVpnFromNative(){const st=(NS.vpn&&NS.vpn.state)||'';if(!st)return;
+ if(st=='menyala'||st=='menyiapkan'){if(!S.vpnGlobal.on){S.vpnGlobal.on=true;save()}}
+ else if(S.vpnGlobal.on){S.vpnGlobal.on=false;S.vpn.forEach(x=>x.on=false);save()}
+ if(typeof applyChrome=='function')applyChrome()}
+const isDesktopNative=()=>!!(window.teamNative&&window.teamNative.setGlobalProxy);
+const validProxy=p=>/^(https?|socks[45]):\/\/[^\s/:@]+(:[^\s/@]+)?@?[^\s/:]+:\d{1,5}$/i.test(p||'')||/^[^\s/:]+:\d{1,5}$/.test(p||'');
 window.__nativeEvent=j=>{const keep=cur=='chat'?{ct:($('#ct')||{}).value,cf:($('#cf')||{}).value,
   tg:[...document.querySelectorAll('.ctarget:checked')].map(x=>x.value)}:null;
  refreshNative();renderNav();
@@ -1047,7 +1053,7 @@ ai(){const srcOpts=()=>S.ai.map((a,i)=>`<option value="ai:${i}">${esc(a.name)} (
 vpn(){M.innerHTML=head('vpn',t('vpnSub'))
  +`<div class="warn">${t('vpnWarn')}</div><br>
  <div class="card"><b>🛡️ ${t('vpnGlobal')}</b><br>
- <span class="sub">${t('vpnRoute')}: <b>${S.vpnGlobal.on?t('routeVpn'):t('routeDirect')}</b></span><br>
+ <span class="sub">${t('vpnRoute')}: <b>${NS.vpn.state=='menyala'?t('routeVpn'):NS.vpn.state=='menyiapkan'?t('routePending'):t('routeDirect')}</b></span><br>${isDesktopNative()?`<span class="sub">${t('vpnDesktopProfile')}</span><br>`:''}
  <button class="act" onclick="vpnToggle()">${S.vpnGlobal.on?t('vpnOff'):t('vpnOn')}</button>
  <button class="mini" onclick="leakTest()">${t('leakRun')}</button><br>
  <span class="sub">${t('ipBefore')}: ${esc(S.leak.before||NS.ip.before||'-')} · ${t('ipAfter')}: ${esc(S.leak.after||NS.ip.after||'-')}</span>
@@ -1067,7 +1073,7 @@ vpn(){M.innerHTML=head('vpn',t('vpnSub'))
  ${saveCancel(`saveVpn(${i})`)}</div>`
  :`<div class="card"><b>${esc(v.name)}</b> <span class="badge">${esc(v.type||'WireGuard')}</span> <span class="badge ${v.on?'':'sleep'}">${v.on?t('chosenActive'):t('inactive')}</span>
  <br><span class="sub">${t('vpnRemote')}: ${esc(v.endpoint||'-')}${v.summary?'<br>'+esc(v.summary):''}</span><br>
- <button class="act" onclick="vpnStart(${i})">${t('vpnOn')}</button>
+ <button class="act" onclick="vpnStart(${i})">${isDesktopNative()?t('vpnDesktopProfile'):t('vpnOn')}</button>
  <button class="mini" onclick="S.vpn.forEach(x=>x.on=false);S.vpn[${i}].on=true;save();views[cur]()">${t('choose')}</button>
  ${edDel('vpn-'+i,`delItem('vpn',${i})`)}</div>`).join('')
  +`<div class="card"><b>${t('proxyPerAcc')}</b>${S.accounts.map(a=>`<p>${esc(a.name)}:
@@ -1559,33 +1565,66 @@ async function dec(txt){if(!txt)return'';const k=localStorage.getItem('museteam-
  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:Uint8Array.from(atob(parts[0]),c=>c.charCodeAt(0))},
   key,Uint8Array.from(atob(parts[1]),c=>c.charCodeAt(0)));
  return new TextDecoder().decode(pt)}
+async function waitVpnUp(ms=15000){const t0=Date.now();
+ while(Date.now()-t0<ms){refreshNative();const st=(NS.vpn&&NS.vpn.state)||'';
+  if(st=='menyala')return true;
+  if(st=='tidak-didukung'||st=='gagal'||st=='mati')return false;
+  await new Promise(r=>setTimeout(r,500))}
+ refreshNative();return (NS.vpn&&NS.vpn.state)=='menyala'}
+function vpnRejected(ret){refreshNative();const st=String(ret||(NS.vpn&&NS.vpn.state)||'');
+ return st=='tidak-didukung'||st=='gagal'}
+function vpnFailAlert(){S.vpnGlobal.on=false;S.vpn.forEach(x=>x.on=false);save();
+ applyChrome();views[cur]();
+ alert(t('vpnNotActive')+((NS.vpn&&NS.vpn.detail)?': '+NS.vpn.detail:'')+'\n'+t('leakUnsupported'))}
 window.vpnStart=async i=>{const n=NAT();if(!n||!n.startVpn)return alert(t('nativeOff'));
+ if(isDesktopNative()&&!S.vpnGlobal.proxy)return alert(t('vpnDesktopProfile')+'\n'+t('leakUnsupported'));
  const v=S.vpn[i];const conf=v.conf?await dec(v.conf):'';
  if(!conf)return alert(t('vpnUnknown'));
- S.vpn.forEach(x=>x.on=false);v.on=true;save();
- n.startVpn(conf,v.type||'WireGuard');refreshNative();views[cur]()};
+ const ret=n.startVpn(conf,v.type||'WireGuard');
+ if(vpnRejected(ret))return vpnFailAlert();
+ S.vpn.forEach(x=>x.on=false);v.on=true;S.vpnGlobal.on=true;save();
+ refreshNative();applyChrome();views[cur]()};
 window.vpnStop=()=>{const n=NAT();if(!n||!n.stopVpn)return alert(t('nativeOff'));
- n.stopVpn();S.vpn.forEach(x=>x.on=false);save();refreshNative();views[cur]()};
+ n.stopVpn();if(n.setGlobalProxy)n.setGlobalProxy('');
+ S.vpnGlobal.on=false;S.vpn.forEach(x=>x.on=false);save();refreshNative();applyChrome();views[cur]()};
 window.checkIpNative=()=>{const n=NAT();if(!n||!n.checkIp)return alert(t('nativeOff'));
- n.checkIp();refreshNative();views[cur]()};
+ n.checkIp();setTimeout(()=>{refreshNative();views[cur]()},1200);views[cur]()};
 async function fetchIp(){try{const r=await fetch('https://api.ipify.org?format=json',{cache:'no-store'});return (await r.json()).ip||''}catch(e){return ''}}
-window.vpnToggle=async reapply=>{const n=NAT();
- if(S.vpnGlobal.on&&!reapply){if(n&&n.stopVpn)n.stopVpn();if(n&&n.setGlobalProxy)n.setGlobalProxy('');
-  S.vpnGlobal.on=false;S.vpn.forEach(x=>x.on=false);save();applyChrome();refreshNative();views[cur]();return}
+window.vpnToggle=async reapply=>{const n=NAT();refreshNative();
+ const nativeUp=(NS.vpn&&NS.vpn.state)=='menyala';
+ if((S.vpnGlobal.on||nativeUp)&&!reapply){if(n&&n.stopVpn)n.stopVpn();if(n&&n.setGlobalProxy)n.setGlobalProxy('');
+  S.vpnGlobal.on=false;S.vpn.forEach(x=>x.on=false);save();applyChrome();refreshNative();views[cur]();return false}
  const v=S.vpn.find(x=>x.on)||S.vpn.find(x=>/wireguard/i.test(x.type||''));
- if(n&&n.setGlobalProxy&&S.vpnGlobal.proxy){n.setGlobalProxy(S.vpnGlobal.proxy)}
- else if(v&&n&&n.startVpn){const conf=v.conf?await dec(v.conf):'';if(!conf)return alert(t('vpnUnknown'));
-  S.vpn.forEach(x=>x.on=false);v.on=true;n.startVpn(conf,v.type||'WireGuard')}
- else return alert(n?t('needProfile'):t('nativeOff'));
- S.vpnGlobal.on=true;save();applyChrome();refreshNative();views[cur]()};
-window.leakTest=async()=>{const n=NAT();if(n&&n.checkIp)n.checkIp();
- const wasOn=S.vpnGlobal.on;let before='',after='';
- if(wasOn){after=await fetchIp();before=S.leak.before||NS.ip.before||''}
- else{before=await fetchIp();await vpnToggle();await new Promise(r=>setTimeout(r,3500));after=await fetchIp()}
- if(n&&n.checkIp)n.checkIp();
+ let ret='';
+ if(n&&n.setGlobalProxy&&S.vpnGlobal.proxy){
+  if(!validProxy(S.vpnGlobal.proxy)){S.vpnGlobal.on=false;save();applyChrome();views[cur]();alert(t('proxyInvalid'));return false}
+  ret=n.setGlobalProxy(S.vpnGlobal.proxy)}
+ else if(isDesktopNative()){
+  // Windows/macOS: .conf/.ovpn impor hanya tersimpan; Electron tanpa tunnel.
+  // Jangan pernah menampilkan ON untuk profil yang tidak dijalankan.
+  S.vpnGlobal.on=false;save();applyChrome();views[cur]();
+  alert(t('vpnDesktopProfile')+'\n'+t('leakUnsupported'));return false}
+ else if(v&&n&&n.startVpn){const conf=v.conf?await dec(v.conf):'';if(!conf){alert(t('vpnUnknown'));return false}
+  ret=n.startVpn(conf,v.type||'WireGuard');
+  if(!vpnRejected(ret)){S.vpn.forEach(x=>x.on=false);v.on=true}}
+ else{alert(n?t('needProfile'):t('nativeOff'));return false}
+ if(vpnRejected(ret)){vpnFailAlert();return false}
+ S.vpnGlobal.on=true;save();refreshNative();applyChrome();views[cur]();
+ return true};
+window.leakTest=async()=>{refreshNative();
+ const wasUp=(NS.vpn&&NS.vpn.state)=='menyala';let before='',after='';
+ if(wasUp){before=S.leak.before||NS.ip.before||'';after=await fetchIp()}
+ else{before=await fetchIp();
+  const started=await vpnToggle();
+  const up=started&&await waitVpnUp(isDesktopNative()?4000:20000);
+  if(!up){S.leak={before,after:'',ts:Date.now(),verdict:'leakUnsupported'};
+   save();refreshNative();applyChrome();views[cur]();
+   alert(t('leakUnsupported')+'\n'+t('ipBefore')+': '+(before||'-'));return}
+  await new Promise(r=>setTimeout(r,1200));after=await fetchIp()}
+ const n=NAT();if(n&&n.checkIp)n.checkIp();
  S.leak={before,after,ts:Date.now(),verdict:(!before||!after)?'leakFail':(before===after?'leakBad':'leakOk')};
  save();refreshNative();views[cur]();alert(t(S.leak.verdict)+'\n'+t('ipBefore')+': '+(before||'-')+'\n'+t('ipAfter')+': '+(after||'-'))};
-window.setProxy=(id,val)=>{val=(val||'').trim();
+window.setProxy=(id,val)=>{val=(val||'').trim();if(val&&!validProxy(val))return alert(t('proxyInvalid'));
  if(val)S.proxy[id]=val;else delete S.proxy[id];save();
  const n=NAT();if(n&&n.setAccountProxy)n.setAccountProxy(String(id),val);
  views[cur]();alert(val?(n?t('proxyNative'):t('proxyLocal')):t('clearProxy'))};

@@ -3,7 +3,7 @@ import WebKit
 import CryptoKit
 import UserNotifications
 
-// Muse Team Hub iOS v0.5.3 — kerangka orisinal SwiftUI + WKWebView.
+// Muse Team Hub iOS v0.5.9 — kerangka orisinal SwiftUI + WKWebView.
 // Layar utama memuat UI tim penuh dari bundle (web/index.html, sama dengan
 // prototipe web/Android/Windows/macOS). Tombol "buka panel" di UI web
 // memanggil window.open('https://muse.ai/#akun-<id>', 'akun-<id>'):
@@ -11,7 +11,7 @@ import UserNotifications
 // tidak diekspos WKWebView), lalu panel akun dibuka dengan
 // WKWebsiteDataStore per akun (iOS 17+; di bawahnya fallback .default()).
 // Login manual oleh pengguna; tanpa otomasi login/kirim/persetujuan.
-let museTeamVersion = "0.5.3"
+let museTeamVersion = "0.5.9"
 
 /// UUID stabil dari accountId agar data store akun yang sama selalu sama
 /// antar peluncuran (cookie/login awet per akun).
@@ -26,12 +26,24 @@ func stableUUID(for accountId: String) -> UUID {
                        bytes[12], bytes[13], bytes[14], bytes[15]))
 }
 
-/// State native iOS v0.5.3 (probe/unduhan/antrean/keputusan) di UserDefaults.
+/// State native iOS v0.5.9 (probe/unduhan/antrean/keputusan) di UserDefaults.
 enum NativeStore {
     static var json: String {
         get { UserDefaults.standard.string(forKey: "nativeState") ??
             "{\"probes\":{},\"downloads\":[],\"decisions\":[],\"queue\":[],\"vpn\":{\"state\":\"tidak-didukung\",\"detail\":\"VPN iOS butuh Network Extension entitlement Apple Developer.\"},\"ip\":{\"before\":\"\",\"after\":\"\"}}" }
         set { UserDefaults.standard.set(newValue, forKey: "nativeState") }
+    }
+    static func rendererLog(_ kind: String, accountId: String,
+                            detail: String, url: URL?) {
+        let safe = url.map { "\($0.scheme ?? "https")://\($0.host ?? "")\($0.path)" } ?? ""
+        let entry: [String: Any] = ["ts": Int(Date().timeIntervalSince1970 * 1000),
+            "kind": kind, "accountId": accountId,
+            "detail": String(detail.prefix(300)), "url": safe]
+        let line = (try? JSONSerialization.data(withJSONObject: entry))
+            .flatMap { String(data: $0, encoding: .utf8) } ?? kind
+        let old = UserDefaults.standard.string(forKey: "rendererLog") ?? ""
+        UserDefaults.standard.set(String((old + "\n" + line).suffix(60000)),
+                                  forKey: "rendererLog")
     }
     static func notify(_ title: String, _ body: String, after: TimeInterval = 1) {
         let c = UNUserNotificationCenter.current()
@@ -132,33 +144,127 @@ struct AccountPanel: Identifiable {
 final class LoadState: ObservableObject {
     @Published var isLoading = false
     @Published var loadError: String?
+    @Published var recoveryMessage: String?
 }
 
 class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, WKScriptMessageHandler {
     weak var mainWebView: WKWebView?
     let state: LoadState
+    var accountId = "main-ui"
+    private var recoveryTimes: [Date] = []
+    private var recoveryPending = false
+    private var downloadDest: URL?
+    private var downloadMime: String?
     init(_ state: LoadState) { self.state = state }
+
+    // Pemulihan renderer v0.5.9: proses konten WKWebView dapat dibunuh
+    // iOS saat tekanan memori sehingga panel putih. Muat ulang URL yang
+    // sama pada WKWebsiteDataStore akun yang sama, maks 3x/2 menit,
+    // tanpa menghapus cache/cookie/sesi login.
+    private func scheduleRecovery(_ webView: WKWebView, reason: String) {
+        guard !recoveryPending else { return }
+        let now = Date()
+        recoveryTimes.removeAll { now.timeIntervalSince($0) > 120 }
+        guard recoveryTimes.count < 3 else {
+            NativeStore.rendererLog("renderer-recovery-exhausted",
+                accountId: accountId, detail: reason, url: webView.url)
+            state.isLoading = false
+            state.recoveryMessage = nil
+            state.loadError = "Panel berhenti berulang kali, kemungkinan memori penuh. " +
+                "Sesi login tidak dihapus. Tutup panel lain lalu coba lagi."
+            return
+        }
+        recoveryTimes.append(now)
+        recoveryPending = true
+        let attempt = recoveryTimes.count
+        let delay = [0.8, 2.0, 5.0][attempt - 1]
+        NativeStore.rendererLog("renderer-recovery", accountId: accountId,
+            detail: "\(reason) attempt=\(attempt) delay=\(delay)", url: webView.url)
+        state.isLoading = true
+        state.loadError = nil
+        state.recoveryMessage = "Memulihkan panel akun… (\(attempt)/3)"
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, weak webView] in
+            guard let self, let webView else { return }
+            self.recoveryPending = false
+            if webView.url != nil {
+                webView.reload()
+            } else if self.accountId != "main-ui" {
+                webView.load(URLRequest(url: URL(string: "https://muse.ai")!))
+            }
+        }
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        NativeStore.rendererLog("web-content-process-terminated",
+            accountId: accountId, detail: "WKWebView renderer terminated",
+            url: webView.url)
+        scheduleRecovery(webView, reason: "web-content-process-terminated")
+    }
+
+    private func handleFailure(_ webView: WKWebView, _ error: Error) {
+        let ns = error as NSError
+        // -999 dibatalkan navigasi baru; bukan kegagalan pengguna.
+        if ns.domain == NSURLErrorDomain && ns.code == NSURLErrorCancelled { return }
+        NativeStore.rendererLog("did-fail-load", accountId: accountId,
+            detail: "\(ns.domain) \(ns.code) \(error.localizedDescription)",
+            url: webView.url)
+        let transient: Set<Int> = [NSURLErrorTimedOut,
+            NSURLErrorCannotFindHost, NSURLErrorCannotConnectToHost,
+            NSURLErrorNetworkConnectionLost, NSURLErrorNotConnectedToInternet,
+            NSURLErrorDNSLookupFailed, NSURLErrorResourceUnavailable]
+        if ns.domain == NSURLErrorDomain && transient.contains(ns.code) {
+            scheduleRecovery(webView, reason: "did-fail-load \(ns.code)")
+        } else {
+            state.isLoading = false
+            state.recoveryMessage = nil
+            state.loadError = error.localizedDescription
+        }
+    }
+
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         state.isLoading = true; state.loadError = nil
     }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         state.isLoading = false
+        state.recoveryMessage = nil
     }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-        state.isLoading = false; state.loadError = error.localizedDescription
+        handleFailure(webView, error)
     }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!,
                  withError error: Error) {
-        state.isLoading = false; state.loadError = error.localizedDescription
+        handleFailure(webView, error)
     }
-    // Ekspor/unduhan (blob JSON tim): jadikan WKDownload, simpan ke Documents.
+    // Unduhan v0.5.9: video/audio/attachment selalu jadi WKDownload
+    // walau WKWebView bisa memutarnya, supaya berkas tersimpan valid di
+    // Documents dan bisa dibagikan; bukan hanya diputar di panel.
+    func webView(_ webView: WKWebView,
+                 decidePolicyFor navigationAction: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        if navigationAction.shouldPerformDownload {
+            decisionHandler(.download)
+        } else {
+            decisionHandler(.allow)
+        }
+    }
+    func webView(_ webView: WKWebView,
+                 navigationAction: WKNavigationAction,
+                 didBecome download: WKDownload) {
+        download.delegate = self
+    }
     func webView(_ webView: WKWebView,
                  decidePolicyFor navigationResponse: WKNavigationResponse,
                  decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
-        if navigationResponse.canShowMIMEType {
-            decisionHandler(.allow)
-        } else {
+        let mime = navigationResponse.response.mimeType?.lowercased() ?? ""
+        let disposition = (navigationResponse.response as? HTTPURLResponse)?
+            .value(forHTTPHeaderField: "Content-Disposition")?
+            .lowercased() ?? ""
+        if !navigationResponse.canShowMIMEType || mime.hasPrefix("video/")
+            || mime.hasPrefix("audio/")
+            || disposition.contains("attachment") {
             decisionHandler(.download)
+        } else {
+            decisionHandler(.allow)
         }
     }
     func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse,
@@ -171,12 +277,66 @@ class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDe
                   completionHandler: @escaping (URL?) -> Void) {
         let docs = FileManager.default.urls(for: .documentDirectory,
                                             in: .userDomainMask).first!
-        let dest = docs.appendingPathComponent(suggestedFilename)
-        try? FileManager.default.removeItem(at: dest)
+        downloadMime = response.mimeType?.lowercased()
+        var name = (suggestedFilename as NSString).lastPathComponent
+            .replacingOccurrences(of: ":", with: "_")
+        let extByMime = ["video/mp4": "mp4", "video/webm": "webm",
+            "video/quicktime": "mov", "audio/mpeg": "mp3",
+            "audio/mp4": "m4a", "image/png": "png",
+            "image/jpeg": "jpg", "application/pdf": "pdf",
+            "application/json": "json", "application/zip": "zip"]
+        if (name as NSString).pathExtension.isEmpty,
+           let ext = extByMime[downloadMime ?? ""] {
+            name += "." + ext
+        }
+        if name.isEmpty { name = "unduhan" }
+        var dest = docs.appendingPathComponent(name)
+        var i = 1
+        while FileManager.default.fileExists(atPath: dest.path) {
+            let base = (name as NSString).deletingPathExtension
+            let ext = (name as NSString).pathExtension
+            dest = docs.appendingPathComponent(
+                ext.isEmpty ? "\(base) (\(i))" : "\(base) (\(i)).\(ext)")
+            i += 1
+        }
+        downloadDest = dest
         completionHandler(dest)
     }
     func downloadDidFinish(_ download: WKDownload) {
-        state.loadError = "Ekspor tersimpan di Documents / Export saved to Documents"
+        // Validasi ukuran + magic bytes media; halaman error berlabel
+        // .mp4 dihapus dan dilaporkan jujur, bukan dinyatakan tersimpan.
+        guard let dest = downloadDest else { return }
+        downloadDest = nil
+        let size = (try? FileManager.default.attributesOfItem(
+            atPath: dest.path)[.size] as? Int) ?? 0
+        var sniffed: String?
+        if let handle = try? FileHandle(forReadingFrom: dest) {
+            let head = handle.readData(ofLength: 512)
+            try? handle.close()
+            if head.count >= 12,
+               String(decoding: head[4..<8], as: UTF8.self) == "ftyp" {
+                sniffed = String(decoding: head[8..<12], as: UTF8.self)
+                    .hasPrefix("qt") ? "video/quicktime" : "video/mp4"
+            } else if head.count >= 4, head[0] == 0x1A, head[1] == 0x45,
+                      head[2] == 0xDF, head[3] == 0xA3 {
+                sniffed = "video/webm"
+            }
+        }
+        let mime = downloadMime ?? ""
+        let wantsMedia = mime.hasPrefix("video/")
+            || mime.hasPrefix("audio/")
+            || ["mp4", "webm", "mov", "mkv", "mp3", "m4a", "wav"]
+                .contains(dest.pathExtension.lowercased())
+        if size == 0 || (wantsMedia && sniffed == nil
+                            && mime.hasPrefix("video/")) {
+            try? FileManager.default.removeItem(at: dest)
+            state.loadError = "Unduhan gagal: isi berkas bukan media valid " +
+                "(kemungkinan halaman error/sesi kedaluwarsa). " +
+                "Muat ulang chat lalu unduh lagi. / Download failed"
+            return
+        }
+        state.loadError = "Tersimpan di Documents: \(dest.lastPathComponent) " +
+            "/ Saved to Documents"
     }
     // Jembatan ekspor JSON tim dari UI web -> Documents.
     func userContentController(_ userContentController: WKUserContentController,
@@ -212,14 +372,17 @@ class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDe
         guard message.name == "saveExport",
               let body = message.body as? [String: Any],
               let b64 = body["base64"] as? String,
-              let data = Data(base64Encoded: b64) else {
+              let data = Data(base64Encoded: b64), !data.isEmpty else {
             state.loadError = "Ekspor gagal / Export failed"; return
         }
-        let name = (body["fileName"] as? String) ?? "muse-team-data.json"
+        let name = ((body["fileName"] as? String)
+            ?? "muse-team-data.json") as NSString
+        let safeName = name.lastPathComponent.isEmpty
+            ? "muse-team-data.json" : name.lastPathComponent
         let docs = FileManager.default.urls(for: .documentDirectory,
                                             in: .userDomainMask).first!
         do {
-            try data.write(to: docs.appendingPathComponent(name))
+            try data.write(to: docs.appendingPathComponent(safeName))
             state.loadError = "Ekspor tersimpan di Documents / Export saved to Documents"
         } catch {
             state.loadError = "Ekspor gagal / Export failed: \(error.localizedDescription)"
@@ -317,7 +480,9 @@ struct AccountWebView: UIViewRepresentable {
     let panel: AccountPanel
     @ObservedObject var state: LoadState
 
-    func makeCoordinator() -> AccountCoordinator { AccountCoordinator(state) }
+    func makeCoordinator() -> AccountCoordinator {
+        let c = AccountCoordinator(state); c.accountId = panel.id; return c
+    }
 
     func makeUIView(context: Context) -> WKWebView {
         let cfg = WKWebViewConfiguration()
@@ -404,7 +569,9 @@ struct AccountWebView: UIViewRepresentable {
 struct LoadOverlay: View {
     @ObservedObject var state: LoadState
     var body: some View {
-        if state.isLoading { ProgressView("Memuat… / Loading…") }
+        if state.isLoading {
+            ProgressView(state.recoveryMessage ?? "Memuat… / Loading…")
+        }
         if let loadError = state.loadError {
             VStack(spacing: 8) {
                 Text("Gagal memuat / Failed to load").bold()

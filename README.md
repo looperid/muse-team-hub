@@ -59,6 +59,15 @@ Indonesian–English, full-height side menu.*
   dipulihkan, cookie kedaluwarsa/dicabut server tetap bisa ditolak,
   dan atribut cookie Android (HttpOnly/umur asli) tidak terbaca dari
   CookieManager sehingga dipasang ulang Secure Path=/ umur panjang.
+  v0.5.9: pemulihan layar putih panel akun di semua platform. Renderer
+  WebView/Chromium/WKWebView yang mati atau tidak responsif saat chat
+  (umumnya tekanan memori/GPU) dimuat ulang otomatis ke URL terakhir
+  maks 3x/2 menit pada storage/session akun yang sama, tanpa menghapus
+  cache apalagi cookie/sesi login; kegagalan jaringan sementara juga
+  dicoba ulang terbatas. Bila tetap gagal, overlay manual tetap ada dan
+  pilihan bersihkan cache dinyatakan tidak menghapus sesi. Kejadian dan
+  percobaan pemulihan dicatat lokal (Android crash-log, Electron
+  renderer-log.txt, iOS UserDefaults) tanpa query URL, tidak dikirim.
 - `windows/` — Electron, session partition per akun. Installer:
   Actions `windows.yml`.
 - `apple/macos/` — Electron macOS, dmg unsigned (Gatekeeper:

@@ -14,7 +14,6 @@ package id.nova.museteam
 //   + kompatibilitas lama: openAccount(accountId), saveExport(b64,name,mime)
 // Event balik: window.__nativeEvent(jsonString)
 import android.Manifest
-import android.app.DownloadManager
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -136,15 +135,15 @@ class MainActivity : ComponentActivity() {
                         "AndroidTeam.saveExport(btoa(bin)," + JSONObject.quote(name) +
                         "," + JSONObject.quote(mimeType ?: "application/octet-stream") +
                         ")}catch(e){AndroidTeam.saveExport('','','')}})()", null)
-                url.startsWith("http") -> try {
-                    val req = DownloadManager.Request(Uri.parse(url))
-                        .setNotificationVisibility(
-                            DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                        .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
-                    (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(req)
-                    NativeStore.logDownload(this, name, "", contentLength)
-                    toastExport(true)
-                } catch (e: Exception) { toastExport(false) }
+                url.startsWith("http") -> Thread {
+                    val r = Downloader.downloadHttp(
+                        this, url, null, name, mimeType)
+                    runOnUiThread {
+                        if (r.ok) NativeStore.logDownload(
+                            this, r.name, "", r.size)
+                        toastExport(r.ok)
+                    }
+                }.start()
                 else -> toastExport(false)
             }
         }
@@ -230,7 +229,7 @@ class MainActivity : ComponentActivity() {
 
     private fun saveToDownloads(bytes: ByteArray, fileName: String, mimeType: String) {
         if (bytes.isEmpty()) { toastExport(false); return }
-        val safeName = fileName.substringAfterLast('/').ifBlank { "muse-team-data.json" }
+        val safeName = Downloader.sanitizeName(fileName.ifBlank { "muse-team-data.json" }, mimeType)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, safeName)

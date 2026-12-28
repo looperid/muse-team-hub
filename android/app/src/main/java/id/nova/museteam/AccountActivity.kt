@@ -6,12 +6,10 @@ package id.nova.museteam
 // di UI), permission selektif per origin, popup login model tab, proxy
 // per akun (ProxyController per proses), log unduhan nyata.
 import android.Manifest
-import android.app.DownloadManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
-import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
@@ -47,6 +45,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
 import java.util.concurrent.Executors
+import java.io.File
+import java.io.FileOutputStream
+import android.util.Base64
 
 open class AccountActivity : ComponentActivity() {
     private lateinit var accountId: String
@@ -68,6 +69,12 @@ open class AccountActivity : ComponentActivity() {
     @Volatile private var destroyed = false
     private var tokenProbePending = false
     private var pendingProbeDone: (() -> Unit)? = null
+    // Pemulihan renderer v0.5.9: layar putih saat chat umumnya berarti
+    // proses renderer WebView dibunuh sistem (tekanan memori), bukan sesi
+    // login hilang. Pulihkan otomatis terbatas tanpa clear cache/cookie.
+    private val rendererRecoveryTimes = mutableListOf<Long>()
+    private var rendererRecoveryPending = false
+    private var mainWebView: WebView? = null
 
     companion object {
         // setDataDirectorySuffix hanya boleh sekali per proses; proses slot
@@ -257,27 +264,77 @@ open class AccountActivity : ComponentActivity() {
             setAcceptThirdPartyCookies(view, true)
         }
         view.addJavascriptInterface(AccountBridge(), "AndroidAccount")
-        view.setDownloadListener { url, userAgent, contentDisposition, mimeType, contentLength ->
-            try {
-                val name = URLUtil.guessFileName(url, contentDisposition, mimeType)
-                val uri = Uri.parse(url)
-                val req = DownloadManager.Request(uri)
-                    .setMimeType(mimeType)
-                    .addRequestHeader("User-Agent", userAgent)
-                    .setNotificationVisibility(
-                        DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                    .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
-                // Cookie sesi hanya untuk host tepercaya lewat HTTPS.
-                if (uri.scheme == "https" && isTrustedHost(uri.host)) {
-                    req.addRequestHeader("Cookie",
-                        CookieManager.getInstance().getCookie(url) ?: "")
+        view.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+            // v0.5.9: blob:/data: hanya hidup di konteks halaman, jadi
+            // dibaca di halaman per potongan lalu disimpan native;
+            // DownloadManager menolak skema itu ("Download failed").
+            // http(s) diunduh native dengan cookie host tujuan + Referer
+            // dan divalidasi magic bytes sebelum dinyatakan berhasil.
+            val name = Downloader.nameFromDisposition(contentDisposition)
+                ?: URLUtil.guessFileName(url, contentDisposition, mimeType)
+            when {
+                url.startsWith("blob:") || url.startsWith("data:") ->
+                    startBlobDownload(view, url, name, mimeType)
+                url.startsWith("https://") || url.startsWith("http://") -> {
+                    Toast.makeText(this, "Mengunduh $name…",
+                        Toast.LENGTH_SHORT).show()
+                    Thread {
+                        val r = Downloader.downloadHttp(
+                            this, url, userAgent, name, mimeType)
+                        runOnUiThread { reportDownload(r) }
+                    }.start()
                 }
-                (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(req)
-                NativeStore.logDownload(this, name, accountId, contentLength)
-            } catch (e: Exception) {
-                Toast.makeText(this, "Unduhan gagal / Download failed", Toast.LENGTH_LONG).show()
+                else -> Toast.makeText(this,
+                    "Unduhan gagal: skema tautan tidak didukung / " +
+                        "Download failed: unsupported link scheme",
+                    Toast.LENGTH_LONG).show()
             }
         }
+    }
+
+
+    private data class BlobDownload(val file: File, val out: FileOutputStream,
+                                    val name: String, val mime: String?)
+    private val blobDownloads = mutableMapOf<String, BlobDownload>()
+
+    private fun reportDownload(r: Downloader.Result) {
+        if (r.ok) {
+            NativeStore.logDownload(this, r.name, accountId, r.size)
+            Toast.makeText(this,
+                "Tersimpan di Download: ${r.name} / Saved to Downloads",
+                Toast.LENGTH_LONG).show()
+        } else {
+            CrashLog.record(this, "panel-$accountId", "download",
+                RuntimeException(r.detail))
+            Toast.makeText(this, "Unduhan gagal: ${r.detail} / Download failed",
+                Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun startBlobDownload(view: WebView, url: String, name: String,
+                                  mimeType: String?) {
+        val id = "dl-" + System.nanoTime()
+        Toast.makeText(this, "Mengunduh $name…", Toast.LENGTH_SHORT).show()
+        val js = "(async()=>{try{" +
+            "const r=await fetch(" + JSONObject.quote(url) + ");" +
+            "if(!r.ok)throw new Error('HTTP '+r.status);" +
+            "const buf=new Uint8Array(await r.arrayBuffer());" +
+            "const mime=(r.headers.get('content-type')||" +
+                JSONObject.quote(mimeType ?: "") + ").split(';')[0];" +
+            "AndroidAccount.downloadBegin(" + JSONObject.quote(id) + "," +
+                JSONObject.quote(name) + ",mime,buf.length);" +
+            "const CH=196608;" +
+            "for(let i=0;i<buf.length;i+=CH){" +
+            "const part=buf.subarray(i,Math.min(buf.length,i+CH));" +
+            "let bin='';for(let j=0;j<part.length;j+=32768)" +
+            "bin+=String.fromCharCode.apply(null,part.subarray(j,j+32768));" +
+            "AndroidAccount.downloadChunk(" + JSONObject.quote(id) +
+                ",btoa(bin));}" +
+            "AndroidAccount.downloadFinish(" + JSONObject.quote(id) +
+                ",true,'');" +
+            "}catch(e){AndroidAccount.downloadFinish(" +
+                JSONObject.quote(id) + ",false,String(e&&e.message||e));}})()"
+        safeEvaluate(view, js)
     }
 
     private fun webViewClient(isMain: Boolean): WebViewClient = object : WebViewClient() {
@@ -291,8 +348,14 @@ open class AccountActivity : ComponentActivity() {
             catch (e: Exception) { true }
         }
         override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
-            if (isMain) { progressBar.visibility = View.VISIBLE; errorBox.visibility = View.GONE
+            if (isMain) { if (!url.isNullOrBlank()) lastMainUrl = url
+                progressBar.visibility = View.VISIBLE; errorBox.visibility = View.GONE
                 statusText.text = "Memuat muse.ai…" }
+        }
+        override fun doUpdateVisitedHistory(view: WebView?, url: String?,
+                                            isReload: Boolean) {
+            super.doUpdateVisitedHistory(view, url, isReload)
+            if (isMain && !url.isNullOrBlank()) lastMainUrl = url
         }
         override fun onPageFinished(view: WebView?, url: String?) {
             if (isMain) { lastMainUrl = url; progressBar.visibility = View.GONE; statusText.text = "muse.ai" }
@@ -320,27 +383,76 @@ open class AccountActivity : ComponentActivity() {
                 showError("Server muse.ai bermasalah (HTTP ${response?.statusCode}). Coba muat ulang.")
         }
         override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
-            // Renderer mati (sering OOM saat banyak akun): WebView ini tidak
-            // bisa dipakai lagi. Buang dengan aman; tombol Muat ulang di
-            // kotak error membuat WebView utama baru. Mengembalikan true
-            // tanpa membuangnya membuat pemakaian berikutnya crash.
+            // Renderer mati (sering tekanan memori saat banyak akun):
+            // WebView ini tidak bisa dipakai lagi dan harus dibuang.
+            // v0.5.9 memulihkan panel utama otomatis ke URL terakhir,
+            // tanpa menghapus cache apalagi cookie/sesi login. Batas
+            // 3x/2 menit mencegah loop; sesudah itu overlay manual tampil.
+            val restoreUrl = safeRestoreUrl(view?.url ?: lastMainUrl)
             CrashLog.record(this@AccountActivity, "panel-$accountId",
-                "renderProcessGone didCrash=${detail?.didCrash()}",
+                "renderProcessGone didCrash=${detail?.didCrash()} " +
+                    "main=${view === tabs.firstOrNull()?.webView} " +
+                    "url=${redactedUrl(restoreUrl)}",
                 RuntimeException("render process gone"))
             if (view != null) {
                 val idx = tabs.indexOfFirst { it.webView === view }
-                if (idx > 0) closeTab(idx)
-                else if (idx == 0) {
-                    val tab = tabs.removeAt(0)
+                if (idx > 0 && view !== mainWebView) {
+                    closeTab(idx)
+                    Toast.makeText(this@AccountActivity,
+                        "Tab login dipulihkan; sesi akun utama tetap tersimpan.",
+                        Toast.LENGTH_SHORT).show()
+                } else if (idx >= 0 && view === mainWebView) {
+                    val tab = tabs.removeAt(idx)
+                    mainWebView = null
                     tabBar.removeView(tab.button)
                     destroyWebView(tab.webView)
                     mainLoaded = false
+                    flushCookies()
                     requeueSending("proses tampilan berhenti di tengah kirim")
-                    showError("Proses tampilan berhenti (memori penuh?). Tekan Muat ulang untuk memulihkan panel akun.")
+                    scheduleRendererRecovery(restoreUrl)
                 }
             }
             return true
         }
+    }
+
+    private fun safeRestoreUrl(raw: String?): String {
+        val uri = try { Uri.parse(raw ?: "") } catch (_: Exception) { null }
+        return if (uri?.scheme == "https" && isTrustedHost(uri.host)) raw!!
+            else "https://muse.ai"
+    }
+    private fun redactedUrl(raw: String): String = try {
+        val u = Uri.parse(raw); "${u.scheme}://${u.host}${u.path ?: "/"}"
+    } catch (_: Exception) { "https://muse.ai/" }
+
+    private fun scheduleRendererRecovery(restoreUrl: String) {
+        if (destroyed || rendererRecoveryPending) return
+        val now = System.currentTimeMillis()
+        rendererRecoveryTimes.removeAll { now - it > 120_000 }
+        if (rendererRecoveryTimes.size >= 3) {
+            showError("Panel akun berhenti berulang kali, kemungkinan memori perangkat penuh. " +
+                "Sesi login tidak dihapus. Tutup panel akun lain lalu tekan Muat ulang. " +
+                "Bersihkan cache hanya bila muat ulang biasa tetap gagal; pilihan itu tidak menghapus cookie login.")
+            return
+        }
+        rendererRecoveryTimes.add(now)
+        rendererRecoveryPending = true
+        val attempt = rendererRecoveryTimes.size
+        val delay = when (attempt) { 1 -> 800L; 2 -> 2000L; else -> 5000L }
+        runOnUiThread {
+            errorBox.visibility = View.GONE
+            progressBar.visibility = View.VISIBLE
+            statusText.text = "Memulihkan panel akun… ($attempt/3)"
+        }
+        CrashLog.record(this, "panel-$accountId",
+            "rendererRecovery attempt=$attempt delayMs=$delay url=${redactedUrl(restoreUrl)}",
+            RuntimeException("renderer recovery scheduled"))
+        handler.postDelayed({
+            rendererRecoveryPending = false
+            if (!destroyed && mainWebView == null) {
+                recreateMainIfNeeded(restoreUrl)
+            }
+        }, delay)
     }
 
     private fun showError(message: String) {
@@ -422,7 +534,8 @@ open class AccountActivity : ComponentActivity() {
     }
 
     // ---------- tab ----------
-    private fun addTab(label: String, webView: WebView, select: Boolean) {
+    private fun addTab(label: String, webView: WebView, select: Boolean,
+                       insertAt: Int = -1) {
         val button = Button(this).apply {
             text = label
             setOnClickListener {
@@ -435,11 +548,12 @@ open class AccountActivity : ComponentActivity() {
                 true
             }
         }
-        tabs.add(Tab(label, webView, button))
-        tabBar.addView(button)
+        val at = if (insertAt in 0..tabs.size) insertAt else tabs.size
+        tabs.add(at, Tab(label, webView, button))
+        tabBar.addView(button, at)
         contentBox.addView(webView, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-        if (select) selectTab(tabs.size - 1) else refreshTabLabels()
+        if (select) selectTab(at) else refreshTabLabels()
     }
 
     private fun selectTab(idx: Int) {
@@ -665,6 +779,52 @@ open class AccountActivity : ComponentActivity() {
             if (!currentPageTrusted()) return
             runOnUiThread { handleProbeResult(json) }
         }
+
+        @JavascriptInterface
+        fun downloadBegin(id: String, name: String, mime: String, size: Long) {
+            if (!currentPageTrusted()) return
+            // Sinkron di thread bridge: potongan pertama bisa tiba
+            // sebelum runnable UI berjalan dan akan hilang.
+            try {
+                val f = File(cacheDir, "$id.part")
+                blobDownloads[id] = BlobDownload(
+                    f, FileOutputStream(f), name, mime.ifBlank { null })
+            } catch (e: Exception) {
+                runOnUiThread { Toast.makeText(this@AccountActivity,
+                    "Unduhan gagal: ${e.message}", Toast.LENGTH_LONG).show() }
+            }
+        }
+        @JavascriptInterface
+        fun downloadChunk(id: String, base64: String) {
+            if (!currentPageTrusted()) return
+            // Tulis sinkron di thread bridge agar urutan potongan terjaga.
+            try {
+                blobDownloads[id]?.out?.write(
+                    Base64.decode(base64, Base64.DEFAULT))
+            } catch (e: Exception) {
+                CrashLog.record(this@AccountActivity, "panel-$accountId",
+                    "downloadChunk", e)
+            }
+        }
+        @JavascriptInterface
+        fun downloadFinish(id: String, ok: Boolean, detail: String) {
+            if (!currentPageTrusted()) return
+            val dl = blobDownloads.remove(id)
+            try { dl?.out?.close() } catch (_: Exception) {}
+            if (!ok || dl == null) {
+                dl?.file?.delete()
+                runOnUiThread { reportDownload(Downloader.Result(false,
+                    dl?.name ?: "unduhan", 0,
+                    detail.ifBlank { "blob tidak terbaca di halaman" })) }
+                return
+            }
+            Thread {
+                val r = Downloader.saveFile(
+                    this@AccountActivity, dl.file, dl.name, dl.mime)
+                dl.file.delete()
+                runOnUiThread { reportDownload(r) }
+            }.start()
+        }
         @JavascriptInterface
         fun onSendResult(queueId: String, ok: Boolean, detail: String) {
             if (!currentPageTrusted()) return
@@ -766,7 +926,9 @@ open class AccountActivity : ComponentActivity() {
             addView(statusText)
             addView(headerButton("⟳", "Muat ulang") {
                 errorBox.visibility = View.GONE
-                tabs.getOrNull(activeTab)?.webView?.reload() })
+                rendererRecoveryTimes.clear()
+                if (mainWebView == null) recreateMainIfNeeded(safeRestoreUrl(lastMainUrl))
+                else tabs.getOrNull(activeTab)?.webView?.reload() })
         }
         progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100; visibility = View.GONE }
@@ -792,13 +954,17 @@ open class AccountActivity : ComponentActivity() {
                 text = "Muat ulang"
                 setOnClickListener {
                     errorBox.visibility = View.GONE
-                    recreateMainIfNeeded() } })
+                    rendererRecoveryTimes.clear()
+                    recreateMainIfNeeded(safeRestoreUrl(lastMainUrl)) } })
             addView(Button(this@AccountActivity).apply {
-                text = "Hapus cache lalu muat ulang"
+                text = "Bersihkan cache lalu muat ulang (sesi tetap)"
                 setOnClickListener {
                     errorBox.visibility = View.GONE
+                    rendererRecoveryTimes.clear()
+                    // clearCache hanya cache HTTP; cookie/login, DOM
+                    // storage, dan data akun tidak dihapus.
                     tabs.forEach { try { it.webView.clearCache(true) } catch (_: Exception) {} }
-                    recreateMainIfNeeded() } })
+                    recreateMainIfNeeded(safeRestoreUrl(lastMainUrl)) } })
         }
         val root = FrameLayout(this).apply {
             setBackgroundColor(Color.WHITE)
@@ -828,24 +994,38 @@ open class AccountActivity : ComponentActivity() {
             main.clearCache(true)
             prefs.edit().putBoolean("cache-bersih-022", true).apply()
         }
+        mainWebView = main
         addTab("Akun: $accountId", main, select = true)
         setContentView(root)
         applyProxyThenLoad(main) // login manual oleh pengguna
     }
 
-    private fun recreateMainIfNeeded() {
+    private fun recreateMainIfNeeded(restoreUrl: String = "https://muse.ai") {
         if (destroyed) return
-        val existing = tabs.firstOrNull()
+        val target = safeRestoreUrl(restoreUrl)
+        val existing = tabs.firstOrNull { it.webView === mainWebView }
         if (existing != null) {
-            try { existing.webView.loadUrl("https://muse.ai") } catch (_: Exception) {}
+            // WebView utama masih hidup (error jaringan/manual): muat URL
+            // terakhir, jangan buat renderer tambahan.
+            try { existing.webView.loadUrl(target) } catch (_: Exception) {}
             return
         }
         val main = WebView(this)
         configure(main)
         main.webViewClient = webViewClient(isMain = true)
         main.webChromeClient = chromeClient()
-        addTab("Akun: $accountId", main, select = true)
+        mainWebView = main
+        addTab("Akun: $accountId", main, select = true, insertAt = 0)
+        // applyProxyThenLoad memuat beranda; untuk pemulihan chat, pasang
+        // proxy dulu lewat jalur yang sama lalu arahkan ke URL terakhir.
         applyProxyThenLoad(main)
+        if (target != "https://muse.ai") {
+            handler.postDelayed({
+                if (!destroyed && mainWebView === main) {
+                    try { main.loadUrl(target) } catch (_: Exception) {}
+                }
+            }, 350)
+        }
     }
 
     private fun readDecisionExtra(intent: Intent?) {
@@ -915,6 +1095,8 @@ open class AccountActivity : ComponentActivity() {
     override fun onDestroy() {
         requeueSending("panel akun ditutup di tengah kirim")
         destroyed = true
+        rendererRecoveryPending = false
+        mainWebView = null
         // Batalkan semua callback tertunda (probe/antrean/keputusan) agar
         // tidak menyentuh WebView yang sudah dihancurkan.
         handler.removeCallbacksAndMessages(null)

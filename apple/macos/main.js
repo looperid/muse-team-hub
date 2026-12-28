@@ -1,4 +1,4 @@
-// Muse Team Hub Electron v0.5.5 — orisinal Nova-Winova.
+// Muse Team Hub Electron v0.5.9 — orisinal Nova-Winova.
 // Panel akun session partition persisten; probe/antrean/jadwal/keputusan
 // hanya berjalan atas tindakan pengguna di UI (kirim selalu konfirmasi UI).
 const {app,BrowserWindow,Menu,session,shell,dialog,ipcMain,Notification}=require('electron');
@@ -6,7 +6,13 @@ const path=require('path'),fs=require('fs'),https=require('https');
 const accountWindows=new Map(); let mainWin=null;
 let ST={probes:{},downloads:[],decisions:[],queue:[],vpn:{state:'mati',detail:'Tunnel sistem tidak dibundel di Electron; pakai VPN sistem/proxy per akun.'},ip:{before:'',after:''},proxies:{},schedules:{},vpnGlobal:{on:false,proxy:''},tokenProbe:{}};
 const stateFile=()=>path.join(app.getPath('userData'),'native-state.json');
-function loadState(){try{Object.assign(ST,JSON.parse(fs.readFileSync(stateFile(),'utf8')))}catch(e){}}
+const validProxy=p=>/^(https?|socks[45]):\/\/[^\s/:@]+(:[^\s/@]+)?@?[^\s/:]+:\d{1,5}$/i.test(p||'')||/^[^\s/:]+:\d{1,5}$/.test(p||'');
+function loadState(){try{Object.assign(ST,JSON.parse(fs.readFileSync(stateFile(),'utf8')))}catch(e){}
+ // Status ON lama tanpa proxy valid adalah sisa bug profil .conf desktop:
+ // Electron tidak menjalankan tunnel, jadi jangan warisi klaim ON palsu.
+ if(!ST.vpnGlobal||!ST.vpnGlobal.proxy||!validProxy(ST.vpnGlobal.proxy)){
+  ST.vpnGlobal={on:false,proxy:(ST.vpnGlobal&&ST.vpnGlobal.proxy)||''};
+  if(ST.vpn&&ST.vpn.state=='menyala')ST.vpn={state:'mati',detail:'Profil .conf/.ovpn impor hanya tersimpan di Windows/macOS; tunnel tidak dibundel di Electron. Aktifkan Proton VPN/WireGuard resmi sebagai VPN sistem, atau isi proxy global.'};}}
 function saveState(){try{fs.writeFileSync(stateFile(),JSON.stringify(ST))}catch(e){}
  if(mainWin&&!mainWin.isDestroyed())mainWin.webContents.send('team:event',JSON.stringify(ST));}
 function chromeUA(){const c=process.versions.chrome||'131.0.0.0';const os=process.platform==='darwin'?'Macintosh; Intel Mac OS X 10_15_7':'Windows NT 10.0; Win64; x64';
@@ -18,9 +24,41 @@ function configureSession(ses,accountId){
   cb(OK_ORIGIN.test(url)&&['notifications','media','geolocation','clipboard-sanitized-write'].includes(permission));});
  if(ses.__hooked)return; ses.__hooked=true;
  ses.on('will-download',(ev,item)=>{
-  const target=dialog.showSaveDialogSync({defaultPath:path.join(app.getPath('downloads'),item.getFilename())});
+  // v0.5.9: nama aman + ekstensi dari MIME; sesudah selesai berkas
+  // divalidasi (ukuran + magic bytes media) agar halaman error tidak
+  // tersimpan sebagai .mp4 palsu yang gagal dibuka/dibagikan.
+  const mime=(item.getMimeType()||'').split(';')[0].trim().toLowerCase();
+  const extByMime={'video/mp4':'mp4','video/webm':'webm','video/quicktime':'mov','audio/mpeg':'mp3','audio/mp4':'m4a','image/png':'png','image/jpeg':'jpg','application/pdf':'pdf','application/json':'json','application/zip':'zip'};
+  let fname=path.basename(item.getFilename()||'unduhan').replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_');
+  if(extByMime[mime]&&!/\.[a-z0-9]{2,5}$/i.test(fname))fname+='.'+extByMime[mime];
+  const target=dialog.showSaveDialogSync({defaultPath:path.join(app.getPath('downloads'),fname)});
   if(!target){item.cancel();return;} item.setSavePath(target);
-  item.once('done',(e,state)=>{ST.downloads.unshift({name:path.basename(target),accountId:accountId||'',ts:Date.now(),size:item.getTotalBytes()||0,state});saveState();});});
+  item.once('done',(e,state)=>{
+   let finalPath=target,detail='';
+   try{
+    const size=fs.statSync(target).size;
+    if(state!=='completed'||size===0)throw new Error('unduhan tidak selesai/kosong');
+    const fd=fs.openSync(target,'r');const head=Buffer.alloc(512);
+    const n=fs.readSync(fd,head,0,512,0);fs.closeSync(fd);
+    const h=head.subarray(0,n);
+    const sniff=(h.length>=12&&h.toString('ascii',4,8)==='ftyp')?(h.toString('ascii',8,12).startsWith('qt')?'video/quicktime':'video/mp4')
+      :(h[0]===0x1a&&h[1]===0x45&&h[2]===0xdf&&h[3]===0xa3)?'video/webm'
+      :h.toString('ascii',0,4)==='%PDF'?'application/pdf'
+      :(h[0]===0x89&&h.toString('ascii',1,4)==='PNG')?'image/png'
+      :(h[0]===0xff&&h[1]===0xd8)?'image/jpeg':null;
+    const wantsMedia=/^(video|audio)\//.test(mime)||/\.(mp4|webm|mov|mkv|mp3|m4a|wav)$/i.test(target);
+    if(wantsMedia&&!sniff)throw new Error('isi berkas bukan media valid (kemungkinan halaman error/sesi kedaluwarsa) — muat ulang chat lalu unduh lagi');
+    if(sniff&&extByMime[sniff]&&path.extname(target).toLowerCase()!=='.'+extByMime[sniff]){
+     finalPath=target.replace(/\.[^.]*$/,'')+'.'+extByMime[sniff];
+     if(fs.existsSync(finalPath))finalPath=finalPath.replace(/(\.[^.]*)$/,' ('+Date.now()+')$1');
+     fs.renameSync(target,finalPath);}
+    ST.downloads.unshift({name:path.basename(finalPath),accountId:accountId||'',ts:Date.now(),size,state:'completed'});saveState();
+   }catch(err){
+    detail=String(err&&err.message||err);
+    try{fs.unlinkSync(target);}catch(_){}
+    ST.downloads.unshift({name:path.basename(target),accountId:accountId||'',ts:Date.now(),size:0,state:'gagal: '+detail});saveState();
+    dialog.showErrorBox('Unduhan gagal / Download failed',detail);
+   }});});
 }
 // Probe token: deep=true membuka Settings -> General -> Usage karena
 // angka token tidak tampil di halaman chat (penyebab "belum terbaca").
@@ -268,14 +306,84 @@ async function probe(id,win,deep){try{const raw=await win.webContents.executeJav
   ST.decisions.unshift({id:did,accountId:id,text:txt,ts:Date.now(),status:"menunggu"});});
  saveState();}catch(e){}}
 function errorPage(win,url){win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent('<meta charset=utf-8><body style="font-family:sans-serif;padding:2em"><h2>Gagal memuat / Failed</h2><p><a href="'+url+'">Coba lagi / Retry</a></p></body>'));}
+// Pemulihan renderer v0.5.9: layar putih saat chat biasanya renderer
+// Chromium mati/tidak responsif (tekanan memori/GPU), bukan sesi hilang.
+// Muat ulang URL terakhir maks 3x/2 menit pada session partition yang
+// sama; cache/cookie tidak dihapus. Log lokal tanpa query URL/token.
+function rendererLog(kind,accountId,detail,url){
+ let safe='';try{const u=new URL(url||'');safe=u.origin+u.pathname;}catch(e){}
+ const entry={ts:Date.now(),kind,accountId:accountId||'',detail:String(detail||'').slice(0,300),url:safe};
+ ST.crash=entry;saveState();
+ try{const f=path.join(app.getPath('userData'),'renderer-log.txt');
+  let old='';try{old=fs.readFileSync(f,'utf8')}catch(e){}
+  fs.writeFileSync(f,(old+JSON.stringify(entry)+'\n').slice(-60000));}catch(e){}
+}
+function attachRendererRecovery(win,accountId,fallbackUrl){
+ const wc=win.webContents;let times=[],pending=false,unresponsive=false,lastUrl=fallbackUrl||'https://muse.ai';
+ const remember=u=>{if(u&&OK_ORIGIN.test(u))lastUrl=u;};
+ wc.on('did-start-navigation',(_e,u,_i,main)=>{if(main)remember(u);});
+ wc.on('did-navigate',(_e,u)=>remember(u));
+ wc.on('did-navigate-in-page',(_e,u,main)=>{if(main)remember(u);});
+ function schedule(reason,url){
+  if(win.isDestroyed()||pending)return false;
+  const now=Date.now();times=times.filter(t=>now-t<=120000);
+  if(times.length>=3){rendererLog('renderer-recovery-exhausted',accountId,reason,url||lastUrl);
+   errorPage(win,url||lastUrl);return false;}
+  times.push(now);pending=true;
+  const attempt=times.length,delay=[800,2000,5000][attempt-1];
+  rendererLog('renderer-recovery',accountId,reason+' attempt='+attempt+' delayMs='+delay,url||lastUrl);
+  setTimeout(()=>{pending=false;if(win.isDestroyed())return;
+   const target=(url&&OK_ORIGIN.test(url))?url:lastUrl;
+   // reload() mempertahankan riwayat/session; loadURL hanya bila
+   // renderer benar-benar gone dan reload tidak lagi bermakna.
+   if(accountId==='main-ui')wc.loadFile(path.join(__dirname,'web','index.html')).catch(()=>{});
+   else if(reason.startsWith('render-process-gone'))wc.loadURL(target).catch(()=>errorPage(win,target));
+   else wc.reload();},delay);
+  return true;
+ }
+ wc.on('render-process-gone',(_e,details)=>{
+  const reason='render-process-gone reason='+(details&&details.reason||'unknown')+
+   ' exitCode='+(details&&details.exitCode);
+  rendererLog('render-process-gone',accountId,reason,lastUrl);
+  schedule(reason,lastUrl);
+ });
+ wc.on('unresponsive',()=>{
+  unresponsive=true;
+  rendererLog('renderer-unresponsive',accountId,'webContents unresponsive',lastUrl);
+  // Beri Chromium kesempatan pulih sendiri; reload hanya bila tetap
+  // tidak responsif sesudah 15 detik dan belum ada pemulihan berjalan.
+  setTimeout(()=>{if(!win.isDestroyed()&&unresponsive)
+   schedule('renderer-unresponsive-timeout',lastUrl);},15000);
+ });
+ wc.on('responsive',()=>{unresponsive=false;
+  rendererLog('renderer-responsive',accountId,'recovered without reload',lastUrl);});
+ wc.on('did-fail-load',(_e,code,desc,url,main)=>{
+  if(!main||code===-3)return;
+  const transient=[-2,-7,-21,-100,-101,-102,-104,-105,-106,-109,-118,-137,-324].includes(code);
+  rendererLog('did-fail-load',accountId,'code='+code+' '+desc,url);
+  if(transient&&schedule('did-fail-load code='+code,url))return;
+  errorPage(win,url||lastUrl);
+ });
+ // Watchdog layar putih: SPA selesai dimuat tetapi body benar-benar
+ // kosong sesudah jeda render. Hanya URL tepercaya, retry terbatas.
+ wc.on('did-finish-load',()=>{
+  const checkUrl=wc.getURL();if(!OK_ORIGIN.test(checkUrl))return;
+  setTimeout(async()=>{if(win.isDestroyed()||wc.getURL()!==checkUrl)return;
+   try{const blank=await wc.executeJavaScript(
+    "(()=>{const b=document.body;return !b||((b.innerText||'').trim().length===0&&b.children.length===0);})()");
+    if(blank)schedule('blank-page-watchdog',checkUrl);}catch(e){}
+  },8000);
+ });
+ return {reset:()=>{times=[];}};
+}
 function applyRoute(ses,id){const g=ST.vpnGlobal||{};
- if(g.on&&g.proxy)ses.setProxy({proxyRules:g.proxy}).catch(()=>{});
+ if(g.on&&validProxy(g.proxy))ses.setProxy({proxyRules:g.proxy}).catch(()=>{});
  else if(id&&ST.proxies[id])ses.setProxy({proxyRules:ST.proxies[id]}).catch(()=>{});
  else ses.setProxy({mode:'direct'}).catch(()=>{});}
 function applyGlobalProxy(){applyRoute(session.defaultSession);
  const ids=new Set([...Object.keys(ST.proxies||{}),...accountWindows.keys()]);
  ids.forEach(id=>applyRoute(session.fromPartition('persist:'+id),id));
- ST.vpn=ST.vpnGlobal.on?{state:'menyala',detail:'Proxy global seluruh aplikasi: '+ST.vpnGlobal.proxy}
+ ST.vpn=(ST.vpnGlobal.on&&validProxy(ST.vpnGlobal.proxy))?{state:'menyala',detail:'Proxy global seluruh aplikasi: '+ST.vpnGlobal.proxy}
   :{state:'mati',detail:'Rute langsung (proxy per akun tetap berlaku bila diisi).'};saveState();}
 function openAccount(accountId,url,opts={}){
  let id=String(accountId||'utama').replace(/[^A-Za-z0-9_-]/g,'-'); if(!id.startsWith('akun-'))id='akun-'+id;
@@ -286,13 +394,13 @@ function openAccount(accountId,url,opts={}){
   webPreferences:{session:ses,contextIsolation:true,nodeIntegration:false,sandbox:true}});
  accountWindows.set(id,win); win.on('closed',()=>accountWindows.delete(id));
  win.webContents.on('did-finish-load',()=>{win.webContents.executeJavaScript(`(()=>{if(document.getElementById('mt-bar'))return;const b=document.createElement('div');b.id='mt-bar';b.style.cssText='position:fixed;top:6px;right:6px;z-index:99999;display:flex;gap:6px';b.innerHTML='<button title="Beranda Muse Team" style="width:34px;height:34px;border-radius:50%;border:1px solid #ccc;background:#fff;cursor:pointer">⌂</button><button title="Refresh" style="width:34px;height:34px;border-radius:50%;border:1px solid #ccc;background:#fff;cursor:pointer">⟳</button>';b.children[0].onclick=()=>window.close();b.children[1].onclick=()=>location.reload();document.body.appendChild(b)})()`).catch(()=>{});setTimeout(()=>probe(id,win),1500);});
- win.webContents.on('did-fail-load',(_e,c,_d,u,main)=>{if(main&&c!==-3)errorPage(win,u||url);});
+ attachRendererRecovery(win,id,url||'https://muse.ai');
  attachOpen(win,id); win.loadURL(url||'https://muse.ai').catch(()=>errorPage(win,url||'https://muse.ai'));
  return win;}
 function openPopup(id,url){const ses=session.fromPartition('persist:'+id);configureSession(ses,id);
  const p=new BrowserWindow({width:900,height:760,title:'Masuk / Sign in — '+id,
   webPreferences:{session:ses,contextIsolation:true,nodeIntegration:false,sandbox:true}});
- attachOpen(p,id);p.loadURL(url).catch(()=>errorPage(p,url));return p;}
+ attachRendererRecovery(p,id,url);attachOpen(p,id);p.loadURL(url).catch(()=>errorPage(p,url));return p;}
 function guardNav(win){const check=(e,url)=>{if(url.startsWith('about:')||url.startsWith('blob:')||url.startsWith('data:'))return;
   if(!OK_ORIGIN.test(url)){e.preventDefault();if(/^https?:\/\//.test(url))shell.openExternal(url);}};
  win.webContents.on('will-navigate',check);win.webContents.on('will-redirect',check);}
@@ -318,7 +426,7 @@ async function processQueue(item){item.status='mengirim';saveState();
 function notify(title,body){if(Notification.isSupported())new Notification({title,body}).show();}
 async function checkIp(){try{const r=await session.defaultSession.fetch('https://api.ipify.org?format=json');
   const ip=(await r.json()).ip;if(!ip)return;
-  if(ST.vpnGlobal&&ST.vpnGlobal.on)ST.ip.after=ip;else ST.ip.before=ip;
+  if(ST.vpnGlobal&&ST.vpnGlobal.on&&validProxy(ST.vpnGlobal.proxy))ST.ip.after=ip;else ST.ip.before=ip;
   ST.ip.ts=Date.now();saveState();}catch(e){}}
 const timers={};
 function armSchedule(id){const s=ST.schedules[id];if(!s)return;clearTimeout(timers[id]);
@@ -401,22 +509,30 @@ function ipc(){const h=(ch,fn)=>ipcMain.on('team:'+ch,(e,...a)=>{e.returnValue=f
   d.status=choice;saveState();const win=openAccount(d.accountId);
   setTimeout(()=>win.webContents.executeJavaScript(`(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.innerText.trim()===${'JSON.stringify(d.text)'});if(b)b.click();})()`).catch(()=>{}),2000);
   return 'ok';});
- h('startVpn',()=>{if(ST.vpnGlobal&&ST.vpnGlobal.proxy){ST.vpnGlobal.on=true;applyGlobalProxy();return ST.vpn.state;}
-  ST.vpn={state:'tidak-didukung',detail:'Tunnel WireGuard/OpenVPN tidak dibundel di Electron; isi proxy global untuk VPN satu tombol seluruh aplikasi, atau gunakan VPN sistem. Android mendukung WireGuard.'};saveState();return ST.vpn.state;});
- h('globalProxy',p=>{ST.vpnGlobal={on:!!p,proxy:p||''};applyGlobalProxy();return ST.vpn.state;});
+ h('startVpn',()=>{if(ST.vpnGlobal&&validProxy(ST.vpnGlobal.proxy)){ST.vpnGlobal.on=true;applyGlobalProxy();return ST.vpn.state;}
+  // Berkas .conf/.ovpn (mis. Proton VPN Windows) hanya tersimpan terenkripsi
+  // di UI; tanpa tunnel native ia tidak mengubah rute/IP sama sekali.
+  ST.vpnGlobal={on:false,proxy:(ST.vpnGlobal&&ST.vpnGlobal.proxy)||''};
+  applyGlobalProxy(); // rute langsung untuk semua session
+  ST.vpn={state:'tidak-didukung',detail:'Profil WireGuard/OpenVPN impor tidak dijalankan di Windows/macOS (tunnel tidak dibundel di Electron) sehingga IP tidak berubah. Aktifkan aplikasi Proton VPN/WireGuard resmi sebagai VPN sistem, atau isi proxy global yang berjalan. Android mendukung WireGuard.'};saveState();return ST.vpn.state;});
+ h('globalProxy',p=>{p=String(p||'').trim();
+  if(p&&!validProxy(p)){ST.vpnGlobal={on:false,proxy:p};
+   ST.vpn={state:'gagal',detail:'Format proxy global tidak valid. Contoh: http://host:port atau socks5://host:port.'};
+   applyGlobalProxy();ST.vpn={state:'gagal',detail:'Format proxy global tidak valid. Contoh: http://host:port atau socks5://host:port.'};saveState();return ST.vpn.state;}
+  ST.vpnGlobal={on:!!p,proxy:p};applyGlobalProxy();return ST.vpn.state;});
  h('stopVpn',()=>{ST.vpnGlobal={on:false,proxy:(ST.vpnGlobal||{}).proxy||''};applyGlobalProxy();return 'ok';});
  h('checkIp',()=>{checkIp();return 'ok';});
- h('proxy',(a,p)=>{if(p)ST.proxies[a]=p;else delete ST.proxies[a];saveState();
+ h('proxy',(a,p)=>{p=String(p||'').trim();if(p&&!validProxy(p))return 'gagal';if(p)ST.proxies[a]=p;else delete ST.proxies[a];saveState();
   applyRoute(session.fromPartition('persist:'+a),a);return 'ok';});
 }
 function menu(){const mac=process.platform==='darwin';
  Menu.setApplicationMenu(Menu.buildFromTemplate([...(mac?[{role:'appMenu'}]:[]),
  {label:'File',submenu:[mac?{role:'close'}:{role:'quit'}]},{role:'editMenu'},{role:'viewMenu'},{role:'windowMenu'},
  {label:'Help',submenu:[{label:'GitHub',click:()=>shell.openExternal('https://github.com/looperid/muse-team-hub')},
- {label:'Tentang / About v0.5.8',enabled:false}]}]));}
+ {label:'Tentang / About v0.5.9',enabled:false}]}]));}
 function createMain(){mainWin=new BrowserWindow({width:1200,height:850,title:'Muse Team Hub',
  webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
- attachOpen(mainWin);mainWin.loadFile(path.join(__dirname,'web','index.html'));}
+ attachRendererRecovery(mainWin,'main-ui','');attachOpen(mainWin);mainWin.loadFile(path.join(__dirname,'web','index.html'));}
 app.whenReady().then(()=>{loadState();configureSession(session.defaultSession);if(ST.vpnGlobal&&ST.vpnGlobal.on)applyGlobalProxy();ipc();menu();createMain();
  Object.keys(ST.schedules).forEach(armSchedule);
  app.on('activate',()=>{if(BrowserWindow.getAllWindows().length===0)createMain();});});
