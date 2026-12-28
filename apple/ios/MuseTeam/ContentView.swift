@@ -241,7 +241,7 @@ class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDe
     // Unduhan v0.6.0: video/audio/attachment selalu jadi WKDownload
     // walau WKWebView bisa memutarnya, supaya berkas tersimpan valid di
     // Documents dan bisa dibagikan; bukan hanya diputar di panel.
-    override func webView(_ webView: WKWebView,
+    func webView(_ webView: WKWebView,
                  decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         if navigationAction.shouldPerformDownload {
@@ -606,7 +606,7 @@ struct AccountWebView: UIViewRepresentable {
             return ["muse.ai", "meta.com", "facebook.com", "google.com",
                     "googleusercontent.com"].contains { h == $0 || h.hasSuffix("." + $0) }
         }
-        func webView(_ webView: WKWebView,
+        override func webView(_ webView: WKWebView,
                      decidePolicyFor navigationAction: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             let url = navigationAction.request.url
@@ -644,7 +644,7 @@ struct AccountWebView: UIViewRepresentable {
             popups.append(popup)
             return popup
         }
-        func webViewDidClose(_ webView: WKWebView) {
+        override func webViewDidClose(_ webView: WKWebView) {
             webView.removeFromSuperview()
             popups.removeAll { $0 === webView }
         }
