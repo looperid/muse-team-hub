@@ -59,7 +59,7 @@ Indonesian–English, full-height side menu.*
   dipulihkan, cookie kedaluwarsa/dicabut server tetap bisa ditolak,
   dan atribut cookie Android (HttpOnly/umur asli) tidak terbaca dari
   CookieManager sehingga dipasang ulang Secure Path=/ umur panjang.
-  v0.5.9: pemulihan layar putih panel akun di semua platform. Renderer
+  v0.6.0: pemulihan layar putih panel akun di semua platform. Renderer
   WebView/Chromium/WKWebView yang mati atau tidak responsif saat chat
   (umumnya tekanan memori/GPU) dimuat ulang otomatis ke URL terakhir
   maks 3x/2 menit pada storage/session akun yang sama, tanpa menghapus

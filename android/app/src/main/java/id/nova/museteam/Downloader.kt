@@ -1,5 +1,5 @@
 package id.nova.museteam
-// Unduhan akun v0.5.9: blob/data tidak bisa diberikan ke DownloadManager
+// Unduhan akun v0.6.0: blob/data tidak bisa diberikan ke DownloadManager
 // (melempar IllegalArgument -> "Download failed"), dan URL CDN bertanda
 // tangan sering butuh cookie host-nya sendiri + Referer, bukan hanya
 // cookie muse.ai. Berkas disimpan streaming ke MediaStore Downloads

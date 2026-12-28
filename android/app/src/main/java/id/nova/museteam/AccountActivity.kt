@@ -51,6 +51,11 @@ import android.util.Base64
 
 open class AccountActivity : ComponentActivity() {
     private lateinit var accountId: String
+    // Strip tab akun (di bawah header): chip per akun terdaftar, ketuk
+    // berpindah panel akun lain di task yang sama. Beda visual dari
+    // tabBar popup OAuth di bawahnya (tombol persegi, hanya bila >1 tab).
+    private lateinit var accountStrip: LinearLayout
+    private lateinit var accountStripScroll: HorizontalScrollView
     private lateinit var tabBar: LinearLayout
     private lateinit var contentBox: FrameLayout
     private lateinit var progressBar: ProgressBar
@@ -69,7 +74,7 @@ open class AccountActivity : ComponentActivity() {
     @Volatile private var destroyed = false
     private var tokenProbePending = false
     private var pendingProbeDone: (() -> Unit)? = null
-    // Pemulihan renderer v0.5.9: layar putih saat chat umumnya berarti
+    // Pemulihan renderer v0.6.0: layar putih saat chat umumnya berarti
     // proses renderer WebView dibunuh sistem (tekanan memori), bukan sesi
     // login hilang. Pulihkan otomatis terbatas tanpa clear cache/cookie.
     private val rendererRecoveryTimes = mutableListOf<Long>()
@@ -265,7 +270,7 @@ open class AccountActivity : ComponentActivity() {
         }
         view.addJavascriptInterface(AccountBridge(), "AndroidAccount")
         view.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
-            // v0.5.9: blob:/data: hanya hidup di konteks halaman, jadi
+            // v0.6.0: blob:/data: hanya hidup di konteks halaman, jadi
             // dibaca di halaman per potongan lalu disimpan native;
             // DownloadManager menolak skema itu ("Download failed").
             // http(s) diunduh native dengan cookie host tujuan + Referer
@@ -385,7 +390,7 @@ open class AccountActivity : ComponentActivity() {
         override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
             // Renderer mati (sering tekanan memori saat banyak akun):
             // WebView ini tidak bisa dipakai lagi dan harus dibuang.
-            // v0.5.9 memulihkan panel utama otomatis ke URL terakhir,
+            // v0.6.0 memulihkan panel utama otomatis ke URL terakhir,
             // tanpa menghapus cache apalagi cookie/sesi login. Batas
             // 3x/2 menit mencegah loop; sesudah itu overlay manual tampil.
             val restoreUrl = safeRestoreUrl(view?.url ?: lastMainUrl)
@@ -584,6 +589,133 @@ open class AccountActivity : ComponentActivity() {
             tab.button.text = (if (i == activeTab) "● " else "") + name +
                 if (i > 0) "  (tahan: tutup)" else ""
         }
+    }
+
+    // ---------- strip tab akun ----------
+    // Pengalaman pengguna: tab di dalam aplikasi Muse Team. Secara
+    // teknis tiap akun tetap activity di proses slotnya sendiri demi
+    // isolasi sesi WebView (suffix hanya sekali per proses); perpindahan
+    // memakai REORDER_TO_FRONT di task yang sama sehingga panel lain
+    // tidak dihancurkan dan tidak muncul window/task baru.
+    private data class AccountTabInfo(val id: String, val name: String,
+                                      val sleep: Boolean)
+
+    private fun loadAccountTabs(): List<AccountTabInfo> {
+        val synced = NativeStore.getSingleton(this, "account-tabs")
+            ?.optJSONArray("accounts")
+        val list = mutableListOf<AccountTabInfo>()
+        if (synced != null) {
+            for (i in 0 until synced.length()) {
+                val item = synced.optJSONObject(i) ?: continue
+                val id = SlotPool.canonical(item.optString("id"))
+                if (list.any { it.id == id }) continue
+                list.add(AccountTabInfo(id,
+                    item.optString("name").trim().ifBlank { id },
+                    item.optBoolean("sleep", false)))
+            }
+        }
+        if (list.isEmpty()) {
+            // UI belum pernah menyinkronkan (data lama): turunkan dari
+            // penugasan slot + probe yang sudah ada; nama = id.
+            val ids = (SlotPool.assigned(this).keys +
+                NativeStore.listItems(this, "probes")
+                    .map { it.optString("accountId") })
+                .filter { it.isNotBlank() }.distinct()
+            ids.forEach { list.add(AccountTabInfo(it, it, false)) }
+        }
+        if (list.none { it.id == accountId })
+            list.add(AccountTabInfo(accountId, accountId, false))
+        // Batas tampilan masuk akal; akun saat ini selalu ikut tampil.
+        if (list.size <= 60) return list
+        val head = list.take(60)
+        return if (head.any { it.id == accountId }) head
+            else list.take(59) + list.first { it.id == accountId }
+    }
+
+    private fun refreshAccountStrip() {
+        if (!::accountStrip.isInitialized) return
+        val dp = resources.displayMetrics.density
+        fun px(v: Int) = (v * dp).toInt()
+        accountStrip.removeAllViews()
+        accountStrip.addView(TextView(this).apply {
+            text = "Akun:"; textSize = 11f
+            setTextColor(Color.rgb(107, 114, 128))
+            setPadding(px(2), 0, px(6), 0)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT)
+        })
+        var activeChip: View? = null
+        for (info in loadAccountTabs()) {
+            val active = info.id == accountId
+            val chip = TextView(this).apply {
+                text = info.name
+                textSize = 13f
+                maxLines = 1
+                maxWidth = px(180)
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                gravity = Gravity.CENTER
+                setPadding(px(12), px(6), px(12), px(6))
+                typeface = if (active) Typeface.DEFAULT_BOLD
+                    else Typeface.DEFAULT
+                setTextColor(if (active) Color.WHITE
+                    else Color.rgb(55, 65, 81))
+                background = GradientDrawable().apply {
+                    cornerRadius = px(16).toFloat()
+                    setColor(when {
+                        active -> Color.rgb(13, 148, 136)
+                        info.sleep -> Color.rgb(243, 244, 246)
+                        else -> Color.rgb(229, 231, 235)
+                    })
+                }
+                alpha = if (!active && info.sleep) 0.55f else 1f
+                contentDescription = "Tab akun ${info.name}" +
+                    (if (active) " (aktif)" else "") +
+                    (if (info.sleep) " (tidur)" else "")
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    marginEnd = px(6)
+                }
+                setOnClickListener { switchToAccount(info.id) }
+            }
+            if (active) activeChip = chip
+            accountStrip.addView(chip)
+        }
+        // Gulir chip aktif ke tampilan (daftar panjang tetap terbaca).
+        val chip = activeChip
+        if (chip != null) accountStripScroll.post {
+            accountStripScroll.smoothScrollTo(
+                (chip.left - px(48)).coerceAtLeast(0), 0)
+        }
+    }
+
+    private fun switchToAccount(targetId: String) {
+        if (targetId == accountId || destroyed) return
+        flushCookies()
+        val slot = SlotPool.acquire(this, targetId)
+        if (slot == null) {
+            Toast.makeText(this,
+                "30 slot akun aktif penuh — tidurkan akun lain dulu",
+                Toast.LENGTH_LONG).show()
+            return
+        }
+        // Intent sama seperti jalur buka panel dari MainActivity
+        // (accountId + slot), ditambah REORDER_TO_FRONT: panel tujuan
+        // yang sudah terbuka dibawa ke depan di task yang sama, panel
+        // ini tetap hidup di bawahnya seperti tab yang tidak aktif.
+        startActivity(Intent(this, SlotPool.activityClass(slot))
+            .putExtra("accountId", targetId).putExtra("slot", slot)
+            .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+    }
+
+    private fun goHome() {
+        // Beranda dibawa ke depan di task yang sama; panel akun tetap
+        // hidup di stack (tab tidak aktif), bukan ditutup/dihancurkan.
+        // Panel probe/sesi tetap menutup dirinya sendiri via finish().
+        flushCookies()
+        startActivity(Intent(this, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
     }
 
     // ---------- probe + keputusan (baca saja) ----------
@@ -897,6 +1029,17 @@ open class AccountActivity : ComponentActivity() {
                 Toast.LENGTH_LONG).show()
             finish(); return
         }
+        // Catat pemilik hidup slot ini agar SlotPool tidak memberikan
+        // slot yang prosesnya sudah terikat suffix akun ini ke akun lain
+        // (mis. sesudah akun ditidurkan/dihapus saat panel masih di stack).
+        val slot = intent.getIntExtra("slot", 0)
+        if (slot in 1..SlotPool.MAX_ACTIVE) {
+            NativeStore.putItem(this, "slot-owners", "slot-$slot", JSONObject()
+                .put("id", "slot-$slot").put("slot", slot)
+                .put("accountId", accountId)
+                .put("pid", android.os.Process.myPid())
+                .put("ts", System.currentTimeMillis()))
+        }
         if (handleSessionOp(intent.getStringExtra("sessionOp"),
                 intent.getStringExtra("sessionRequestId"))) return
         readDecisionExtra(intent)
@@ -922,7 +1065,7 @@ open class AccountActivity : ComponentActivity() {
             setBackgroundColor(Color.WHITE); setPadding(px(4), 0, px(4), 0)
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, px(36))
-            addView(headerButton("⌂", "Kembali ke Beranda Muse Team") { finish() })
+            addView(headerButton("⌂", "Kembali ke Beranda Muse Team") { goHome() })
             addView(statusText)
             addView(headerButton("⟳", "Muat ulang") {
                 errorBox.visibility = View.GONE
@@ -930,6 +1073,12 @@ open class AccountActivity : ComponentActivity() {
                 if (mainWebView == null) recreateMainIfNeeded(safeRestoreUrl(lastMainUrl))
                 else tabs.getOrNull(activeTab)?.webView?.reload() })
         }
+        accountStrip = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(Color.WHITE); setPadding(px(6), px(4), px(6), px(4)) }
+        accountStripScroll = HorizontalScrollView(this).apply {
+            setBackgroundColor(Color.WHITE); isHorizontalScrollBarEnabled = false
+            addView(accountStrip) }
         progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100; visibility = View.GONE }
         tabBar = LinearLayout(this).apply {
@@ -971,6 +1120,8 @@ open class AccountActivity : ComponentActivity() {
             val column = LinearLayout(this@AccountActivity).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(header)
+                addView(accountStripScroll, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
                 addView(progressBar, LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, px(3)))
                 addView(tabScroll, LinearLayout.LayoutParams(
@@ -997,6 +1148,7 @@ open class AccountActivity : ComponentActivity() {
         mainWebView = main
         addTab("Akun: $accountId", main, select = true)
         setContentView(root)
+        refreshAccountStrip()
         applyProxyThenLoad(main) // login manual oleh pengguna
     }
 
@@ -1038,6 +1190,23 @@ open class AccountActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        // Instance slot ini terikat akun lain (slot dipakai ulang saat
+        // panel masih di stack): jangan tampilkan akun salah dan jangan
+        // jalankan probe/antrean akun tujuan di panel ini. SlotPool
+        // menghindari slot ber-pemilik-hidup, ini pengaman terakhir.
+        val requested = intent.getStringExtra("accountId")
+        if (!requested.isNullOrBlank() &&
+            SlotPool.canonical(requested) != accountId) {
+            CrashLog.record(this, "panel-$accountId", "onNewIntent-mismatch",
+                IllegalStateException(
+                    "panel=$accountId diminta=${SlotPool.canonical(requested)}"))
+            Toast.makeText(this,
+                "Panel akun berganti slot — buka lagi akun itu dari Beranda.",
+                Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
+        refreshAccountStrip()
         if (handleSessionOp(intent.getStringExtra("sessionOp"),
                 intent.getStringExtra("sessionRequestId"))) return
         readDecisionExtra(intent)
@@ -1060,6 +1229,9 @@ open class AccountActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Nama/status tidur bisa berubah di Beranda saat panel ini
+        // menjadi tab tidak aktif di stack.
+        refreshAccountStrip()
         tabs.forEach { try { it.webView.onResume() } catch (_: Exception) {} }
         handler.removeCallbacks(cookieFlush)
         handler.postDelayed(cookieFlush, 15000)

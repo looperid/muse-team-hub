@@ -8,5 +8,8 @@ contextBridge.exposeInMainWorld('teamNative',{
  startVpn:(c,t)=>call('startVpn',c,t), stopVpn:()=>call('stopVpn'), checkIp:()=>call('checkIp'),
  setAccountProxy:(a,p)=>call('proxy',a,p), setGlobalProxy:p=>call('globalProxy',p),
  collectSessions:j=>ipcRenderer.invoke('team:collectSessions',j),
- restoreSessions:j=>ipcRenderer.invoke('team:restoreSessions',j)});
+ restoreSessions:j=>ipcRenderer.invoke('team:restoreSessions',j),
+ tabsState:()=>call('tabsState'), tabSelect:id=>call('tabSelect',id),
+ tabClose:id=>call('tabClose',id)});
 ipcRenderer.on('team:event',(_e,json)=>{if(window.__nativeEvent)window.__nativeEvent(json)});
+ipcRenderer.on('team:tabs',(_e,json)=>{if(window.__tabsEvent)window.__tabsEvent(json)});

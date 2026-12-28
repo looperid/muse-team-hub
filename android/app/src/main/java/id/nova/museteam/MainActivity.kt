@@ -10,10 +10,12 @@ package id.nova.museteam
 //   wakeAll(idsJson), probeTokens(idsJson), enqueueSend(accountId,text,kind),
 //   scheduleSend(id,epochMs,accountId,text), cancelSchedule(id),
 //   decide(decisionId,choice), startVpn(configText,type), stopVpn(),
-//   checkIp(), setAccountProxy(accountId,proxyUrl)
+//   checkIp(), setAccountProxy(accountId,proxyUrl),
+//   syncAccountTabs(json) — daftar akun UI untuk strip tab di panel akun
 //   + kompatibilitas lama: openAccount(accountId), saveExport(b64,name,mime)
 // Event balik: window.__nativeEvent(jsonString)
 import android.Manifest
+import android.app.ActivityManager
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -213,8 +215,12 @@ class MainActivity : ComponentActivity() {
                 Toast.LENGTH_LONG).show()
             return false
         }
+        // Tab di dalam aplikasi: panel yang sudah terbuka di task yang
+        // sama dibawa ke depan (REORDER_TO_FRONT) tanpa menghancurkan
+        // panel akun lain di stack — bukan window/task baru.
         val intent = Intent(this, SlotPool.activityClass(slot))
             .putExtra("accountId", accountId).putExtra("slot", slot)
+            .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
         if (extras != null) intent.putExtras(extras)
         startActivity(intent)
         return true
@@ -263,8 +269,42 @@ class MainActivity : ComponentActivity() {
 
     inner class Bridge {
         @JavascriptInterface
+        fun releaseSlot(accountId: String) {
+            // v0.6.0: slot pool 30 tidak pernah dilepas sebelumnya,
+            // sehingga akun tidur/terhapus tetap memakan slot selamanya.
+            SlotPool.release(this@MainActivity, SlotPool.canonical(accountId))
+        }
+
+        @JavascriptInterface
         fun openAccount(accountId: String) {
             runOnUiThread { this@MainActivity.openAccount(accountId) }
+        }
+
+        /** Daftar akun dari UI (id/nama/tidur) untuk strip tab akun di
+         *  AccountActivity: panel berjalan di proses slot sendiri dan
+         *  tidak bisa membaca localStorage UI, jadi UI menyinkronkannya
+         *  ke NativeStore bersama tiap save(). */
+        @JavascriptInterface
+        fun syncAccountTabs(json: String) {
+            try {
+                val arr = JSONArray(json)
+                val out = JSONArray()
+                val seen = mutableSetOf<String>()
+                for (i in 0 until minOf(arr.length(), 200)) {
+                    val item = arr.optJSONObject(i) ?: continue
+                    val id = SlotPool.canonical(item.optString("id"))
+                    if (!seen.add(id)) continue
+                    out.put(JSONObject()
+                        .put("id", id)
+                        .put("name", item.optString("name").trim().take(80))
+                        .put("sleep", item.optBoolean("sleep", false)))
+                }
+                NativeStore.putSingleton(this@MainActivity, "account-tabs",
+                    JSONObject().put("accounts", out)
+                        .put("ts", System.currentTimeMillis()))
+            } catch (e: Exception) {
+                CrashLog.record(this@MainActivity, "utama", "syncAccountTabs", e)
+            }
         }
 
         @JavascriptInterface
@@ -413,7 +453,8 @@ class MainActivity : ComponentActivity() {
                         val open = if (slot != null)
                             Intent(this@MainActivity, SlotPool.activityClass(slot))
                                 .putExtra("accountId", accountId).putExtra("slot", slot)
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or
+                                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
                         else null
                         Notify.post(this@MainActivity, Notify.CHANNEL_AKUN,
                             1000 + accountId.hashCode().mod(100000),
@@ -635,21 +676,106 @@ object SlotPool {
     }
     private const val PREFS = "slot-pool"
 
+    // Penugasan slot kini di NativeStore (berkas per akun) karena strip
+    // tab akun berpindah panel dari proses slot, dan SharedPreferences
+    // tidak aman ditulis multi-proses. Penugasan lama di prefs tetap
+    // diadopsi (migrasi) agar akun tidak berpindah slot tanpa perlu.
+    private fun legacyAssignments(ctx: Context): Map<String, Int> = try {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).all.entries
+            .mapNotNull { (k, v) ->
+                (v as? Int)?.takeIf { it in 1..MAX_ACTIVE }?.let { k to it } }
+            .toMap()
+    } catch (e: Exception) { emptyMap() }
+
+    private fun fileAssignments(ctx: Context): Map<String, Int> =
+        NativeStore.listItems(ctx, "slots").mapNotNull { item ->
+            val id = item.optString("accountId")
+            val slot = item.optInt("slot", 0)
+            if (id.isNotBlank() && slot in 1..MAX_ACTIVE) id to slot else null
+        }.toMap()
+
+    /** Semua penugasan yang diketahui (berkas menang atas prefs lama). */
+    fun assigned(ctx: Context): Map<String, Int> =
+        legacyAssignments(ctx) + fileAssignments(ctx)
+
+    /** Slot terblokir bila proses slotnya masih hidup tetapi terikat
+     *  akun lain (suffix WebView proses itu sudah terkunci ke akun
+     *  tersebut; memakai slotnya untuk akun lain hanya menghasilkan
+     *  panel bentrok). Pemilik dicatat AccountActivity saat panel
+     *  dibuat; proses yang sudah mati tidak memblokir. */
+    private fun liveForeignOwners(ctx: Context, accountId: String): Set<Int> {
+        val owners = NativeStore.listItems(ctx, "slot-owners")
+        if (owners.isEmpty()) return emptySet()
+        val running = try {
+            (ctx.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)
+                ?.runningAppProcesses.orEmpty()
+        } catch (e: Exception) { emptyList() }
+        if (running.isEmpty()) return emptySet()
+        return owners.mapNotNull { owner ->
+            val slot = owner.optInt("slot", 0)
+            if (slot !in 1..MAX_ACTIVE) return@mapNotNull null
+            if (owner.optString("accountId") == accountId) return@mapNotNull null
+            val pid = owner.optInt("pid", -1)
+            val alive = running.any { it.pid == pid &&
+                it.processName.endsWith(":akun$slot") }
+            if (alive) slot else null
+        }.toSet()
+    }
+
     @Synchronized
     fun acquire(ctx: Context, accountId: String): Int? {
-        val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        prefs.getInt(accountId, 0).takeIf { it in 1..MAX_ACTIVE }?.let { return it }
-        val used = prefs.all.values.filterIsInstance<Int>().toSet()
+        val blocked = liveForeignOwners(ctx, accountId)
+        val files = fileAssignments(ctx)
+        val legacy = legacyAssignments(ctx)
+        val current = files[accountId] ?: legacy[accountId]
+        if (current != null && current !in blocked) {
+            if (files[accountId] != current) writeAssignment(ctx, accountId, current)
+            return current
+        }
+        // Slot lama terblokir proses akun lain yang masih hidup, atau
+        // belum ada penugasan: pilih slot bebas lain (penugasan berkas
+        // diperbarui; sesi login tidak hilang karena suffix = accountId,
+        // bukan nomor slot).
+        // Gabung nilai berkas DAN prefs lama secara terpisah: akun yang
+        // berpindah slot (berkas != prefs lama) memblokir kedua nomornya
+        // sampai prefs lamanya dibersihkan saat release.
+        val usedByOthers = files.filterKeys { it != accountId }.values.toSet() +
+            legacy.filterKeys { it != accountId }.values.toSet() + blocked
         val preferred = (accountId.hashCode() and Int.MAX_VALUE) % MAX_ACTIVE + 1
-        val slot = (listOf(preferred) + (1..MAX_ACTIVE)).firstOrNull { it !in used }
-            ?: return null
-        prefs.edit().putInt(accountId, slot).commit() // sinkron: slot stabil walau proses mati
-        return slot
+        val candidates = (listOf(preferred) + (1..MAX_ACTIVE)).distinct()
+        for (slot in candidates) {
+            if (slot in usedByOthers) continue
+            val ts = writeAssignment(ctx, accountId, slot)
+            // Balapan antar-proses memilih slot sama: yang menulis lebih
+            // akhir mengalah dan mencoba slot berikutnya.
+            val clash = NativeStore.listItems(ctx, "slots").any { other ->
+                other.optString("accountId") != accountId &&
+                    other.optInt("slot", 0) == slot &&
+                    (other.optLong("ts") < ts ||
+                        (other.optLong("ts") == ts &&
+                            other.optString("accountId") < accountId)) }
+            if (!clash) return slot
+            NativeStore.removeItem(ctx, "slots", accountId)
+        }
+        return null
+    }
+
+    private fun writeAssignment(ctx: Context, accountId: String, slot: Int): Long {
+        val ts = System.currentTimeMillis()
+        NativeStore.putItem(ctx, "slots", accountId, JSONObject()
+            .put("id", accountId).put("accountId", accountId)
+            .put("slot", slot).put("ts", ts))
+        return ts
     }
 
     fun release(ctx: Context, accountId: String) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().remove(accountId).commit()
+        NativeStore.removeItem(ctx, "slots", accountId)
+        // Hanya dipanggil dari proses utama (Bridge.releaseSlot), jadi
+        // membersihkan prefs lama di sini aman dari tulis multi-proses.
+        try {
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().remove(accountId).commit()
+        } catch (e: Exception) { /* berkas sudah dilepas; prefs menyusul */ }
     }
 
     fun activityClass(slot: Int): Class<out AccountActivity> = when (slot) {

@@ -1,9 +1,99 @@
-// Muse Team Hub Electron v0.5.9 — orisinal Nova-Winova.
+// Muse Team Hub Electron v0.6.0 — orisinal Nova-Winova.
 // Panel akun session partition persisten; probe/antrean/jadwal/keputusan
 // hanya berjalan atas tindakan pengguna di UI (kirim selalu konfirmasi UI).
-const {app,BrowserWindow,Menu,session,shell,dialog,ipcMain,Notification}=require('electron');
+// v0.6.0 (tab): akun tampil sebagai TAB di jendela utama (WebContentsView:
+// tab bar di atas, view aktif di bawahnya), bukan BrowserWindow terpisah.
+// Session partition persist:akun-<id> tidak berubah, sesi login tetap.
+// Popup login OAuth tetap window terpisah (kebutuhan alur OAuth).
+const {app,BrowserWindow,WebContentsView,Menu,session,shell,dialog,ipcMain,Notification}=require('electron');
 const path=require('path'),fs=require('fs'),https=require('https');
-const accountWindows=new Map(); let mainWin=null;
+const accountTabs=new Map(); // id -> {view,title,lastUsed}
+let mainWin=null,homeView=null,tabBarView=null,activeTabId='home';
+const TAB_H=44;
+const wcOf=t=>t&&t.webContents?t.webContents:t;
+const isGone=t=>{const wc=wcOf(t);return !wc||wc.isDestroyed();};
+function prettyTabTitle(id,title){const num=String(id).replace(/^akun-/,'');
+ const t=String(title||'').trim();
+ if(!t||/^muse(\.ai)?$/i.test(t)||/^muse team/i.test(t))return 'Akun '+num;
+ return t.length>42?t.slice(0,41)+'…':t;}
+function tabsList(){const list=[{id:'home',title:'Beranda',active:activeTabId==='home',closable:false}];
+ for(const [id,e] of accountTabs)list.push({id,title:e.title||prettyTabTitle(id),active:activeTabId===id,closable:true});
+ return list;}
+function renderTabs(){if(tabBarView&&!isGone(tabBarView))
+ tabBarView.webContents.send('team:tabs',JSON.stringify(tabsList()));}
+function layoutViews(){if(!mainWin||mainWin.isDestroyed())return;
+ const b=mainWin.getContentBounds(),w=Math.max(0,b.width),h=Math.max(0,b.height);
+ if(tabBarView)tabBarView.setBounds({x:0,y:0,width:w,height:Math.min(TAB_H,h)});
+ const body={x:0,y:TAB_H,width:w,height:Math.max(0,h-TAB_H)};
+ if(homeView)homeView.setBounds(body);
+ for(const e of accountTabs.values())e.view.setBounds(body);}
+function activeView(){return activeTabId==='home'?homeView
+ :(accountTabs.get(activeTabId)||{}).view||homeView;}
+function activeWc(){const v=activeView();return v&&!isGone(v)?v.webContents:null;}
+function activateTab(id){if(id!=='home'&&!accountTabs.has(id))id='home';
+ activeTabId=id;const e=accountTabs.get(id);if(e)e.lastUsed=Date.now();
+ if(homeView)homeView.setVisible(id==='home');
+ for(const [tid,te] of accountTabs)te.view.setVisible(tid===id);
+ layoutViews();renderTabs();
+ const wc=activeWc();if(wc)try{wc.focus();}catch(_){}}
+function destroyView(view){if(!view)return;
+ try{if(mainWin&&!mainWin.isDestroyed())mainWin.contentView.removeChildView(view);}catch(_){}
+ const wc=view.webContents;
+ if(wc&&!wc.isDestroyed())try{
+  if(typeof wc.close==='function')wc.close();
+  else if(typeof wc.destroy==='function')wc.destroy();}catch(_){}}
+// Tutup tab: view dihancurkan, session partition persist tetap tersimpan
+// (cookie/login tidak dihapus), tab dibuka lagi memakai sesi yang sama.
+function closeTab(id){const e=accountTabs.get(id);if(!e)return 'tidak-ada';
+ accountTabs.delete(id);destroyView(e.view);
+ if(activeTabId===id)activateTab('home');else renderTabs();
+ return 'ok';}
+function cycleTab(dir){const ids=['home',...accountTabs.keys()];if(ids.length<2)return;
+ let i=ids.indexOf(activeTabId);if(i<0)i=0;
+ activateTab(ids[(i+dir+ids.length)%ids.length]);}
+const TAB_BAR_HTML=`<!doctype html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;height:44px;overflow:hidden;font-family:system-ui,'Segoe UI',Roboto,sans-serif;background:#dff2ea}
+#bar{display:flex;gap:4px;padding:6px 8px 0;height:44px;box-sizing:border-box;background:#dff2ea;border-bottom:1px solid #cfe7dc;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+#bar::-webkit-scrollbar{display:none}
+.tab{display:flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid #cfe7dc;border-bottom:none;border-radius:10px 10px 0 0;background:#eef8f3;color:#5b7a72;cursor:pointer;font-size:13px;max-width:210px;white-space:nowrap;user-select:none}
+.tab:hover{border-color:#0d9488}
+.tab.active{background:#fff;color:#12312b;font-weight:700;box-shadow:inset 0 -3px 0 #0d9488}
+.lab{overflow:hidden;text-overflow:ellipsis}
+.x{border-radius:50%;width:18px;height:18px;line-height:16px;text-align:center;flex:none;font-weight:400}
+.x:hover{background:#facc15;color:#422006}
+@media (prefers-color-scheme:dark){html,body{background:#0e1a2e}
+#bar{background:#0e1a2e;border-color:#1e3350}
+.tab{background:#12233c;border-color:#1e3350;color:#9db4c8}
+.tab.active{background:#16283f;color:#e6f4ee}}
+</style></head><body><div id="bar"></div><script>
+var bar=document.getElementById('bar');
+function render(json){var tabs;try{tabs=JSON.parse(json);}catch(e){return;}
+ bar.innerHTML='';
+ tabs.forEach(function(t){var el=document.createElement('div');
+  el.className='tab'+(t.active?' active':'');el.title=t.title;
+  var lab=document.createElement('span');lab.className='lab';
+  lab.textContent=t.title;el.appendChild(lab);
+  if(t.closable){var x=document.createElement('span');x.className='x';
+   x.textContent='×';x.title='Tutup tab / Close tab';
+   x.onclick=function(ev){ev.stopPropagation();
+    if(window.teamNative)teamNative.tabClose(t.id);};
+   el.appendChild(x);}
+  el.onclick=function(){if(window.teamNative)teamNative.tabSelect(t.id);};
+  bar.appendChild(el);
+  if(t.active)el.scrollIntoView({block:'nearest',inline:'nearest'});});}
+window.__tabsEvent=render;
+if(window.teamNative&&teamNative.tabsState)render(teamNative.tabsState());
+</script></body></html>`;
+const tabBarUrl=()=>'data:text/html;charset=utf-8,'+encodeURIComponent(TAB_BAR_HTML);
+// Tab bar dimuat dari berkas lokal (bukan data URL) agar preload pasti
+// berjalan seperti pada UI Beranda; data URL hanya cadangan bila tulis
+// berkas gagal.
+function loadTabBar(){if(!tabBarView||isGone(tabBarView))return Promise.resolve();
+ try{const f=path.join(app.getPath('userData'),'tabbar.html');
+  fs.writeFileSync(f,TAB_BAR_HTML);
+  return tabBarView.webContents.loadFile(f).then(()=>renderTabs());}
+ catch(e){return tabBarView.webContents.loadURL(tabBarUrl())
+  .then(()=>renderTabs()).catch(()=>{});}}
 let ST={probes:{},downloads:[],decisions:[],queue:[],vpn:{state:'mati',detail:'Tunnel sistem tidak dibundel di Electron; pakai VPN sistem/proxy per akun.'},ip:{before:'',after:''},proxies:{},schedules:{},vpnGlobal:{on:false,proxy:''},tokenProbe:{}};
 const stateFile=()=>path.join(app.getPath('userData'),'native-state.json');
 const validProxy=p=>/^(https?|socks[45]):\/\/[^\s/:@]+(:[^\s/@]+)?@?[^\s/:]+:\d{1,5}$/i.test(p||'')||/^[^\s/:]+:\d{1,5}$/.test(p||'');
@@ -14,7 +104,7 @@ function loadState(){try{Object.assign(ST,JSON.parse(fs.readFileSync(stateFile()
   ST.vpnGlobal={on:false,proxy:(ST.vpnGlobal&&ST.vpnGlobal.proxy)||''};
   if(ST.vpn&&ST.vpn.state=='menyala')ST.vpn={state:'mati',detail:'Profil .conf/.ovpn impor hanya tersimpan di Windows/macOS; tunnel tidak dibundel di Electron. Aktifkan Proton VPN/WireGuard resmi sebagai VPN sistem, atau isi proxy global.'};}}
 function saveState(){try{fs.writeFileSync(stateFile(),JSON.stringify(ST))}catch(e){}
- if(mainWin&&!mainWin.isDestroyed())mainWin.webContents.send('team:event',JSON.stringify(ST));}
+ if(homeView&&!isGone(homeView))homeView.webContents.send('team:event',JSON.stringify(ST));}
 function chromeUA(){const c=process.versions.chrome||'131.0.0.0';const os=process.platform==='darwin'?'Macintosh; Intel Mac OS X 10_15_7':'Windows NT 10.0; Win64; x64';
  return 'Mozilla/5.0 ('+os+') AppleWebKit/537.36 (KHTML, like Gecko) Chrome/'+c+' Safari/537.36';}
 const OK_ORIGIN=/^https:\/\/([^/]+\.)?(muse\.ai|meta\.com|facebook\.com|google\.com|googleusercontent\.com)(\/|$)/;
@@ -24,7 +114,7 @@ function configureSession(ses,accountId){
   cb(OK_ORIGIN.test(url)&&['notifications','media','geolocation','clipboard-sanitized-write'].includes(permission));});
  if(ses.__hooked)return; ses.__hooked=true;
  ses.on('will-download',(ev,item)=>{
-  // v0.5.9: nama aman + ekstensi dari MIME; sesudah selesai berkas
+  // v0.6.0: nama aman + ekstensi dari MIME; sesudah selesai berkas
   // divalidasi (ukuran + magic bytes media) agar halaman error tidak
   // tersimpan sebagai .mp4 palsu yang gagal dibuka/dibagikan.
   const mime=(item.getMimeType()||'').split(';')[0].trim().toLowerCase();
@@ -297,7 +387,9 @@ const probeJs=deep=>`(async function(){
       AndroidAccount.onProbeResult(err);}catch(e2){}
     return err;}
 })()`.replace("__DEEP__",deep?"true":"false");
-async function probe(id,win,deep){try{const raw=await win.webContents.executeJavaScript(probeJs(!!deep));
+// target = WebContentsView tab akun (atau BrowserWindow popup).
+async function probe(id,target,deep){try{if(isGone(target))return;
+ const raw=await wcOf(target).executeJavaScript(probeJs(!!deep));
  const r=typeof raw==="string"?JSON.parse(raw):raw; if(!r||r.error)return;
  const old=ST.probes[id]||{};
  const keep=(nv,ov)=>nv!=null&&nv!==""?nv:(ov!=null?ov:null);
@@ -305,8 +397,10 @@ async function probe(id,win,deep){try{const raw=await win.webContents.executeJav
  (r.decisions||[]).forEach(d=>{const txt=typeof d==="string"?d:d.text;if(!txt)return;const did=id+"-"+txt;if(!ST.decisions.find(x=>x.id===did))
   ST.decisions.unshift({id:did,accountId:id,text:txt,ts:Date.now(),status:"menunggu"});});
  saveState();}catch(e){}}
-function errorPage(win,url){win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent('<meta charset=utf-8><body style="font-family:sans-serif;padding:2em"><h2>Gagal memuat / Failed</h2><p><a href="'+url+'">Coba lagi / Retry</a></p></body>'));}
-// Pemulihan renderer v0.5.9: layar putih saat chat biasanya renderer
+function errorPage(target,url,detail){if(isGone(target))return;
+ const safe=String(detail||'').replace(/[<>&]/g,'');
+ wcOf(target).loadURL('data:text/html;charset=utf-8,'+encodeURIComponent('<meta charset=utf-8><body style="font-family:sans-serif;padding:2em"><h2>Gagal memuat / Failed</h2><p>'+safe+'</p><p>Sesi login tidak dihapus. Tutup tab akun lain yang tidak dipakai bila memori penuh, lalu coba lagi. / Login session is kept. Close unused account tabs if memory is full, then retry.</p><p><a href="https://muse.ai">Coba lagi / Retry</a></p></body>')).catch(()=>{});}
+// Pemulihan renderer v0.6.0: layar putih saat chat biasanya renderer
 // Chromium mati/tidak responsif (tekanan memori/GPU), bukan sesi hilang.
 // Muat ulang URL terakhir maks 3x/2 menit pada session partition yang
 // sama; cache/cookie tidak dihapus. Log lokal tanpa query URL/token.
@@ -318,26 +412,29 @@ function rendererLog(kind,accountId,detail,url){
   let old='';try{old=fs.readFileSync(f,'utf8')}catch(e){}
   fs.writeFileSync(f,(old+JSON.stringify(entry)+'\n').slice(-60000));}catch(e){}
 }
-function attachRendererRecovery(win,accountId,fallbackUrl){
- const wc=win.webContents;let times=[],pending=false,unresponsive=false,lastUrl=fallbackUrl||'https://muse.ai';
+// target = WebContentsView (Beranda/tab bar/tab akun) atau BrowserWindow
+// (popup OAuth); pemulihan bekerja pada webContents-nya.
+function attachRendererRecovery(target,accountId,fallbackUrl){
+ const wc=wcOf(target);let times=[],pending=false,unresponsive=false,lastUrl=fallbackUrl||'https://muse.ai';
  const remember=u=>{if(u&&OK_ORIGIN.test(u))lastUrl=u;};
  wc.on('did-start-navigation',(_e,u,_i,main)=>{if(main)remember(u);});
  wc.on('did-navigate',(_e,u)=>remember(u));
  wc.on('did-navigate-in-page',(_e,u,main)=>{if(main)remember(u);});
  function schedule(reason,url){
-  if(win.isDestroyed()||pending)return false;
+  if(isGone(target)||pending)return false;
   const now=Date.now();times=times.filter(t=>now-t<=120000);
-  if(times.length>=3){rendererLog('renderer-recovery-exhausted',accountId,reason,url||lastUrl);
-   errorPage(win,url||lastUrl);return false;}
+  if(times.length>=5){rendererLog('renderer-recovery-exhausted',accountId,reason,url||lastUrl);
+   errorPage(target,url||lastUrl);return false;}
   times.push(now);pending=true;
-  const attempt=times.length,delay=[800,2000,5000][attempt-1];
+  const attempt=times.length,delay=[800,2000,5000,10000,20000][attempt-1]||20000;
   rendererLog('renderer-recovery',accountId,reason+' attempt='+attempt+' delayMs='+delay,url||lastUrl);
-  setTimeout(()=>{pending=false;if(win.isDestroyed())return;
-   const target=(url&&OK_ORIGIN.test(url))?url:lastUrl;
+  setTimeout(()=>{pending=false;if(isGone(target))return;
+   const dest=(url&&OK_ORIGIN.test(url))?url:lastUrl;
    // reload() mempertahankan riwayat/session; loadURL hanya bila
    // renderer benar-benar gone dan reload tidak lagi bermakna.
    if(accountId==='main-ui')wc.loadFile(path.join(__dirname,'web','index.html')).catch(()=>{});
-   else if(reason.startsWith('render-process-gone'))wc.loadURL(target).catch(()=>errorPage(win,target));
+   else if(accountId==='tab-bar')loadTabBar().catch(()=>{});
+   else if(reason.startsWith('render-process-gone'))wc.loadURL(dest).catch(()=>errorPage(target,dest));
    else wc.reload();},delay);
   return true;
  }
@@ -352,23 +449,29 @@ function attachRendererRecovery(win,accountId,fallbackUrl){
   rendererLog('renderer-unresponsive',accountId,'webContents unresponsive',lastUrl);
   // Beri Chromium kesempatan pulih sendiri; reload hanya bila tetap
   // tidak responsif sesudah 15 detik dan belum ada pemulihan berjalan.
-  setTimeout(()=>{if(!win.isDestroyed()&&unresponsive)
+  setTimeout(()=>{if(!isGone(target)&&unresponsive)
    schedule('renderer-unresponsive-timeout',lastUrl);},15000);
  });
  wc.on('responsive',()=>{unresponsive=false;
   rendererLog('renderer-responsive',accountId,'recovered without reload',lastUrl);});
  wc.on('did-fail-load',(_e,code,desc,url,main)=>{
   if(!main||code===-3)return;
-  const transient=[-2,-7,-21,-100,-101,-102,-104,-105,-106,-109,-118,-137,-324].includes(code);
   rendererLog('did-fail-load',accountId,'code='+code+' '+desc,url);
-  if(transient&&schedule('did-fail-load code='+code,url))return;
-  errorPage(win,url||lastUrl);
+  // v0.6.0: akun baru (ke-13+) gagal memuat langsung tampil error tanpa
+  // kode. Semua kode kini dicoba ulang terbatas; percobaan >=2 bersihkan
+  // cache (bukan cookie/login), >=3 paksa rute langsung (proxy basi
+  // per akun/global bisa memblokir partition baru).
+  const tries=times.length;
+  if(tries>=1&&accountId!=='main-ui'&&accountId!=='tab-bar'){try{wc.session.clearCache();}catch(e){}}
+  if(tries>=2&&accountId!=='main-ui'&&accountId!=='tab-bar'){try{wc.session.setProxy({mode:'direct'});}catch(e){}}
+  if(schedule('did-fail-load code='+code,url))return;
+  errorPage(target,url||lastUrl,'Kode error / Error code: '+code+' '+desc);
  });
  // Watchdog layar putih: SPA selesai dimuat tetapi body benar-benar
  // kosong sesudah jeda render. Hanya URL tepercaya, retry terbatas.
  wc.on('did-finish-load',()=>{
   const checkUrl=wc.getURL();if(!OK_ORIGIN.test(checkUrl))return;
-  setTimeout(async()=>{if(win.isDestroyed()||wc.getURL()!==checkUrl)return;
+  setTimeout(async()=>{if(isGone(target)||wc.getURL()!==checkUrl)return;
    try{const blank=await wc.executeJavaScript(
     "(()=>{const b=document.body;return !b||((b.innerText||'').trim().length===0&&b.children.length===0);})()");
     if(blank)schedule('blank-page-watchdog',checkUrl);}catch(e){}
@@ -381,32 +484,72 @@ function applyRoute(ses,id){const g=ST.vpnGlobal||{};
  else if(id&&ST.proxies[id])ses.setProxy({proxyRules:ST.proxies[id]}).catch(()=>{});
  else ses.setProxy({mode:'direct'}).catch(()=>{});}
 function applyGlobalProxy(){applyRoute(session.defaultSession);
- const ids=new Set([...Object.keys(ST.proxies||{}),...accountWindows.keys()]);
+ const ids=new Set([...Object.keys(ST.proxies||{}),...accountTabs.keys()]);
  ids.forEach(id=>applyRoute(session.fromPartition('persist:'+id),id));
  ST.vpn=(ST.vpnGlobal.on&&validProxy(ST.vpnGlobal.proxy))?{state:'menyala',detail:'Proxy global seluruh aplikasi: '+ST.vpnGlobal.proxy}
   :{state:'mati',detail:'Rute langsung (proxy per akun tetap berlaku bila diisi).'};saveState();}
+// Buka/aktifkan tab akun di jendela utama. Tab yang sudah ada diaktifkan
+// (bukan window/view baru); probeOnly membuat tab tanpa mengaktifkan agar
+// probe token tidak mengganggu tab yang sedang dilihat pengguna.
 function openAccount(accountId,url,opts={}){
  let id=String(accountId||'utama').replace(/[^A-Za-z0-9_-]/g,'-'); if(!id.startsWith('akun-'))id='akun-'+id;
- const ex=accountWindows.get(id); if(ex&&!ex.isDestroyed()){if(!opts.probeOnly){ex.show();ex.focus();}probe(id,ex);return ex;}
+ if(!mainWin||mainWin.isDestroyed())createMain();
+ const ex=accountTabs.get(id);
+ if(ex&&!isGone(ex.view)){ex.lastUsed=Date.now();
+  // URL spesifik (bukan akar muse.ai) diikuti; akar tidak menavigasi
+  // tab yang sedang membuka chat tertentu.
+  if(url&&!/^https:\/\/muse\.ai\/?$/.test(url)&&ex.view.webContents.getURL()!==url)
+   ex.view.webContents.loadURL(url).catch(()=>errorPage(ex.view,url));
+  if(opts.probeOnly)renderTabs();else activateTab(id);
+  probe(id,ex.view);return ex.view;}
+ if(ex)accountTabs.delete(id); // view lama mati: buat ulang tab yang sama
  const ses=session.fromPartition('persist:'+id); configureSession(ses,id);
  applyRoute(ses,id);
- const win=new BrowserWindow({width:1100,height:800,show:!opts.probeOnly,title:'Muse Team — '+id,
-  webPreferences:{session:ses,contextIsolation:true,nodeIntegration:false,sandbox:true}});
- accountWindows.set(id,win); win.on('closed',()=>accountWindows.delete(id));
- win.webContents.on('did-finish-load',()=>{win.webContents.executeJavaScript(`(()=>{if(document.getElementById('mt-bar'))return;const b=document.createElement('div');b.id='mt-bar';b.style.cssText='position:fixed;top:6px;right:6px;z-index:99999;display:flex;gap:6px';b.innerHTML='<button title="Beranda Muse Team" style="width:34px;height:34px;border-radius:50%;border:1px solid #ccc;background:#fff;cursor:pointer">⌂</button><button title="Refresh" style="width:34px;height:34px;border-radius:50%;border:1px solid #ccc;background:#fff;cursor:pointer">⟳</button>';b.children[0].onclick=()=>window.close();b.children[1].onclick=()=>location.reload();document.body.appendChild(b)})()`).catch(()=>{});setTimeout(()=>probe(id,win),1500);});
- attachRendererRecovery(win,id,url||'https://muse.ai');
- attachOpen(win,id); win.loadURL(url||'https://muse.ai').catch(()=>errorPage(win,url||'https://muse.ai'));
- return win;}
+ const view=new WebContentsView({webPreferences:{session:ses,contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:true}});
+ const entry={view,title:prettyTabTitle(id),lastUsed:Date.now()};
+ accountTabs.set(id,entry);
+ // Sisipkan di bawah tab bar (indeks 1: Beranda, tab akun..., tab bar).
+ try{mainWin.contentView.addChildView(view,1);}
+ catch(_){mainWin.contentView.addChildView(view);}
+ view.setVisible(false);layoutViews();
+ // v0.6.0 pool desktop: >12 tab hidup menekan memori renderer akun
+ // baru. Tutup tab tersembunyi tertua (sesi partition tetap tersimpan).
+ if(accountTabs.size>12){let oldest=null;
+  for(const [oid,oe] of accountTabs){if(oid===id||oid===activeTabId)continue;
+   if(!oldest||oe.lastUsed<oldest[1].lastUsed)oldest=[oid,oe];}
+  if(oldest)closeTab(oldest[0]);}
+ view.webContents.on('page-title-updated',(_e,title)=>{
+  entry.title=prettyTabTitle(id,title);renderTabs();});
+ // Tombol ⌂/⟳ melayang di halaman akun. Tab akun tanpa preload (halaman
+ // muse.ai tidak boleh memegang teamNative), jadi ⌂ memakai window.open
+ // khusus yang dicegat attachOpen untuk kembali ke tab Beranda.
+ view.webContents.on('did-finish-load',()=>{view.webContents.executeJavaScript(`(()=>{if(document.getElementById('mt-bar'))return;const b=document.createElement('div');b.id='mt-bar';b.style.cssText='position:fixed;top:6px;right:6px;z-index:99999;display:flex;gap:6px';b.innerHTML='<button title="Beranda Muse Team" style="width:34px;height:34px;border-radius:50%;border:1px solid #ccc;background:#fff;cursor:pointer">⌂</button><button title="Refresh" style="width:34px;height:34px;border-radius:50%;border:1px solid #ccc;background:#fff;cursor:pointer">⟳</button>';b.children[0].onclick=()=>window.open('https://muse.ai/#mt-beranda','mt-beranda');b.children[1].onclick=()=>location.reload();document.body.appendChild(b)})()`).catch(()=>{});setTimeout(()=>probe(id,view),1500);});
+ attachRendererRecovery(view,id,url||'https://muse.ai');
+ attachOpen(view,id);
+ if(opts.probeOnly)renderTabs();else activateTab(id);
+ view.webContents.loadURL(url||'https://muse.ai').catch(()=>errorPage(view,url||'https://muse.ai'));
+ return view;}
+// Popup login OAuth tetap BrowserWindow terpisah (alur OAuth butuh
+// window sendiri), session partition sama dengan tab akunnya. Sesudah
+// popup ditutup fokus kembali ke tab akun; bila tab masih di halaman
+// login, muat ulang agar sesi baru terbaca.
 function openPopup(id,url){const ses=session.fromPartition('persist:'+id);configureSession(ses,id);
  const p=new BrowserWindow({width:900,height:760,title:'Masuk / Sign in — '+id,
-  webPreferences:{session:ses,contextIsolation:true,nodeIntegration:false,sandbox:true}});
- attachRendererRecovery(p,id,url);attachOpen(p,id);p.loadURL(url).catch(()=>errorPage(p,url));return p;}
-function guardNav(win){const check=(e,url)=>{if(url.startsWith('about:')||url.startsWith('blob:')||url.startsWith('data:'))return;
+  webPreferences:{session:ses,contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:true}});
+ attachRendererRecovery(p,id,url);attachOpen(p,id);
+ p.on('closed',()=>{if(!accountTabs.has(id)||!mainWin||mainWin.isDestroyed())return;
+  activateTab(id);mainWin.show();mainWin.focus();
+  const wc=accountTabs.get(id).view.webContents;
+  if(/login|sign-?in|auth/i.test(wc.getURL()))wc.reload();});
+ p.loadURL(url).catch(()=>errorPage(p,url));return p;}
+function guardNav(target){const check=(e,url)=>{if(url.startsWith('about:')||url.startsWith('blob:')||url.startsWith('data:'))return;
   if(!OK_ORIGIN.test(url)){e.preventDefault();if(/^https?:\/\//.test(url))shell.openExternal(url);}};
- win.webContents.on('will-navigate',check);win.webContents.on('will-redirect',check);}
-function attachOpen(win,accountId){if(accountId)guardNav(win);
- win.webContents.setWindowOpenHandler(({url,frameName})=>{
- if(/^https:\/\/muse\.ai(\/|$)/.test(url)&&!accountId){const frag=url.split('#')[1]||'';
+ wcOf(target).on('will-navigate',check);wcOf(target).on('will-redirect',check);}
+function attachOpen(target,accountId){if(accountId)guardNav(target);
+ wcOf(target).setWindowOpenHandler(({url,frameName})=>{
+ if(accountId&&(frameName==='mt-beranda'||/^https:\/\/muse\.ai\/#mt-beranda/.test(url))){
+  if(mainWin&&!mainWin.isDestroyed()){activateTab('home');mainWin.show();mainWin.focus();}}
+ else if(/^https:\/\/muse\.ai(\/|$)/.test(url)&&!accountId){const frag=url.split('#')[1]||'';
   openAccount(frameName&&frameName!=='_blank'?frameName:(frag.startsWith('akun-')?frag:'akun-utama'),url.split('#')[0]);}
  else if(accountId&&OK_ORIGIN.test(url))openPopup(accountId,url);
  else if(/^https?:\/\//.test(url))shell.openExternal(url);
@@ -417,12 +560,13 @@ const SEND_JS=text=>`(()=>{const el=document.querySelector('[contenteditable="tr
  const btn=[...document.querySelectorAll('button')].find(b=>/kirim|send/i.test(b.getAttribute('aria-label')||b.innerText));
  if(btn){btn.click();return 'clicked';}el.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));return 'enter';})()`;
 async function processQueue(item){item.status='mengirim';saveState();
- const win=openAccount(item.accountId); await new Promise(r=>setTimeout(r,2500));
- try{const r=await win.webContents.executeJavaScript(SEND_JS(item.text));
+ const view=openAccount(item.accountId); await new Promise(r=>setTimeout(r,2500));
+ try{if(isGone(view))throw new Error('tab akun ditutup sebelum terkirim');
+  const r=await view.webContents.executeJavaScript(SEND_JS(item.text));
   await new Promise(r=>setTimeout(r,3000));
-  const seen=await win.webContents.executeJavaScript('document.body.innerText.includes('+JSON.stringify(item.text.slice(0,60))+')');
+  const seen=await view.webContents.executeJavaScript('document.body.innerText.includes('+JSON.stringify(item.text.slice(0,60))+')');
   item.status=seen?'terkirim-terverifikasi':'gagal: tidak terverifikasi ('+r+')';
- }catch(e){item.status='gagal: '+e.message;} item.ts=Date.now();saveState();probe(item.accountId,win);}
+ }catch(e){item.status='gagal: '+e.message;} item.ts=Date.now();saveState();probe(item.accountId,view);}
 function notify(title,body){if(Notification.isSupported())new Notification({title,body}).show();}
 async function checkIp(){try{const r=await session.defaultSession.fetch('https://api.ipify.org?format=json');
   const ip=(await r.json()).ip;if(!ip)return;
@@ -444,11 +588,11 @@ async function probeTokens(ids){
    const id=canon[i];
    ST.tokenProbe={running:true,current:id,done:i,total:canon.length,startedAt,finishedAt:0};
    saveState();
-   // Satu panel pada satu waktu; panel baru dibuka tersembunyi agar
-   // tidak mengganggu, sesi partition tetap sama dengan panel manual.
-   const win=openAccount(id,null,{probeOnly:true});
+   // Satu tab pada satu waktu; tab baru dibuat tanpa diaktifkan agar
+   // tidak mengganggu, sesi partition tetap sama dengan tab manual.
+   const view=openAccount(id,null,{probeOnly:true});
    await new Promise(r=>setTimeout(r,3500));
-   if(win&&!win.isDestroyed())await probe(id,win,true);
+   if(view&&!isGone(view))await probe(id,view,true);
    await new Promise(r=>setTimeout(r,700));
   }
  }finally{
@@ -496,6 +640,9 @@ async function restoreSessions(sessions){
 
 function ipc(){const h=(ch,fn)=>ipcMain.on('team:'+ch,(e,...a)=>{e.returnValue=fn(...a);});
  h('state',()=>JSON.stringify(ST));
+ h('tabsState',()=>JSON.stringify(tabsList()));
+ h('tabSelect',id=>{activateTab(String(id||'home'));return 'ok';});
+ h('tabClose',id=>closeTab(String(id||'')));
  ipcMain.handle('team:collectSessions',async(_e,j)=>{let ids=[];try{ids=JSON.parse(j)}catch(e){}return collectSessions(ids);});
  ipcMain.handle('team:restoreSessions',async(_e,j)=>{let v=[];try{v=JSON.parse(j)}catch(e){}return restoreSessions(v);});
  h('probeTokens',j=>{let ids=[];try{ids=JSON.parse(j)}catch(e){} probeTokens(ids);return 'ok';});
@@ -506,8 +653,8 @@ function ipc(){const h=(ch,fn)=>ipcMain.on('team:'+ch,(e,...a)=>{e.returnValue=f
  h('schedule',(id,epochMs,a,t)=>{ST.schedules[id]={epochMs,accountId:a,text:t};saveState();armSchedule(id);return 'ok';});
  h('cancelSchedule',id=>{clearTimeout(timers[id]);delete ST.schedules[id];saveState();return 'ok';});
  h('decide',(id,choice)=>{const d=ST.decisions.find(x=>x.id===id);if(!d)return 'tidak-ada';
-  d.status=choice;saveState();const win=openAccount(d.accountId);
-  setTimeout(()=>win.webContents.executeJavaScript(`(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.innerText.trim()===${'JSON.stringify(d.text)'});if(b)b.click();})()`).catch(()=>{}),2000);
+  d.status=choice;saveState();const view=openAccount(d.accountId);
+  setTimeout(()=>{if(!isGone(view))view.webContents.executeJavaScript(`(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.innerText.trim()===${'JSON.stringify(d.text)'});if(b)b.click();})()`).catch(()=>{});},2000);
   return 'ok';});
  h('startVpn',()=>{if(ST.vpnGlobal&&validProxy(ST.vpnGlobal.proxy)){ST.vpnGlobal.on=true;applyGlobalProxy();return ST.vpn.state;}
   // Berkas .conf/.ovpn (mis. Proton VPN Windows) hanya tersimpan terenkripsi
@@ -525,16 +672,70 @@ function ipc(){const h=(ch,fn)=>ipcMain.on('team:'+ch,(e,...a)=>{e.returnValue=f
  h('proxy',(a,p)=>{p=String(p||'').trim();if(p&&!validProxy(p))return 'gagal';if(p)ST.proxies[a]=p;else delete ST.proxies[a];saveState();
   applyRoute(session.fromPartition('persist:'+a),a);return 'ok';});
 }
+// Menu Edit/View TIDAK memakai role bawaan: role itu menargetkan
+// webContents jendela (kosong, tertutup view), bukan tab aktif.
+// Klik/akselerator diarahkan eksplisit ke webContents tab aktif.
 function menu(){const mac=process.platform==='darwin';
+ const withWc=fn=>()=>{const wc=activeWc();if(wc&&!wc.isDestroyed())fn(wc);};
+ const closeWin={label:'Tutup Jendela / Close Window',accelerator:'Shift+CmdOrCtrl+W',
+  click:()=>{const w=BrowserWindow.getFocusedWindow();if(w)w.close();}};
  Menu.setApplicationMenu(Menu.buildFromTemplate([...(mac?[{role:'appMenu'}]:[]),
- {label:'File',submenu:[mac?{role:'close'}:{role:'quit'}]},{role:'editMenu'},{role:'viewMenu'},{role:'windowMenu'},
+ {label:'File',submenu:mac?[closeWin]:[{role:'quit'}]},
+ {label:'Edit',submenu:[
+  {label:'Undo',accelerator:'CmdOrCtrl+Z',click:withWc(wc=>wc.undo())},
+  {label:'Redo',accelerator:mac?'Shift+CmdOrCtrl+Z':'Ctrl+Y',click:withWc(wc=>wc.redo())},
+  {type:'separator'},
+  {label:'Cut',accelerator:'CmdOrCtrl+X',click:withWc(wc=>wc.cut())},
+  {label:'Copy',accelerator:'CmdOrCtrl+C',click:withWc(wc=>wc.copy())},
+  {label:'Paste',accelerator:'CmdOrCtrl+V',click:withWc(wc=>wc.paste())},
+  ...(mac?[{label:'Paste and Match Style',accelerator:'Shift+Option+Cmd+V',
+   click:withWc(wc=>wc.pasteAndMatchStyle())}]:[]),
+  {label:'Select All',accelerator:'CmdOrCtrl+A',click:withWc(wc=>wc.selectAll())}]},
+ {label:'View',submenu:[
+  {label:'Reload',accelerator:'CmdOrCtrl+R',click:withWc(wc=>wc.reload())},
+  {label:'Force Reload',accelerator:'Shift+CmdOrCtrl+R',click:withWc(wc=>wc.reloadIgnoringCache())},
+  {type:'separator'},
+  {label:'Actual Size',accelerator:'CmdOrCtrl+0',click:withWc(wc=>wc.setZoomLevel(0))},
+  {label:'Zoom In',accelerator:'CmdOrCtrl+Plus',click:withWc(wc=>wc.setZoomLevel(wc.getZoomLevel()+0.5))},
+  {label:'Zoom In',accelerator:'CmdOrCtrl+=',visible:false,click:withWc(wc=>wc.setZoomLevel(wc.getZoomLevel()+0.5))},
+  {label:'Zoom Out',accelerator:'CmdOrCtrl+-',click:withWc(wc=>wc.setZoomLevel(wc.getZoomLevel()-0.5))},
+  {type:'separator'},
+  {label:'Toggle Developer Tools',accelerator:mac?'Alt+Cmd+I':'Ctrl+Shift+I',
+   click:withWc(wc=>wc.toggleDevTools())},
+  {type:'separator'},{role:'togglefullscreen'}]},
+ {label:'Window',submenu:[
+  {role:'minimize'},...(mac?[{role:'zoom'}]:[]),{type:'separator'},
+  {label:'Tab Berikutnya / Next Tab',accelerator:'Ctrl+Tab',click:()=>cycleTab(1)},
+  {label:'Tab Sebelumnya / Previous Tab',accelerator:'Ctrl+Shift+Tab',click:()=>cycleTab(-1)},
+  {label:'Tutup Tab Akun / Close Account Tab',accelerator:'CmdOrCtrl+W',
+   click:()=>{if(activeTabId!=='home')closeTab(activeTabId);}},
+  ...(mac?[]:[{type:'separator'},closeWin])]},
  {label:'Help',submenu:[{label:'GitHub',click:()=>shell.openExternal('https://github.com/looperid/muse-team-hub')},
- {label:'Tentang / About v0.5.9',enabled:false}]}]));}
-function createMain(){mainWin=new BrowserWindow({width:1200,height:850,title:'Muse Team Hub',
- webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
- attachRendererRecovery(mainWin,'main-ui','');attachOpen(mainWin);mainWin.loadFile(path.join(__dirname,'web','index.html'));}
+ {label:'Tentang / About v0.6.0',enabled:false}]}]));}
+// Jendela utama: tab bar (44px) di atas, view aktif di bawahnya.
+// webContents bawaan jendela tidak dipakai (tertutup view).
+function createMain(){
+ mainWin=new BrowserWindow({width:1200,height:850,title:'Muse Team Hub',
+  webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true}});
+ mainWin.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+ homeView=new WebContentsView({webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
+ tabBarView=new WebContentsView({webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
+ mainWin.contentView.addChildView(homeView);
+ mainWin.contentView.addChildView(tabBarView); // tab bar paling atas
+ activeTabId='home';
+ attachRendererRecovery(homeView,'main-ui','');attachOpen(homeView);
+ attachRendererRecovery(tabBarView,'tab-bar','');
+ homeView.webContents.loadFile(path.join(__dirname,'web','index.html')).catch(()=>{});
+ loadTabBar().catch(()=>{});
+ layoutViews();activateTab('home');
+ const relayout=()=>layoutViews();
+ ['resize','maximize','unmaximize','enter-full-screen','leave-full-screen']
+  .forEach(ev=>mainWin.on(ev,relayout));
+ mainWin.on('closed',()=>{mainWin=null;homeView=null;tabBarView=null;
+  accountTabs.clear();activeTabId='home';});}
 app.whenReady().then(()=>{loadState();configureSession(session.defaultSession);if(ST.vpnGlobal&&ST.vpnGlobal.on)applyGlobalProxy();ipc();menu();createMain();
  Object.keys(ST.schedules).forEach(armSchedule);
- app.on('activate',()=>{if(BrowserWindow.getAllWindows().length===0)createMain();});});
+ app.on('activate',()=>{if(!mainWin||mainWin.isDestroyed())createMain();
+  else{mainWin.show();mainWin.focus();}});});
 app.on('window-all-closed',()=>{if(process.platform!=='darwin')app.quit();});
 module.exports={openAccount};

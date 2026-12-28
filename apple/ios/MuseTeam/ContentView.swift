@@ -3,15 +3,18 @@ import WebKit
 import CryptoKit
 import UserNotifications
 
-// Muse Team Hub iOS v0.5.9 — kerangka orisinal SwiftUI + WKWebView.
+// Muse Team Hub iOS v0.6.0 — kerangka orisinal SwiftUI + WKWebView.
 // Layar utama memuat UI tim penuh dari bundle (web/index.html, sama dengan
 // prototipe web/Android/Windows/macOS). Tombol "buka panel" di UI web
 // memanggil window.open('https://muse.ai/#akun-<id>', 'akun-<id>'):
 // WKUIDelegate menangkapnya, id akun dibaca dari fragment URL (nama window
-// tidak diekspos WKWebView), lalu panel akun dibuka dengan
-// WKWebsiteDataStore per akun (iOS 17+; di bawahnya fallback .default()).
+// tidak diekspos WKWebView), lalu akun dibuka sebagai TAB di dalam
+// aplikasi (overlay full-screen + strip tab, bukan sheet/window baru)
+// dengan WKWebsiteDataStore per akun (iOS 17+; di bawahnya fallback
+// .default()). WKWebView tiap tab dipertahankan hidup selama tabnya ada,
+// jadi pindah tab tidak memuat ulang halaman.
 // Login manual oleh pengguna; tanpa otomasi login/kirim/persetujuan.
-let museTeamVersion = "0.5.9"
+let museTeamVersion = "0.6.0"
 
 /// UUID stabil dari accountId agar data store akun yang sama selalu sama
 /// antar peluncuran (cookie/login awet per akun).
@@ -26,7 +29,7 @@ func stableUUID(for accountId: String) -> UUID {
                        bytes[12], bytes[13], bytes[14], bytes[15]))
 }
 
-/// State native iOS v0.5.9 (probe/unduhan/antrean/keputusan) di UserDefaults.
+/// State native iOS v0.6.0 (probe/unduhan/antrean/keputusan) di UserDefaults.
 enum NativeStore {
     static var json: String {
         get { UserDefaults.standard.string(forKey: "nativeState") ??
@@ -157,7 +160,7 @@ class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDe
     private var downloadMime: String?
     init(_ state: LoadState) { self.state = state }
 
-    // Pemulihan renderer v0.5.9: proses konten WKWebView dapat dibunuh
+    // Pemulihan renderer v0.6.0: proses konten WKWebView dapat dibunuh
     // iOS saat tekanan memori sehingga panel putih. Muat ulang URL yang
     // sama pada WKWebsiteDataStore akun yang sama, maks 3x/2 menit,
     // tanpa menghapus cache/cookie/sesi login.
@@ -235,7 +238,7 @@ class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDe
                  withError error: Error) {
         handleFailure(webView, error)
     }
-    // Unduhan v0.5.9: video/audio/attachment selalu jadi WKDownload
+    // Unduhan v0.6.0: video/audio/attachment selalu jadi WKDownload
     // walau WKWebView bisa memutarnya, supaya berkas tersimpan valid di
     // Documents dan bisa dibagikan; bukan hanya diputar di panel.
     func webView(_ webView: WKWebView,
@@ -395,7 +398,9 @@ class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDe
 }
 
 struct TeamWebView: UIViewRepresentable {
-    @Binding var accountPanel: AccountPanel?
+    // Model tab akun (kelas, referensi stabil): coordinator yang dibuat
+    // sekali tetap menunjuk model yang sama walau struct ini dibuat ulang.
+    let accountTabs: AccountTabsModel
     @ObservedObject var state: LoadState
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -456,7 +461,8 @@ struct TeamWebView: UIViewRepresentable {
         let parent: TeamWebView
         init(_ parent: TeamWebView) { self.parent = parent; super.init(parent.state) }
 
-        // window.open(muse.ai/#akun-<id>) -> panel akun terisolasi.
+        // window.open(muse.ai/#akun-<id>) -> tab akun terisolasi di
+        // dalam aplikasi; tab yang sudah ada diaktifkan, bukan diduplikat.
         func webView(_ webView: WKWebView,
                      createWebViewWith configuration: WKWebViewConfiguration,
                      for navigationAction: WKNavigationAction,
@@ -467,7 +473,7 @@ struct TeamWebView: UIViewRepresentable {
                 let id = frag.hasPrefix("akun-") ? frag : "akun-utama"
                 var clean = URLComponents(url: url, resolvingAgainstBaseURL: false)
                 clean?.fragment = nil
-                parent.accountPanel = AccountPanel(id: id, url: clean?.url ?? url)
+                parent.accountTabs.open(AccountPanel(id: id, url: clean?.url ?? url))
             } else if url.scheme == "http" || url.scheme == "https" {
                 UIApplication.shared.open(url)
             }
@@ -476,20 +482,37 @@ struct TeamWebView: UIViewRepresentable {
     }
 }
 
-struct AccountWebView: UIViewRepresentable {
-    let panel: AccountPanel
-    @ObservedObject var state: LoadState
+/// Satu tab akun. WKWebView + coordinator + state dimiliki tab ini
+/// (bukan SwiftUI), jadi melepasnya dari hierarki saat pindah tab atau
+/// kembali ke Beranda tidak menghancurkan halaman: kembali ke tab yang
+/// sama menampilkan halaman persis seperti ditinggalkan, tanpa reload.
+/// Data store per akun sama persis seperti panel sheet sebelumnya
+/// (stableUUID dari id akun), sesi login tidak berubah.
+final class AccountTab: Identifiable {
+    let id: String          // mis. "akun-3"
+    let state: LoadState
+    let coordinator: AccountWebView.AccountCoordinator
+    let webView: WKWebView
+    var lastActivated = Date()
 
-    func makeCoordinator() -> AccountCoordinator {
-        let c = AccountCoordinator(state); c.accountId = panel.id; return c
+    /// Label strip tab dari id akun (nama akun tidak diekspos ke native).
+    var label: String {
+        let raw = id.hasPrefix("akun-") ? String(id.dropFirst(5)) : id
+        return "Akun " + raw
     }
 
-    func makeUIView(context: Context) -> WKWebView {
+    init(panel: AccountPanel) {
+        id = panel.id
+        let loadState = LoadState()
+        state = loadState
+        let coord = AccountWebView.AccountCoordinator(loadState)
+        coord.accountId = panel.id
+        coordinator = coord
         let cfg = WKWebViewConfiguration()
         cfg.preferences.javaScriptCanOpenWindowsAutomatically = true
         cfg.allowsInlineMediaPlayback = true
         cfg.mediaTypesRequiringUserActionForPlayback = []
-        cfg.userContentController.add(context.coordinator, name: "saveExport")
+        cfg.userContentController.add(coord, name: "saveExport")
         if #available(iOS 17.0, *) {
             cfg.websiteDataStore = WKWebsiteDataStore(
                 forIdentifier: stableUUID(for: panel.id))
@@ -497,18 +520,80 @@ struct AccountWebView: UIViewRepresentable {
             cfg.websiteDataStore = .default()
         }
         let wv = WKWebView(frame: .zero, configuration: cfg)
-        wv.navigationDelegate = context.coordinator
+        wv.navigationDelegate = coord
         // WKWebView menampilkan document picker bawaan untuk <input type=file>
         // (impor .conf/.ovpn/.txt) tanpa delegate khusus; uiDelegate dipasang
         // agar window.open dari panel akun tidak hilang diam-diam.
-        wv.uiDelegate = context.coordinator
+        wv.uiDelegate = coord
         // UA WKWebView bawaan dapat ditolak login Google/Meta; samakan
         // dengan Safari iOS modern. Login tetap manual oleh pengguna.
         wv.customUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) " +
             "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
+        webView = wv
         wv.load(URLRequest(url: panel.url))
-        return wv
     }
+}
+
+/// Model panel tab akun dalam aplikasi (pengganti sheet per akun).
+/// Tab bertahan selama sesi aplikasi; menutup panel ke Beranda hanya
+/// menyembunyikannya. Maks 12 tab hidup demi memori: membuka akun ke-13
+/// menutup tab paling lama tidak dipakai (bukan yang sedang dimuat bila
+/// ada pilihan lain); cookie/sesi akun yang tertutup tetap tersimpan di
+/// data store-nya, hanya halamannya dimuat ulang saat dibuka lagi.
+final class AccountTabsModel: ObservableObject {
+    static let maxTabs = 12
+    @Published private(set) var tabs: [AccountTab] = []
+    @Published private(set) var activeId: String?
+    @Published var isPresented = false
+
+    var activeTab: AccountTab? { tabs.first { $0.id == activeId } }
+
+    func open(_ panel: AccountPanel) {
+        if let existing = tabs.first(where: { $0.id == panel.id }) {
+            activate(existing)
+        } else {
+            let tab = AccountTab(panel: panel)
+            tabs.append(tab)
+            activeId = tab.id
+            tab.lastActivated = Date()
+            evictOverflow(keeping: tab.id)
+        }
+        isPresented = true
+    }
+
+    func activate(_ tab: AccountTab) {
+        activeId = tab.id
+        tab.lastActivated = Date()
+    }
+
+    func close(_ tab: AccountTab) {
+        let wasActive = tab.id == activeId
+        tabs.removeAll { $0.id == tab.id }
+        if wasActive { activeId = tabs.last?.id }
+        if tabs.isEmpty { isPresented = false }
+    }
+
+    private func evictOverflow(keeping id: String) {
+        while tabs.count > Self.maxTabs {
+            let candidates = tabs.filter { $0.id != id }
+            let idle = candidates.filter { !$0.state.isLoading }
+            guard let victim = (idle.isEmpty ? candidates : idle)
+                .min(by: { $0.lastActivated < $1.lastActivated }) else { break }
+            tabs.removeAll { $0.id == victim.id }
+        }
+    }
+}
+
+struct AccountWebView: UIViewRepresentable {
+    let tab: AccountTab
+
+    func makeCoordinator() -> AccountCoordinator { tab.coordinator }
+
+    // Kembalikan WKWebView milik tab apa adanya; SwiftUI melepasnya dari
+    // hierarki saat tab lain aktif, tetapi model mempertahankannya hidup.
+    // Pemanggil wajib memberi .id(tab.id) agar pindah tab membuat ulang
+    // representable ini, bukan memakai ulang webview tab sebelumnya.
+    func makeUIView(context: Context) -> WKWebView { tab.webView }
     func updateUIView(_ uiView: WKWebView, context: Context) {}
 
     final class AccountCoordinator: WebCoordinator {
@@ -521,7 +606,7 @@ struct AccountWebView: UIViewRepresentable {
             return ["muse.ai", "meta.com", "facebook.com", "google.com",
                     "googleusercontent.com"].contains { h == $0 || h.hasSuffix("." + $0) }
         }
-        override func webView(_ webView: WKWebView,
+        func webView(_ webView: WKWebView,
                      decidePolicyFor navigationAction: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             let url = navigationAction.request.url
@@ -582,40 +667,116 @@ struct LoadOverlay: View {
 }
 
 struct ContentView: View {
-    @State private var accountPanel: AccountPanel?
+    @StateObject private var accountTabs = AccountTabsModel()
     @StateObject private var state = LoadState()
 
     var body: some View {
         ZStack {
-            TeamWebView(accountPanel: $accountPanel, state: state)
+            TeamWebView(accountTabs: accountTabs, state: state)
                 .ignoresSafeArea()
             LoadOverlay(state: state)
-        }
-        .sheet(item: $accountPanel) { panel in
-            AccountSheet(panel: panel)
+            // Panel tab akun: overlay full-screen di dalam aplikasi,
+            // bukan sheet/window baru. UI utama tetap hidup di bawahnya.
+            if accountTabs.isPresented {
+                AccountTabsView(model: accountTabs)
+                    .ignoresSafeArea(edges: .bottom)
+                    .zIndex(1)
+            }
         }
     }
 }
 
-struct AccountSheet: View {
-    let panel: AccountPanel
-    @StateObject private var state = LoadState()
-    @Environment(\.dismiss) private var dismiss
+/// Panel akun bertab: strip tab di atas (Beranda untuk kembali ke UI
+/// utama tanpa menutup tab + satu tab per akun yang pernah dibuka dalam
+/// sesi ini), halaman akun aktif mengisi sisa layar.
+struct AccountTabsView: View {
+    @ObservedObject var model: AccountTabsModel
 
     var body: some View {
-        NavigationStack {
+        VStack(spacing: 0) {
+            tabStrip
+            Divider()
             ZStack {
-                AccountWebView(panel: panel, state: state)
-                    .ignoresSafeArea(edges: .bottom)
-                LoadOverlay(state: state)
-            }
-            .navigationTitle("Muse")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: { Image(systemName: "house") }
+                if let tab = model.activeTab {
+                    AccountWebView(tab: tab)
+                        .id(tab.id)
+                    LoadOverlay(state: tab.state)
+                        .id("overlay-" + tab.id)
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        // Latar menutup seluruh layar termasuk area status bar, strip
+        // tab sendiri tetap di dalam safe area.
+        .background(Color(.systemBackground).ignoresSafeArea())
+    }
+
+    private var tabStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                Button { model.isPresented = false } label: {
+                    Label("Beranda", systemImage: "house")
+                        .font(.subheadline.weight(.semibold))
+                }
+                .buttonStyle(.bordered)
+                .accessibilityLabel("Kembali ke Beranda")
+                ForEach(model.tabs) { tab in
+                    AccountTabChip(tab: tab,
+                                   isActive: tab.id == model.activeId,
+                                   onSelect: { model.activate(tab) },
+                                   onClose: { model.close(tab) })
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+        }
+    }
+}
+
+struct AccountTabChip: View {
+    let tab: AccountTab
+    let isActive: Bool
+    let onSelect: () -> Void
+    let onClose: () -> Void
+    @ObservedObject private var state: LoadState
+
+    init(tab: AccountTab, isActive: Bool,
+         onSelect: @escaping () -> Void, onClose: @escaping () -> Void) {
+        self.tab = tab
+        self.isActive = isActive
+        self.onSelect = onSelect
+        self.onClose = onClose
+        _state = ObservedObject(wrappedValue: tab.state)
+    }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Button(action: onSelect) {
+                HStack(spacing: 6) {
+                    if state.isLoading {
+                        ProgressView().controlSize(.small)
+                    }
+                    Text(tab.label)
+                        .font(.subheadline.weight(isActive ? .semibold : .regular))
+                        .lineLimit(1)
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(isActive ? .isSelected : [])
+            Button(action: onClose) {
+                Image(systemName: "xmark")
+                    .font(.caption2.weight(.bold))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Tutup tab \(tab.label)")
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .background(isActive ? Color.accentColor.opacity(0.18)
+                             : Color(.secondarySystemBackground))
+        .foregroundColor(isActive ? .accentColor : .primary)
+        .cornerRadius(9)
+        .overlay(RoundedRectangle(cornerRadius: 9)
+            .stroke(isActive ? Color.accentColor : Color.clear, lineWidth: 1))
     }
 }

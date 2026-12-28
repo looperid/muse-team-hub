@@ -13,7 +13,11 @@ import konfigurasi / memakai VPN aplikasi lain.
 - Android: pool 30 proses (`:akun1`..`:akun30`), WebView per akun dengan
   data-directory suffix terpisah (Android 9+): hingga 30 akun aktif
   bersamaan, akun terdaftar tanpa batas, akun tidur melepas slot.
-  Batas nyata berikutnya adalah RAM perangkat.
+  Batas nyata berikutnya adalah RAM perangkat. Panel akun terasa sebagai
+  tab di dalam aplikasi (strip tab akun di atas panel, satu task,
+  perpindahan `REORDER_TO_FRONT` tanpa menghancurkan panel lain);
+  secara teknis tiap akun tetap activity di proses slotnya sendiri demi
+  isolasi sesi.
 - Ini persis yang sudah dilakukan Muse Deck v0.4.0 (moccalatte, MIT):
   hub ratusan akun terisolasi, radar status, decision inbox, Android +
   Windows + macOS, VPN WireGuard bawaan import .conf. Panduan pasang

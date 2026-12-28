@@ -107,7 +107,7 @@ body.sheetOpen{overflow:hidden}.sheetOverlay{position:fixed;inset:0;z-index:80;b
 </header>
 <div id="scrim" onclick="document.body.classList.remove('open')"></div>
 <div class="layout">
- <nav id="drawer"><div class="dhead"><div class="dbrand"><div class="brandmark">🤝</div><div><div class="dtitle">Muse Team</div><div class="dsub">Nova–Winova · v0.5.9</div></div></div><input id="mq" oninput="renderNav()"></div><div id="nav"></div><div class="dfoot">Nova–Winova · v0.5.9</div></nav>
+ <nav id="drawer"><div class="dhead"><div class="dbrand"><div class="brandmark">🤝</div><div><div class="dtitle">Muse Team</div><div class="dsub">Nova–Winova · v0.6.0</div></div></div><input id="mq" oninput="renderNav()"></div><div id="nav"></div><div class="dfoot">Nova–Winova · v0.6.0</div></nav>
  <main id="main"></main>
 </div>
 <footer>Aplikasi ini dibuat oleh Nova Teddy C (087741406981) &amp; Winova (AI agent/assistant)</footer>
@@ -135,6 +135,11 @@ const SKILL_CATALOG=[{name:'satellite-to-decision-webgis',desc:'Citra satelit �
  {name:'frontend-gis-gambar-edit',desc:'Gambar/edit geometri peta web Terra Draw + kontur terrain MapLibre',descEn:'Draw/edit web-map geometry with Terra Draw + MapLibre terrain contours',cat:'gis',builtin:true},
  {name:'frontend-gis-analitik-browser',desc:'Analitik GIS di browser: DuckDB-Wasm, klasifikasi choropleth, clustering, label, Proj4',descEn:'In-browser GIS analytics: DuckDB-Wasm, choropleth classes, clustering, labels, Proj4',cat:'gis',builtin:true},
  {name:'frontend-gis-format-warna',desc:'Format GIS cloud-native FlatGeobuf/loaders.gl/GeoTIFF + palet warna Chroma',descEn:'Cloud-native GIS formats FlatGeobuf/loaders.gl/GeoTIFF + Chroma colour palettes',cat:'gis',builtin:true},
+ {name:'api-publik-dashboard',desc:'Pilih API publik gratis dashboard GIS: tabel auth/HTTPS/CORS, cek syarat dan kuota penyedia',descEn:'Pick free public APIs for GIS dashboards: auth/HTTPS/CORS table, provider terms and quotas',cat:'gis',builtin:true},
+ {name:'agent-rag-skill',desc:'Rancang agent, agent skill dan RAG dokumen orisinal untuk Muse Team',descEn:'Design original agents, agent skills and document RAG for Muse Team',cat:'agents',builtin:true},
+ {name:'bangun-ulang-dari-nol',desc:'Seri bangun ulang teknologi dari nol versi GIS per kategori dan tingkat kesulitan',descEn:'Rebuild-it-from-scratch series, GIS edition, by category and difficulty',cat:'content',builtin:true},
+ {name:'kurikulum-proyek',desc:'Kurikulum berbasis proyek ebook/kursus GIS+AI: tiap bab satu proyek jadi',descEn:'Project-based curriculum for GIS+AI ebook/course: one finished project per chapter',cat:'ebook',builtin:true},
+ {name:'ide-aplikasi-user-story',desc:'Bank ide aplikasi bertingkat dengan user story dan fitur bonus untuk demo/spesifikasi',descEn:'Tiered app-idea bank with user stories and bonus features for demos/specs',cat:'research',builtin:true},
  {name:'dashboard-keputusan-spasial',desc:'Dashboard keputusan spasial per kawasan dengan KPI dan skenario',descEn:'Per-area spatial decision dashboard with KPIs and scenarios',cat:'dashboard',builtin:true},
  {name:'scene-3d-kawasan',desc:'Scene 3D kawasan dari footprint, terrain dan layer konteks',descEn:'Area 3D scene from footprints, terrain and context layers',cat:'dashboard',builtin:true},
  {name:'katalog-layer-ukur',desc:'Katalog layer bersumber jelas plus alat ukur dan impor GeoJSON',descEn:'Clearly sourced layer catalog plus measure tools and GeoJSON import',cat:'dashboard',builtin:true},
@@ -195,11 +200,19 @@ const builtinPkg=()=>({id:1,builtin:true,name:'Paket Tim Nova–Winova',nameId:'
 if(!Array.isArray(S.packages))S.packages=[builtinPkg()];
 else if(!S.packages.some(p=>p.builtin))S.packages.unshift(builtinPkg());
 S.tokenReports??={};S.proxy??={};S.vpnGlobal??={on:false,proxy:''};S.leak??={};S.aiLog??=[];S.relayRound??=0;S.chatCfg??={commander:0,cap:3};S.chatCfg.cap=Math.max(1,Math.min(10,S.chatCfg.cap||3));S.settings??={theme:'Terang',lang:'id',notify:false};if(!S.uiV3){S.settings.theme='Terang';S.uiV3=1}
-const save=()=>localStorage.setItem('museteam',JSON.stringify(S));
+/* Strip tab akun Android: panel akun berjalan di proses slot sendiri dan
+   tidak bisa membaca localStorage UI ini, jadi daftar akun (id/nama/tidur)
+   disinkronkan ke penyimpanan native bersama tiap save + sekali saat muat.
+   Di desktop bridge ini tidak ada; panggilan dijaga agar aman. */
+let _tabsJson='';const syncAccountTabs=()=>{try{const n=window.AndroidTeam;if(!n||!n.syncAccountTabs)return;const j=JSON.stringify((S.accounts||[]).map(a=>({id:String(a.id),name:String(a.name||''),sleep:!!a.sleep})));if(j===_tabsJson)return;_tabsJson=j;n.syncAccountTabs(j)}catch(e){}};
+const save=()=>{localStorage.setItem('museteam',JSON.stringify(S));syncAccountTabs()};
+syncAccountTabs();
 if(window.__catalogMigrated)save();
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const accName=id=>{const raw=String(id==null?'':id);const num=raw.replace(/^akun-/,'');return (S.accounts.find(a=>String(a.id)==num||String(a.id)==raw)||{}).name||(raw?('Akun '+raw):'-')};
 const accOpts=sel=>S.accounts.map(a=>`<option value="${a.id}" ${a.id==sel?'selected':''}>${esc(a.name)}</option>`).join('');
+const activeRoom=()=>S.rooms.find(r=>r.id==S.chatCfg.roomId)||null;
+const roomMembers=r=>r?S.accounts.filter(a=>(r.members||[]).includes(a.id)):S.accounts;
 const pkgNameOf=p=>p.builtin?((S.settings.lang=='en'?p.nameEn:p.nameId)||p.name||''):p.name;
 let edChain=-1,edStep='',edPkg=-1,ED='',skillQ='',skillCat='',skillManage=null;
 const edDel=(key,del)=>`<button class="mini" onclick="ED='${key}';views[cur]()">${t('edit')}</button><button class="mini" onclick="${del}">${t('del')}</button>`;
@@ -503,9 +516,9 @@ package:'Locally stored team package list: add a package (name, account limit, f
 approval:'Replacement for Auto Approve: important approvals are always manual by Nova.',
 keybank:'Store labeled API keys, locally encrypted. Never share an export file containing keys.'}}};
 
-Object.assign(L.id,{roomsSub:'Ruang bersama tim: lokal di perangkat ini, atau server Supabase milikmu sendiri. Broadcast selalu konfirmasi Nova, relay dibatasi ronde.',roomName:'Nama ruang',addRoom:'+ Ruang',members:'Anggota',commander:'Commander',roundCap:'Batas ronde',roomMsg:'Pesan ke ruang… (@nama / @semua)',sendRoomMsg:'Kirim ke ruang',supaTitle:'Server Supabase milikmu (opsional)',supaUrl:'URL proyek Supabase',supaKey:'Anon key (disimpan terenkripsi)',supaSave:'Simpan server',supaSaved:'Server tersimpan, anon key terenkripsi lokal.',supaNote:'Tanpa server pun ruang lokal tetap jalan. Tabel yang dibutuhkan: rooms_messages (room, sender, text, ts).',supaPush:'Kirim pesan ruang ke Supabase',supaPull:'Tarik pesan dari Supabase',projSub:'Folder akun + proyek: side chat berlabel, status, catatan keputusan.',folderName:'Nama folder akun',addFolder:'+ Folder',projName:'Nama proyek',addProj:'+ Proyek',sideLabel:'Label side chat',decisionNote:'Catatan keputusan',stRunning:'Running',stDone:'Done',stStuck:'Stuck',accFolder:'Folder akun',noFolder:'Tanpa folder',weeklyLeft:'sisa mingguan',infoRooms:'Ruang lokal/Supabase milik sendiri, @mention, commander, batas ronde.',infoProjects:'Folder akun, side chat berlabel, status dan catatan keputusan.'});
-Object.assign(L.id,{protoVer:'Muse Team v0.5.9',
-hsub:'Tim produksi Muse · multi-akun tanpa batas · semua fitur terbuka · data lokal · v0.5.9',
+Object.assign(L.id,{roomsSub:'Ruang bersama tim: lokal di perangkat ini, atau server Supabase milikmu sendiri. Broadcast selalu konfirmasi Nova, relay dibatasi ronde.',roomName:'Nama ruang',addRoom:'+ Ruang',members:'Anggota',commander:'Commander',roundCap:'Batas ronde',roomMsg:'Pesan ke ruang… (@nama / @semua)',sendRoomMsg:'Kirim ke ruang',supaTitle:'Server Supabase milikmu (opsional)',supaUrl:'URL proyek Supabase',supaKey:'Anon key (disimpan terenkripsi)',supaSave:'Simpan server',supaSaved:'Server tersimpan, anon key terenkripsi lokal.',supaNote:'Tanpa server pun ruang lokal tetap jalan. Tabel yang dibutuhkan: rooms_messages (room, sender, text, ts).',supaPush:'Kirim pesan ruang ke Supabase',supaPull:'Tarik pesan dari Supabase',projSub:'Folder akun + proyek: side chat berlabel, status, catatan keputusan.',folderName:'Nama folder akun',addFolder:'+ Folder',projName:'Nama proyek',addProj:'+ Proyek',sideLabel:'Label side chat',decisionNote:'Catatan keputusan',stRunning:'Running',stDone:'Done',stStuck:'Stuck',accFolder:'Folder akun',noFolder:'Tanpa folder',weeklyLeft:'sisa mingguan',infoRooms:'Ruang lokal/Supabase milik sendiri, @mention, commander, batas ronde.',chatRooms:'Room penugasan',allAgents:'Semua agen',newRoom:'+ Room baru',disposisi:'Disposisi penugasan',disposisiPh:'Disposisi/tugas bersama room ini…',roomMembers:'Anggota room',saveRoomBtn:'Simpan room',roomActive:'Room aktif',noRoomMembers:'Pilih minimal satu anggota room.',infoProjects:'Folder akun, side chat berlabel, status dan catatan keputusan.'});
+Object.assign(L.id,{protoVer:'Muse Team v0.6.0',
+hsub:'Tim produksi Muse · multi-akun tanpa batas · semua fitur terbuka · data lokal · v0.6.0',
 monSub:'Status nyata dari probe native (login, kuota, avatar) + laporan token semua akun: sisa mingguan gratis, sisa redeem/tambahan, dan tanggal reset bila terbaca. Tanpa bridge native / belum terbaca dinyatakan jujur; % manual hanya cadangan.',
 bcSub:'Satu pesan ke akun terpilih. Dengan bridge native: kirim terverifikasi lewat antrean, selalu dialog konfirmasi Nova dulu. Tanpa native: salin-tempel manual (dinyatakan jujur).',
 chatSub:'Satu window chat bersama: Nova dan semua akun dalam satu timeline. Kirim sekali diterima semua tercentang (@semua bawaan) lewat antrean native aman satu-satu setelah konfirmasi Nova; balasan akun masuk timeline dan di-relay ke akun lain dengan batas ronde; commander mengoordinasikan.',
@@ -553,9 +566,9 @@ highest:'Tertinggi',unreadN:'belum terbaca',loggedN:'sudah login',dl7:'Unduhan 7
 decWaitN:'keputusan menunggu',refresh:'Segarkan',manualNote:'Catatan manual',detectedNone:'Tidak ada kartu izin terdeteksi.',
 sysVer:'Versi',sysQueue:'Antrean kirim',sysDl:'Log unduhan',sysProbe:'Probe terbaca',sysIp:'IP',
 aiLogClear:'Bersihkan transkrip',relayTo:'Relay ke',manualFiles:'Catatan berkas manual',chatTargets:'Penerima (@semua bawaan — semua tercentang)',sendAll:'Kirim ke semua tercentang…',delivery:'Status terkirim per akun',relayReply:'Relay balasan antar-akun',relayFrom:'Balasan dari',relayAllOthers:'Relay ke semua akun lain…',coordCmd:'Kamu commander ronde ini: koordinasikan tim dan rangkum keputusan untuk Nova.',coordMem:'Koordinasikan dengan tim; sampaikan hasil/pertanyaanmu agar diteruskan ke commander.',queuedSt:'antre',localOnly:'catatan lokal',chatWindow:'Satu window chat bersama',participants:'Peserta',chatEmpty:'Belum ada pesan. Tulis pesan pertama untuk semua akun di bawah.',chatAs:'Kirim sebagai',chatAsNova:'Nova (ke semua tercentang)',chatAsAcc:'Balasan akun (relay ke akun lain)',chatHint:'Pilih Nova untuk mengirim ke semua; pilih nama akun untuk memasukkan balasannya ke timeline dan me-relay ke akun lain. Balasan akun tidak tertangkap otomatis — tempel balasannya di sini.',online:'aktif',offline:'tidur'});
-Object.assign(L.en,{roomsSub:'Shared team rooms: local on this device, or your own Supabase server. Broadcast always needs Nova confirmation, relay is round-capped.',roomName:'Room name',addRoom:'+ Room',members:'Members',commander:'Commander',roundCap:'Round cap',roomMsg:'Message to room… (@name / @all)',sendRoomMsg:'Send to room',supaTitle:'Your own Supabase server (optional)',supaUrl:'Supabase project URL',supaKey:'Anon key (stored encrypted)',supaSave:'Save server',supaSaved:'Server saved, anon key encrypted locally.',supaNote:'Local rooms work without a server. Required table: rooms_messages (room, sender, text, ts).',supaPush:'Push room messages to Supabase',supaPull:'Pull messages from Supabase',projSub:'Account folders + projects: labeled side chats, status, decision notes.',folderName:'Account folder name',addFolder:'+ Folder',projName:'Project name',addProj:'+ Project',sideLabel:'Side chat label',decisionNote:'Decision note',stRunning:'Running',stDone:'Done',stStuck:'Stuck',accFolder:'Account folder',noFolder:'No folder',weeklyLeft:'weekly left',infoRooms:'Local/own-Supabase rooms, @mentions, commander, round cap.',infoProjects:'Account folders, labeled side chats, status and decision notes.'});
-Object.assign(L.en,{protoVer:'Muse Team v0.5.9',
-hsub:'Muse production team · unlimited accounts · all features open · local data · v0.5.9',
+Object.assign(L.en,{roomsSub:'Shared team rooms: local on this device, or your own Supabase server. Broadcast always needs Nova confirmation, relay is round-capped.',roomName:'Room name',addRoom:'+ Room',members:'Members',commander:'Commander',roundCap:'Round cap',roomMsg:'Message to room… (@name / @all)',sendRoomMsg:'Send to room',supaTitle:'Your own Supabase server (optional)',supaUrl:'Supabase project URL',supaKey:'Anon key (stored encrypted)',supaSave:'Save server',supaSaved:'Server saved, anon key encrypted locally.',supaNote:'Local rooms work without a server. Required table: rooms_messages (room, sender, text, ts).',supaPush:'Push room messages to Supabase',supaPull:'Pull messages from Supabase',projSub:'Account folders + projects: labeled side chats, status, decision notes.',folderName:'Account folder name',addFolder:'+ Folder',projName:'Project name',addProj:'+ Project',sideLabel:'Side chat label',decisionNote:'Decision note',stRunning:'Running',stDone:'Done',stStuck:'Stuck',accFolder:'Account folder',noFolder:'No folder',weeklyLeft:'weekly left',infoRooms:'Local/own-Supabase rooms, @mentions, commander, round cap.',chatRooms:'Assignment rooms',allAgents:'All agents',newRoom:'+ New room',disposisi:'Assignment brief',disposisiPh:'Shared assignment/brief for this room…',roomMembers:'Room members',saveRoomBtn:'Save room',roomActive:'Active room',noRoomMembers:'Pick at least one room member.',infoProjects:'Account folders, labeled side chats, status and decision notes.'});
+Object.assign(L.en,{protoVer:'Muse Team v0.6.0',
+hsub:'Muse production team · unlimited accounts · all features open · local data · v0.6.0',
 monSub:'Real status from the native probe (sign-in, quota, avatar) + token report for all accounts: free weekly left, redeem/extra left, and reset date when readable. Without the native bridge / not yet read is stated honestly; manual % is only a fallback.',
 bcSub:'One message to selected accounts. With the native bridge: verified send via the queue, always after Nova\u2019s confirmation dialog. Without native: manual copy-paste (stated honestly).',
 chatSub:'One shared chat window: Nova and every account on one timeline. Send once and everyone checked receives it (@all by default) via the safe one-at-a-time native queue after Nova\u2019s confirmation; account replies join the timeline and relay to the others within the round cap; the commander coordinates.',
@@ -634,7 +647,7 @@ const accCard=a=>{const p=probeOf(a);const used=(p&&p.used!=null)?p.used:(a.used
  <button class="mini" onclick="window.open('https://muse.ai/#akun-'+${a.id},'akun-'+${a.id})">${t('openPanel')}</button>
  <button class="mini" onclick="go('accounts')">${t('manage')}</button></div>`};
 /* ---------- v0.2.0 native bridge (AndroidTeam / teamNative) ---------- */
-const APP_VER='0.5.9';
+const APP_VER='0.6.0';
 const NAT=()=>window.AndroidTeam||window.teamNative||null;
 let NS={probes:{},downloads:[],decisions:[],queue:[],vpn:{},ip:{},tokenProbe:{}};
 function refreshNative(){const n=NAT();if(!n||!n.getNativeState)return false;
@@ -845,33 +858,41 @@ sessions(){const run=S.accounts.filter(a=>!a.sleep),sl=S.accounts.filter(a=>a.sl
  <button class="mini" onclick="exportData()">${t('exportTeam')}</button>
  <button class="mini" onclick="exportSessions()">${t('exportSessions')}</button>
  <label>${t('importWord')}: <input type="file" accept=".json" onchange="impData(this)"></label></div>`},
-chat(){if(!S.accounts.some(a=>a.id==S.chatCfg.commander))S.chatCfg.commander=(S.accounts[0]||{}).id||0;
+chat(){const room=activeRoom();const mem=roomMembers(room);
+ const cmd=room?room.commander:S.chatCfg.commander,cap=room?(room.cap||3):S.chatCfg.cap,rnd=room?(room.round||0):S.relayRound;
  const parts=`<span class="chatpart"><span class="ava avaInit">N</span>Nova<span class="dot"></span></span>`
- +S.accounts.map(a=>`<span class="chatpart ${a.sleep?'off':''}">${avatarHtml(a,probeOf(a))}${esc(a.name)}${a.id==S.chatCfg.commander?' 👑':''}<span class="dot ${a.sleep?'off':''}" title="${a.sleep?t('offline'):t('online')}"></span></span>`).join('');
- const msgs=S.chat.map((c,i)=>({c,i})).filter(({c})=>!window._cq||(c.from+c.text).toLowerCase().includes(window._cq.toLowerCase()))
+ +mem.map(a=>`<span class="chatpart ${a.sleep?'off':''}">${avatarHtml(a,probeOf(a))}${esc(a.name)}${a.id==cmd?' 👑':''}<span class="dot ${a.sleep?'off':''}" title="${a.sleep?t('offline'):t('online')}"></span></span>`).join('');
+ const roomBar=`<div style="margin:6px 0"><b>🏠 ${t('chatRooms')}:</b> <button class="mini" style="${!room?'font-weight:700':''}" onclick="S.chatCfg.roomId=0;save();views[cur]()">${t('allAgents')}</button>`
+ +S.rooms.map(r=>`<button class="mini" style="${room&&room.id==r.id?'font-weight:700':''}" onclick="S.chatCfg.roomId=${r.id};save();views[cur]()">🏠 ${esc(r.name)} (${(r.members||[]).length})</button>`).join('')
+ +`<button class="mini" onclick="window._roomForm=window._roomForm=='new'?'':'new';views[cur]()">${t('newRoom')}</button>`
+ +(room?`<button class="mini" onclick="window._roomForm=window._roomForm=='edit'?'':'edit';views[cur]()">${t('edit')}</button><button class="mini" onclick="delChatRoom(${room.id})">${t('del')}</button>`:'')+'</div>'
+ +(room&&room.disposisi?`<div class="sub">📌 <b>${t('disposisi')}:</b> ${esc(room.disposisi)}</div>`:'')
+ +(window._roomForm?chatRoomForm(window._roomForm=='edit'?room:null):'');
+ const msgs=S.chat.map((c,i)=>({c,i})).filter(({c})=>(!room||c.roomId==room.id)&&(!window._cq||(c.from+c.text).toLowerCase().includes(window._cq.toLowerCase())))
   .sort((x,y)=>(x.c.ts||0)-(y.c.ts||0));
  const timeline=msgs.length?msgs.map(({c,i})=>{const own=c.from=='Nova';
    const acc=S.accounts.find(a=>a.name==c.from);
    const ava=own?`<span class="ava avaInit">N</span>`:avatarHtml(acc||{name:c.from},acc?probeOf(acc):null);
    return ED=='chat-'+i?`<div class="bubrow ${own?'own':''}">${ava}<div class="bub"><select id="e1"><option ${own?'selected':''}>Nova</option>${S.accounts.map(a=>`<option ${a.name==c.from?'selected':''}>${esc(a.name)}</option>`).join('')}</select>
    <input id="e2" value="${esc(c.text)}" size="42">${saveCancel(`saveChat(${i})`)}</div></div>`
-   :`<div class="bubrow ${own?'own':''}">${ava}<div class="bub"><div class="bubmeta"><b>${esc(c.from)}${acc&&acc.id==S.chatCfg.commander?' 👑':''}</b>${c.ts?' · '+fmtTs(c.ts):''}</div>${esc(c.text)}${deliveryHtml(c)}<div>${edDel('chat-'+i,`delItem('chat',${i})`)}</div></div></div>`}).join('')
+   :`<div class="bubrow ${own?'own':''}">${ava}<div class="bub"><div class="bubmeta"><b>${esc(c.from)}${acc&&acc.id==cmd?' 👑':''}</b>${c.ts?' · '+fmtTs(c.ts):''}${c.roomId&&!room?' · 🏠 '+esc((S.rooms.find(r=>r.id==c.roomId)||{}).name||''):''}</div>${esc(c.text)}${deliveryHtml(c)}<div>${edDel('chat-'+i,`delItem('chat',${i})`)}</div></div></div>`}).join('')
   :`<div class="chatempty">💬<br>${t('chatEmpty')}</div>`;
  M.innerHTML=head('chat',t('chatSub'))
  +`<div class="card chatwin"><div class="chathead"><b>💬 ${t('chatWindow')}</b>
- <span class="badge ${S.relayRound>=S.chatCfg.cap?'wait':''}">${t('relayRound')}: ${S.relayRound}/${S.chatCfg.cap}</span>
- <button class="mini" onclick="S.relayRound=0;save();views[cur]()">${t('resetRound')}</button>
- <label class="sub">👑 ${t('commander')}: <select id="ccmd" onchange="S.chatCfg.commander=+this.value;save();views[cur]()">${accOpts(S.chatCfg.commander)}</select></label>
- <label class="sub">${t('roundCap')}: <input id="ccap" type="number" min="1" max="10" value="${S.chatCfg.cap}" style="width:52px" onchange="S.chatCfg.cap=Math.max(1,Math.min(10,+this.value||3));save();views[cur]()"></label>
+ <span class="badge ${rnd>=cap?'wait':''}">${t('relayRound')}: ${rnd}/${cap}</span>
+ <button class="mini" onclick="resetChatRound()">${t('resetRound')}</button>
+ <label class="sub">👑 ${t('commander')}: <select id="ccmd" onchange="setChatCmd(+this.value)">${accOpts(cmd)}</select></label>
+ <label class="sub">${t('roundCap')}: <input id="ccap" type="number" min="1" max="10" value="${cap}" style="width:52px" onchange="setChatCap(+this.value)"></label>
+ ${roomBar}
  <span class="sub">${NAT()?t('nativeOn'):t('nativeOff')}</span>
  <div class="sub" style="margin-top:6px">${t('participants')}:</div><div class="chatparts">${parts}</div>
  <input id="cq" placeholder="${t('searchMsg')}" value="${esc(window._cq||'')}" oninput="window._cq=this.value;views[cur]();const e=document.querySelector('#cq');e.focus();e.setSelectionRange(e.value.length,e.value.length)"></div>
  <div class="chattime" id="chattime">${timeline}</div>
  <div class="chatcomp"><b>${t('chatTargets')}</b><br>
- ${S.accounts.map(a=>`<label class="sub"><input type="checkbox" class="ctarget" value="${a.id}" checked> ${esc(a.name)}${a.id==S.chatCfg.commander?' 👑':''}</label>`).join(' ')}
+ ${mem.map(a=>`<label class="sub"><input type="checkbox" class="ctarget" value="${a.id}" checked> ${esc(a.name)}${a.id==cmd?' 👑':''}</label>`).join(' ')}
  <br><button class="mini" onclick="document.querySelectorAll('.ctarget').forEach(x=>x.checked=true)">@${t('allWord')}</button>
- ${S.accounts.map(a=>`<button class="mini" onclick="document.querySelector('#ct').value+='@${esc(a.name)} ';document.querySelector('#ct').focus()">@${esc(a.name)}</button>`).join('')}<br>
- <label class="sub">${t('chatAs')}: <select id="cf"><option value="Nova">${t('chatAsNova')}</option>${S.accounts.map(a=>`<option value="${esc(a.name)}">${esc(a.name)} — ${t('chatAsAcc')}</option>`).join('')}</select></label>
+ ${mem.map(a=>`<button class="mini" onclick="document.querySelector('#ct').value+='@${esc(a.name)} ';document.querySelector('#ct').focus()">@${esc(a.name)}</button>`).join('')}<br>
+ <label class="sub">${t('chatAs')}: <select id="cf"><option value="Nova">${t('chatAsNova')}</option>${mem.map(a=>`<option value="${esc(a.name)}">${esc(a.name)} — ${t('chatAsAcc')}</option>`).join('')}</select></label>
  <textarea id="ct" rows="3" placeholder="${t('msgPh')}" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key=='Enter')sendChat()"></textarea>
  <button class="act" onclick="sendChat()">${t('sendAll')}</button>
  <button class="mini" onclick="askTokensAll()">${t('tokAskAll')}</button>
@@ -1222,7 +1243,7 @@ rooms(){M.innerHTML=head('rooms',t('roomsSub'))
  <span class="badge ${((r.round||0)>=(r.cap||3))?'wait':''}">${t('relayRound')}: ${r.round||0}/${r.cap||3}</span>
  <button class="mini" onclick="S.rooms[${i}].round=0;save();views[cur]()">${t('resetRound')}</button>
  ${edDel('room-'+i,`delItem('rooms',${i})`)}<br>
- <span class="sub">${t('members')}: ${(r.members||[]).map(accName).join(', ')||'-'}</span>
+ <span class="sub">${t('members')}: ${(r.members||[]).map(accName).join(', ')||'-'}</span>${r.disposisi?`<br><span class="sub">📌 ${t('disposisi')}: ${esc(r.disposisi)}</span>`:''}
  ${(r.msgs||[]).map((m,j)=>`<p><b>${esc(m.from)}:</b> ${esc(m.text)} <span class="sub">${fmtTs(m.ts)}</span> <button class="mini" onclick="S.rooms[${i}].msgs.splice(${j},1);save();views[cur]()">${t('del')}</button></p>`).join('')}
  <br>${(r.members||[]).map(id=>`<button class="mini" onclick="document.querySelector('#rmt${i}').value+='@${esc(accName(id))} '">@${esc(accName(id))}</button>`).join('')}
  <button class="mini" onclick="document.querySelector('#rmt${i}').value+='@${t('allWord')} '">@${t('allWord')}</button><br>
@@ -1265,8 +1286,8 @@ settings(){M.innerHTML=head('settings')
 };
 window.addAcc=()=>{const n=$('#an').value.trim();if(!n)return alert(t('fillName'));
  S.accounts.push({id:Date.now(),name:n,role:$('#ar').value||'Anggota tim',pin:false,sleep:false,status:'Aktif',plan:$('#ap').value,used:+$('#au').value||0});save();renderNav();views[cur]()};
-window.tog=(id,k)=>{const a=S.accounts.find(x=>x.id==id);a[k]=!a[k];if(k=='sleep')a.status=a.sleep?'Tidur':'Aktif';save();renderNav();views[cur]()};
-window.delAcc=id=>{if(confirm(t('delAccQ'))){S.accounts=S.accounts.filter(a=>a.id!=id);save();renderNav();views[cur]()}};
+window.tog=(id,k)=>{const a=S.accounts.find(x=>x.id==id);a[k]=!a[k];if(k=='sleep'){a.status=a.sleep?'Tidur':'Aktif';if(a.sleep){const n=NAT();if(n&&n.releaseSlot)n.releaseSlot(String(id));}}save();renderNav();views[cur]()};
+window.delAcc=id=>{if(confirm(t('delAccQ'))){const n=NAT();if(n&&n.releaseSlot)n.releaseSlot(String(id));S.accounts=S.accounts.filter(a=>a.id!=id);save();renderNav();views[cur]()}};
 window.setUsed=(id,v)=>{S.accounts.find(a=>a.id==id).used=Math.max(0,Math.min(100,+v||0));save()};
 window.addTask=()=>{const x=$('#tt').value.trim();if(!x)return;
  S.tasks.push({id:Math.max(0,...S.tasks.map(y=>y.id))+1,title:x,acc:+$('#ta').value,status:'Antre',chain:$('#tc').value});save();views[cur]()};
@@ -1283,23 +1304,50 @@ window.impSkill=async inp=>{const files=[...inp.files];if(!files.length)return;l
   const cat=['gis','dashboard','content','ebook','research','jobs','agents'].find(c=>catRaw.includes(c))||'imported';
   S.skills.push({name,desc:desc.slice(0,220),src:t('userImport'),cat,body:txt.slice(0,60000),on:S.accounts.map(a=>a.id)});added++}
  save();views[cur]();alert(added+' '+t('importedN'))};
-window.relaySend=items=>{if(S.relayRound>=S.chatCfg.cap){alert(t('relayMax'));return false}
- if(confirmEnqueue(items,'relay')){S.relayRound++;save();views[cur]();return true}return false};
-const chatTargets=(x,excludeId)=>{const low=x.toLowerCase();let tg;
- if(low.includes('@semua')||low.includes('@all')||low.includes('@'+t('allWord').toLowerCase()))tg=S.accounts.slice();
- else{const mentioned=S.accounts.filter(a=>low.includes('@'+a.name.toLowerCase()));
-  tg=mentioned.length?mentioned:S.accounts.filter(a=>[...document.querySelectorAll('.ctarget:checked')].some(y=>+y.value==a.id))}
+const chatRoomForm=r=>`<div class="card"><input id="crn" placeholder="${t('roomName')}" value="${r?esc(r.name):''}">
+ <label class="sub">👑 ${t('commander')}: <select id="crc">${accOpts(r?r.commander:S.chatCfg.commander)}</select></label>
+ <label class="sub">${t('roundCap')}: <input id="crcap" type="number" min="1" max="10" value="${r?(r.cap||3):3}" style="width:52px"></label><br>
+ <textarea id="crd" rows="2" placeholder="${t('disposisiPh')}">${r?esc(r.disposisi||''):''}</textarea><br>
+ <span class="sub">${t('roomMembers')}:</span> ${S.accounts.map(a=>`<label class="sub"><input type="checkbox" class="crmem" value="${a.id}" ${!r||(r.members||[]).includes(a.id)?'checked':''}> ${esc(a.name)}</label>`).join(' ')}<br>
+ <button class="act" onclick="saveChatRoom(${r?r.id:0})">${t('saveRoomBtn')}</button>
+ <button class="mini" onclick="window._roomForm='';views[cur]()">${t('cancel')}</button></div>`;
+window.saveChatRoom=id=>{const n=$('#crn').value.trim();if(!n)return alert(t('fillRequired'));
+ const members=[...document.querySelectorAll('.crmem:checked')].map(x=>+x.value);
+ if(!members.length)return alert(t('noRoomMembers'));
+ const data={name:n,disposisi:$('#crd').value.trim(),commander:+$('#crc').value,
+  cap:Math.max(1,Math.min(10,+$('#crcap').value||3)),members};
+ if(id){Object.assign(S.rooms.find(r=>r.id==id),data)}
+ else{const r={id:Date.now(),round:0,msgs:[],...data};S.rooms.unshift(r);S.chatCfg.roomId=r.id}
+ window._roomForm='';save();views[cur]()};
+window.delChatRoom=id=>{if(!confirm(t('delItemQ')))return;
+ S.rooms=S.rooms.filter(r=>r.id!=id);if(S.chatCfg.roomId==id)S.chatCfg.roomId=0;
+ window._roomForm='';save();views[cur]()};
+window.setChatCmd=v=>{const r=activeRoom();if(r)r.commander=v;else S.chatCfg.commander=v;save();views[cur]()};
+window.setChatCap=v=>{const r=activeRoom(),c=Math.max(1,Math.min(10,v||3));
+ if(r)r.cap=c;else S.chatCfg.cap=c;save();views[cur]()};
+window.resetChatRound=()=>{const r=activeRoom();if(r)r.round=0;else S.relayRound=0;save();views[cur]()};
+window.relaySend=(items,room)=>{const cap=room?(room.cap||3):S.chatCfg.cap,rnd=room?(room.round||0):S.relayRound;
+ if(rnd>=cap){alert(t('relayMax'));return false}
+ if(confirmEnqueue(items,'relay')){if(room)room.round=rnd+1;else S.relayRound++;save();views[cur]();return true}return false};
+const chatTargets=(x,excludeId,room)=>{const low=x.toLowerCase(),scope=roomMembers(room);let tg;
+ if(low.includes('@semua')||low.includes('@all')||low.includes('@'+t('allWord').toLowerCase()))tg=scope.slice();
+ else{const mentioned=scope.filter(a=>low.includes('@'+a.name.toLowerCase()));
+  tg=mentioned.length?mentioned:scope.filter(a=>[...document.querySelectorAll('.ctarget:checked')].some(y=>+y.value==a.id))}
  return tg.filter(a=>a.id!=excludeId)};
-const chatItems=(mid,from,x,targets)=>targets.map(a=>({acc:a.id,
- text:'[Ruang Obrolan #'+mid+'] '+from+' → @'+a.name+' (commander: '+accName(S.chatCfg.commander)+', '+t('relayRound')+' '+(S.relayRound+1)+'/'+S.chatCfg.cap+')\n'+x+'\n'+(a.id==S.chatCfg.commander?t('coordCmd'):t('coordMem'))}));
+const chatItems=(mid,from,x,targets,room)=>{const cmd=room?room.commander:S.chatCfg.commander,
+ cap=room?(room.cap||3):S.chatCfg.cap,rnd=room?(room.round||0):S.relayRound;
+ return targets.map(a=>({acc:a.id,
+ text:'[Ruang Obrolan'+(room?' · Room '+room.name:'')+' #'+mid+'] '+from+' → @'+a.name+' (commander: '+accName(cmd)+', '+t('relayRound')+' '+(rnd+1)+'/'+cap+')'
+ +(room&&room.disposisi?'\n'+t('disposisi')+': '+room.disposisi:'')+'\n'+x+'\n'+(a.id==cmd?t('coordCmd'):t('coordMem'))}))};
 window.sendChat=()=>{const x=$('#ct').value.trim();if(!x)return;
+ const room=activeRoom();
  const from=$('#cf').value,fromAcc=S.accounts.find(a=>a.name==from),mid=Date.now();
- const targets=chatTargets(x,fromAcc?fromAcc.id:0);
+ const targets=chatTargets(x,fromAcc?fromAcc.id:0,room);
  if(!targets.length)return alert(t('chatTargets'));
  const payload=fromAcc?'[Relay balasan dari '+from+']\n'+x:x;
- if(relaySend(chatItems(mid,from,payload,targets))){
-  S.chat.push({from,text:x,ts:mid,mid,targets:targets.map(a=>a.id)});save();views[cur]()}
- else if(!NAT()){S.chat.push({from,text:x,ts:mid,mid,targets:[],local:true});save();views[cur]()}};
+ if(relaySend(chatItems(mid,from,payload,targets,room),room)){
+  S.chat.push({from,text:x,ts:mid,mid,roomId:room?room.id:0,targets:targets.map(a=>a.id)});save();views[cur]()}
+ else if(!NAT()){S.chat.push({from,text:x,ts:mid,mid,roomId:room?room.id:0,targets:[],local:true});save();views[cur]()}};
 window.relayReply=()=>sendChat();
 window.bcast=()=>{const x=$('#bt').value.trim();if(!x)return;
  const to=[...document.querySelectorAll('.bacc:checked')].map(y=>+y.value);
@@ -1346,7 +1394,7 @@ window.delPkg=i=>{if(S.packages[i].builtin)return;
 window.delItem=(arr,i)=>{if(confirm(t('delItemQ'))){S[arr].splice(i,1);ED='';save();renderNav();views[cur]()}};
 
 window.addRoom=()=>{const n=$('#rmn').value.trim();if(!n)return alert(t('fillRequired'));
- S.rooms.unshift({id:Date.now(),name:n,commander:+$('#rmc').value,cap:Math.max(1,Math.min(10,+$('#rmcap').value||3)),round:0,
+ S.rooms.unshift({id:Date.now(),name:n,disposisi:'',commander:+$('#rmc').value,cap:Math.max(1,Math.min(10,+$('#rmcap').value||3)),round:0,
  members:[...document.querySelectorAll('.rmem:checked')].map(x=>+x.value),msgs:[]});save();views[cur]()};
 window.saveRoom=i=>{if(!ev('#e1'))return alert(t('fillRequired'));const r=S.rooms[i];
  Object.assign(r,{name:ev('#e1'),commander:+$('#e2').value,cap:Math.max(1,Math.min(10,+$('#e3').value||3)),
@@ -1359,7 +1407,7 @@ window.sendRoom=i=>{const r=S.rooms[i],x=document.querySelector('#rmt'+i).value.
  else targets=S.accounts.filter(a=>(r.members||[]).includes(a.id)&&low.includes('@'+a.name.toLowerCase()));
  views[cur]();
  if(targets.length){if((r.round||0)>=(r.cap||3))return alert(t('relayMax'));
-  if(confirmEnqueue(targets.map(a=>({acc:a.id,text:'['+r.name+'] '+x})),'room')){r.round=(r.round||0)+1;save();views[cur]()}}};
+  if(confirmEnqueue(targets.map(a=>({acc:a.id,text:'[Room '+r.name+']'+(r.disposisi?'\n'+t('disposisi')+': '+r.disposisi:'')+'\n'+x})),'room')){r.round=(r.round||0)+1;save();views[cur]()}}};
 window.saveSupabase=async()=>{S.supabase.url=$('#spu').value.trim().replace(/\/$/,'');
  const k=$('#spk').value.trim();if(k)S.supabase.keyEnc=await enc(k);
  save();views[cur]();alert(t('supaSaved'))};

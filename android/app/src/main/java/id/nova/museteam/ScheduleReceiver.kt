@@ -61,8 +61,12 @@ object Scheduler {
             .put("ts", System.currentTimeMillis()))
             .put("status", "menunggu-konfirmasi")
         NativeStore.putItem(ctx, "queue", queueId, item)
+        // REORDER_TO_FRONT (bukan CLEAR_TOP): Beranda dibawa ke depan di
+        // task yang sama tanpa menghancurkan panel akun yang terbuka
+        // sebagai tab di stack.
         val open = Intent(ctx, MainActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
         Notify.post(ctx, Notify.CHANNEL_JADWAL, scheduleId.hashCode(),
             "Jadwal kirim menunggu konfirmasi",
             "Akun ${schedule.optString("accountId")}: " +
