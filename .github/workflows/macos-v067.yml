@@ -12,7 +12,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - name: Cross-build mac app zip and upload to release v0.6.7
+      - name: Cross-build mac app zips and upload to release v0.6.7
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
@@ -20,13 +20,16 @@ jobs:
           set -e
           cd apple/macos
           npm install --no-audit --no-fund
-          npx electron-builder --mac zip --universal --publish never
+          npx electron-builder --mac zip --x64 --arm64 --publish never
           ls -la dist/
-          cp dist/*.zip ../../MuseTeamHub-v0.6.7-macos.zip
-          cd ../..
+          mkdir -p /tmp/macos-apps
+          cp dist/*.zip /tmp/macos-apps/
+          ls -lh /tmp/macos-apps/
+          cd /tmp/macos-apps
+          zip -r "$GITHUB_WORKSPACE/MuseTeamHub-v0.6.7-macos.zip" .
+          cd "$GITHUB_WORKSPACE"
           ls -lh MuseTeamHub-v0.6.7-macos.zip
-          unzip -l MuseTeamHub-v0.6.7-macos.zip > /tmp/ziplist.txt
-          head -20 /tmp/ziplist.txt
+          unzip -l MuseTeamHub-v0.6.7-macos.zip
           gh release upload v0.6.7 MuseTeamHub-v0.6.7-macos.zip --clobber
           git config user.name "looperid"
           git config user.email "looperid@users.noreply.github.com"
