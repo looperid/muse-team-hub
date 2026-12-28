@@ -68,6 +68,15 @@ Indonesian–English, full-height side menu.*
   pilihan bersihkan cache dinyatakan tidak menghapus sesi. Kejadian dan
   percobaan pemulihan dicatat lokal (Android crash-log, Electron
   renderer-log.txt, iOS UserDefaults) tanpa query URL, tidak dikirim.
+  v0.6.1: Workflow Studio — studio konten workflow node (prinsip
+  Atelier, orisinal): kanvas Referensi -> Storyboard -> Gambar ->
+  Video -> Caption dengan template (UGC, miniatur ASMR, clay, robot,
+  GIS explainer, seminggu konten), tiap node prompt/akun/status/versi,
+  Run mengirim instruksi node + konteks versi sebelumnya ke akun agen
+  lewat antrean terverifikasi setelah konfirmasi pengguna, hasil
+  ditempel kembali sebagai versi. Panel job mencatat status dan kuota
+  lokal (catatan studio, bukan kuota server Muse); caption bisa
+  dikirim ke Stok Konten. Berlaku sama Android/Windows/macOS/iOS/web.
 - `windows/` — Electron, session partition per akun. Installer:
   Actions `windows.yml`.
 - `apple/macos/` — Electron macOS, dmg unsigned (Gatekeeper:

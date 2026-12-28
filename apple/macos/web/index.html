@@ -67,6 +67,11 @@ dialog::backdrop{background:rgba(0,0,0,.55)}pre{white-space:pre-wrap}
 .bubmeta{font-size:11px;color:var(--mut);margin-bottom:3px}.bubrow.own .bubmeta{color:#d7f5ee;text-align:right}
 .chatcomp{padding:12px 14px;border-top:1px solid var(--line);background:var(--card);position:sticky;bottom:0}
 .chatcomp textarea{width:100%;resize:vertical}.chatempty{text-align:center;color:var(--mut);padding:36px 10px}
+.wfbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.wfchip{background:var(--soft);border:1px solid var(--line);color:var(--tx);border-radius:99px;padding:7px 14px;cursor:pointer;font-weight:700}.wfchip.on{background:linear-gradient(90deg,var(--acc),var(--accD));color:#fff;border-color:transparent}
+.wfcanvas{display:flex;gap:0;overflow-x:auto;padding:14px 4px;align-items:stretch;scrollbar-gutter:stable}.wfnode{flex:0 0 262px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:13px;box-shadow:var(--shadow)}.wfnode:hover{border-color:var(--acc)}
+.wfarrow{flex:0 0 34px;display:flex;align-items:center;justify-content:center;color:var(--acc);font-size:22px;font-weight:900}.wfnode h4{margin:2px 0 6px;font-size:15px}.wfnode textarea{width:100%;resize:vertical}.wfnode img.ref{width:100%;height:150px;object-fit:cover;border-radius:12px;border:1px solid var(--line)}
+.wfver{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mut)}.wfver button{background:var(--soft);border:1px solid var(--line);color:var(--tx);border-radius:8px;cursor:pointer;padding:2px 9px}.wfout{background:var(--soft);border-radius:12px;padding:9px;font-size:13px;white-space:pre-wrap;word-break:break-word;max-height:180px;overflow-y:auto}
+.wfgrid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:13px;align-items:start}@media(max-width:900px){.wfgrid{grid-template-columns:1fr}}
 
 .skillTop{display:flex;align-items:flex-start;gap:8px}.skillBadges{display:flex;gap:5px;flex-wrap:wrap;flex:1;min-width:0}.skillName{font-size:17px;margin-top:8px;overflow-wrap:anywhere}.skillDesc{margin:5px 0 11px}.skillInstalled{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.skillInstalled>b{color:var(--accD)}body:not(.light) .skillInstalled>b{color:#5eead4}
 .avatarStack{display:inline-flex;align-items:center;padding-left:8px}.avatarStack>span{display:inline-flex}.avatarStack .ava{width:32px;height:32px;margin:0 0 0 -8px;border:2px solid var(--card);font-size:13px}.avatarStack .more{background:var(--soft);color:var(--tx)}
@@ -107,7 +112,7 @@ body.sheetOpen{overflow:hidden}.sheetOverlay{position:fixed;inset:0;z-index:80;b
 </header>
 <div id="scrim" onclick="document.body.classList.remove('open')"></div>
 <div class="layout">
- <nav id="drawer"><div class="dhead"><div class="dbrand"><div class="brandmark">🤝</div><div><div class="dtitle">Muse Team</div><div class="dsub">Nova–Winova · v0.6.0</div></div></div><input id="mq" oninput="renderNav()"></div><div id="nav"></div><div class="dfoot">Nova–Winova · v0.6.0</div></nav>
+ <nav id="drawer"><div class="dhead"><div class="dbrand"><div class="brandmark">🤝</div><div><div class="dtitle">Muse Team</div><div class="dsub">Nova–Winova · v0.6.1</div></div></div><input id="mq" oninput="renderNav()"></div><div id="nav"></div><div class="dfoot">Nova–Winova · v0.6.1</div></nav>
  <main id="main"></main>
 </div>
 <footer>Aplikasi ini dibuat oleh Nova Teddy C (087741406981) &amp; Winova (AI agent/assistant)</footer>
@@ -152,6 +157,7 @@ const SKILL_CATALOG=[{name:'satellite-to-decision-webgis',desc:'Citra satelit �
  {name:'robot-generik-shorts',desc:'Seri robot generik tanpa merek, prompt dan pin komentar',descEn:'Unbranded generic robot series, prompts and pinned comments',cat:'content',builtin:true},
  {name:'prompt-video-referensi',desc:'Prompt video yang mengacu gambar referensi agar mirip subjek',descEn:'Video prompts anchored to a reference image for subject likeness',cat:'content',builtin:true},
  {name:'caption-siap-salin',desc:'Caption siap salin ID/EN untuk tiap kanal dan slot tayang',descEn:'Copy-ready ID/EN captions per channel and time slot',cat:'content',builtin:true},
+ {name:'studio-workflow-node',desc:'Studio konten workflow node: referensi, storyboard, gambar, video, caption, job dan kuota',descEn:'Node-workflow content studio: reference, storyboard, image, video, caption, jobs and quota',cat:'content',builtin:true},
  {name:'jadwal-konten-mingguan',desc:'Rundown konten mingguan dan review performa kanal',descEn:'Weekly content rundown and channel performance review',cat:'content',builtin:true},
  {name:'video-demo-produk',desc:'Video demo produk: naskah pendek dan lengkap, narasi jelas',descEn:'Product demo video: short and full scripts, clear narration',cat:'content',builtin:true},
  {name:'thumbnail-judul-shorts',desc:'Judul dan thumbnail Shorts yang jujur dan menarik klik',descEn:'Honest, clickable Shorts titles and thumbnails',cat:'content',builtin:true},
@@ -194,6 +200,10 @@ S.presets??=[{name:'Delegasi standar',text:'Tugas: …\nKonteks: …\nHasil yang
  {name:'Ringkasan keputusan',text:'Ringkas materi berikut untuk pengambilan keputusan: …'}];
 for(const k of['schedules','broadcasts','vpn','notes','stock','files','decisions','chains','ai','keys','reports','pairing','rooms','projects','folders'])S[k]??=[];
 S.supabase??={url:'',keyEnc:''};
+S.workflows??=[];S.workflowJobs??=[];S.wfQuota??={limit:20,baseTs:0};S.wfSel??=0;
+if(!S.skillCatalogV||S.skillCatalogV<4){for(const c of SKILL_CATALOG)
+  if(!S.skills.some(k=>k.name==c.name))S.skills.push({...c,src:'Katalog orisinal Nova–Winova',on:[]});
+ S.skillCatalogV=4;window.__catalogMigrated=true}
 const PKG_FEATS=['skills','broadcast','chains','transfer','stock','keybank','vpn','mcp','analytics','presets','schedules','ai'];
 const builtinPkg=()=>({id:1,builtin:true,name:'Paket Tim Nova–Winova',nameId:'Paket Tim Nova–Winova',
  nameEn:'Nova–Winova Team Package',limit:0,features:[...PKG_FEATS]});
@@ -312,7 +322,7 @@ window.renderSkillList=mode=>{const el=document.querySelector('#skillList');if(!
 /* ---------- i18n ---------- */
 const MENUS=[
  ['gMain',[['home','🏠'],['accounts','👥'],['sessions','🪟'],['chat','💬'],['decisions','⚖️'],['monitor','📡']]],
- ['gTeam',[['rooms','🏠'],['projects','🗂️'],['skills','🧩'],['mcp','🗂️'],['pairing','🔗'],['presets','📝'],['workspace','🗒️'],['broadcast','📣'],['chains','⛓️'],['schedules','⏰'],['transfer','🔁']]],
+ ['gTeam',[['rooms','🏠'],['projects','🗂️'],['skills','🧩'],['mcp','🗂️'],['pairing','🔗'],['presets','📝'],['workspace','🗒️'],['broadcast','📣'],['chains','⛓️'],['workflow','🎬'],['schedules','⏰'],['transfer','🔁']]],
  ['gTools',[['ai','🤖'],['vpn','🛡️'],['package','📦'],['analytics','📊'],['stock','🗄️'],['approval','✅'],['keybank','🔑'],['tools','🧰'],['files','📁'],['wakeall','⚡'],['sysstatus','🩺']]],
  ['gSystem',[['report','🐞'],['about','ℹ️'],['settings','⚙️']]]];
 const BETA=['mcp','pairing','ai','vpn'];
@@ -517,8 +527,11 @@ approval:'Replacement for Auto Approve: important approvals are always manual by
 keybank:'Store labeled API keys, locally encrypted. Never share an export file containing keys.'}}};
 
 Object.assign(L.id,{roomsSub:'Ruang bersama tim: lokal di perangkat ini, atau server Supabase milikmu sendiri. Broadcast selalu konfirmasi Nova, relay dibatasi ronde.',roomName:'Nama ruang',addRoom:'+ Ruang',members:'Anggota',commander:'Commander',roundCap:'Batas ronde',roomMsg:'Pesan ke ruang… (@nama / @semua)',sendRoomMsg:'Kirim ke ruang',supaTitle:'Server Supabase milikmu (opsional)',supaUrl:'URL proyek Supabase',supaKey:'Anon key (disimpan terenkripsi)',supaSave:'Simpan server',supaSaved:'Server tersimpan, anon key terenkripsi lokal.',supaNote:'Tanpa server pun ruang lokal tetap jalan. Tabel yang dibutuhkan: rooms_messages (room, sender, text, ts).',supaPush:'Kirim pesan ruang ke Supabase',supaPull:'Tarik pesan dari Supabase',projSub:'Folder akun + proyek: side chat berlabel, status, catatan keputusan.',folderName:'Nama folder akun',addFolder:'+ Folder',projName:'Nama proyek',addProj:'+ Proyek',sideLabel:'Label side chat',decisionNote:'Catatan keputusan',stRunning:'Running',stDone:'Done',stStuck:'Stuck',accFolder:'Folder akun',noFolder:'Tanpa folder',weeklyLeft:'sisa mingguan',infoRooms:'Ruang lokal/Supabase milik sendiri, @mention, commander, batas ronde.',chatRooms:'Room penugasan',allAgents:'Semua agen',newRoom:'+ Room baru',disposisi:'Disposisi penugasan',disposisiPh:'Disposisi/tugas bersama room ini…',roomMembers:'Anggota room',saveRoomBtn:'Simpan room',roomActive:'Room aktif',noRoomMembers:'Pilih minimal satu anggota room.',infoProjects:'Folder akun, side chat berlabel, status dan catatan keputusan.'});
-Object.assign(L.id,{protoVer:'Muse Team v0.6.0',
-hsub:'Tim produksi Muse · multi-akun tanpa batas · semua fitur terbuka · data lokal · v0.6.0',
+Object.assign(L.id,{workflow:'Workflow Studio',wfSub:'Studio konten workflow node (prinsip Atelier, orisinal kita): Referensi → Storyboard → Gambar → Video → Caption. Tiap node dijalankan ke akun agen lewat antrean terverifikasi setelah konfirmasi Nova; hasil ditempel kembali sebagai versi. Job dan kuota tercatat lokal — kuota di sini catatan kita, bukan kuota server Muse.',
+wfNew:'+ Workflow baru',wfTemplate:'Template',wfName:'Nama workflow',wfBrief:'Brief/konsep',wfRatio:'Rasio',wfDur:'Durasi',wfQuota:'Kuota studio',wfQuotaLimit:'Batas kuota',wfQuotaReset:'Reset kuota',wfQuotaResetQ:'Reset catatan kuota studio? Job lama tetap tersimpan, hitungan mulai dari sekarang.',wfJobs:'Antrean Job',wfNoJobs:'Belum ada job. Tekan Run pada node.',wfRun:'▶ Run',wfRunNext:'▶ Run node berikutnya',wfAddNode:'+ Node',wfNodeTitle:'Judul node',wfPrompt:'Prompt/instruksi node',wfOutput:'Hasil dari panel akun (tempel di sini)',wfSaveVer:'Simpan sbg versi',wfVersion:'Versi',wfNoVer:'Belum ada versi tersimpan.',wfRefImg:'Gambar referensi (Choose File)',wfRefNote:'Catatan referensi: subjek, ciri wajib, yang tidak boleh berubah…',wfToStock:'Kirim caption ke Stok Konten',wfDup:'Duplikat',wfDelQ:'Hapus workflow ini beserta node-nya? Job lama tetap tersimpan.',wfDelNodeQ:'Hapus node ini?',wfMarkDone:'Tandai selesai',wfMarkFail:'Tandai gagal',wfClearDone:'Bersihkan job selesai/gagal',wfQuotaUnit:'kuota',wfAcc:'Akun agen',wfAllDone:'Semua node sudah selesai.',wfStockSaved:'Caption tersimpan di Stok Konten.',wfEmpty:'Belum ada workflow. Buat dari template di atas.',wfNode_referensi:'Referensi',wfNode_storyboard:'Storyboard',wfNode_gambar:'Gambar',wfNode_video:'Video',wfNode_caption:'Caption',wfStDraft:'Draft',wfStRun:'Berjalan',wfStDone:'Selesai',wfStFail:'Gagal',wfStWait:'Menunggu Nova'});
+L.id.info.workflow='Kanvas node Referensi → Storyboard → Gambar → Video → Caption: Run mengirim instruksi node + konteks versi node sebelumnya ke akun agen (konfirmasi Nova dulu), hasil ditempel kembali dan disimpan sebagai versi. Panel job mencatat status dan kuota lokal.';
+Object.assign(L.id,{protoVer:'Muse Team v0.6.1',
+hsub:'Tim produksi Muse · multi-akun tanpa batas · semua fitur terbuka · data lokal · v0.6.1',
 monSub:'Status nyata dari probe native (login, kuota, avatar) + laporan token semua akun: sisa mingguan gratis, sisa redeem/tambahan, dan tanggal reset bila terbaca. Tanpa bridge native / belum terbaca dinyatakan jujur; % manual hanya cadangan.',
 bcSub:'Satu pesan ke akun terpilih. Dengan bridge native: kirim terverifikasi lewat antrean, selalu dialog konfirmasi Nova dulu. Tanpa native: salin-tempel manual (dinyatakan jujur).',
 chatSub:'Satu window chat bersama: Nova dan semua akun dalam satu timeline. Kirim sekali diterima semua tercentang (@semua bawaan) lewat antrean native aman satu-satu setelah konfirmasi Nova; balasan akun masuk timeline dan di-relay ke akun lain dengan batas ronde; commander mengoordinasikan.',
@@ -567,8 +580,11 @@ decWaitN:'keputusan menunggu',refresh:'Segarkan',manualNote:'Catatan manual',det
 sysVer:'Versi',sysQueue:'Antrean kirim',sysDl:'Log unduhan',sysProbe:'Probe terbaca',sysIp:'IP',
 aiLogClear:'Bersihkan transkrip',relayTo:'Relay ke',manualFiles:'Catatan berkas manual',chatTargets:'Penerima (@semua bawaan — semua tercentang)',sendAll:'Kirim ke semua tercentang…',delivery:'Status terkirim per akun',relayReply:'Relay balasan antar-akun',relayFrom:'Balasan dari',relayAllOthers:'Relay ke semua akun lain…',coordCmd:'Kamu commander ronde ini: koordinasikan tim dan rangkum keputusan untuk Nova.',coordMem:'Koordinasikan dengan tim; sampaikan hasil/pertanyaanmu agar diteruskan ke commander.',queuedSt:'antre',localOnly:'catatan lokal',chatWindow:'Satu window chat bersama',participants:'Peserta',chatEmpty:'Belum ada pesan. Tulis pesan pertama untuk semua akun di bawah.',chatAs:'Kirim sebagai',chatAsNova:'Nova (ke semua tercentang)',chatAsAcc:'Balasan akun (relay ke akun lain)',chatHint:'Pilih Nova untuk mengirim ke semua; pilih nama akun untuk memasukkan balasannya ke timeline dan me-relay ke akun lain. Balasan akun tidak tertangkap otomatis — tempel balasannya di sini.',online:'aktif',offline:'tidur'});
 Object.assign(L.en,{roomsSub:'Shared team rooms: local on this device, or your own Supabase server. Broadcast always needs Nova confirmation, relay is round-capped.',roomName:'Room name',addRoom:'+ Room',members:'Members',commander:'Commander',roundCap:'Round cap',roomMsg:'Message to room… (@name / @all)',sendRoomMsg:'Send to room',supaTitle:'Your own Supabase server (optional)',supaUrl:'Supabase project URL',supaKey:'Anon key (stored encrypted)',supaSave:'Save server',supaSaved:'Server saved, anon key encrypted locally.',supaNote:'Local rooms work without a server. Required table: rooms_messages (room, sender, text, ts).',supaPush:'Push room messages to Supabase',supaPull:'Pull messages from Supabase',projSub:'Account folders + projects: labeled side chats, status, decision notes.',folderName:'Account folder name',addFolder:'+ Folder',projName:'Project name',addProj:'+ Project',sideLabel:'Side chat label',decisionNote:'Decision note',stRunning:'Running',stDone:'Done',stStuck:'Stuck',accFolder:'Account folder',noFolder:'No folder',weeklyLeft:'weekly left',infoRooms:'Local/own-Supabase rooms, @mentions, commander, round cap.',chatRooms:'Assignment rooms',allAgents:'All agents',newRoom:'+ New room',disposisi:'Assignment brief',disposisiPh:'Shared assignment/brief for this room…',roomMembers:'Room members',saveRoomBtn:'Save room',roomActive:'Active room',noRoomMembers:'Pick at least one room member.',infoProjects:'Account folders, labeled side chats, status and decision notes.'});
-Object.assign(L.en,{protoVer:'Muse Team v0.6.0',
-hsub:'Muse production team · unlimited accounts · all features open · local data · v0.6.0',
+Object.assign(L.en,{workflow:'Workflow Studio',wfSub:'Node-workflow content studio (Atelier principles, our original): Reference → Storyboard → Image → Video → Caption. Each node runs to an agent account via the verified queue after Nova confirmation; results are pasted back as versions. Jobs and quota are local records — this quota is our note, not Muse server quota.',
+wfNew:'+ New workflow',wfTemplate:'Template',wfName:'Workflow name',wfBrief:'Brief/concept',wfRatio:'Ratio',wfDur:'Duration',wfQuota:'Studio quota',wfQuotaLimit:'Quota limit',wfQuotaReset:'Reset quota',wfQuotaResetQ:'Reset the studio quota record? Old jobs stay, counting restarts from now.',wfJobs:'Job Queue',wfNoJobs:'No jobs yet. Press Run on a node.',wfRun:'▶ Run',wfRunNext:'▶ Run next node',wfAddNode:'+ Node',wfNodeTitle:'Node title',wfPrompt:'Node prompt/instruction',wfOutput:'Result from the account panel (paste here)',wfSaveVer:'Save as version',wfVersion:'Version',wfNoVer:'No saved version yet.',wfRefImg:'Reference image (Choose File)',wfRefNote:'Reference notes: subject, must-keep traits, what must not change…',wfToStock:'Send caption to Content Stock',wfDup:'Duplicate',wfDelQ:'Delete this workflow and its nodes? Old jobs stay.',wfDelNodeQ:'Delete this node?',wfMarkDone:'Mark done',wfMarkFail:'Mark failed',wfClearDone:'Clear done/failed jobs',wfQuotaUnit:'quota',wfAcc:'Agent account',wfAllDone:'All nodes are done.',wfStockSaved:'Caption saved to Content Stock.',wfEmpty:'No workflow yet. Create one from a template above.',wfNode_referensi:'Reference',wfNode_storyboard:'Storyboard',wfNode_gambar:'Image',wfNode_video:'Video',wfNode_caption:'Caption',wfStDraft:'Draft',wfStRun:'Running',wfStDone:'Done',wfStFail:'Failed',wfStWait:'Waiting for Nova'});
+L.en.info.workflow='Node canvas Reference → Storyboard → Image → Video → Caption: Run sends the node instruction plus previous node versions as context to an agent account (Nova confirms first); results are pasted back and saved as versions. The job panel records status and local quota.';
+Object.assign(L.en,{protoVer:'Muse Team v0.6.1',
+hsub:'Muse production team · unlimited accounts · all features open · local data · v0.6.1',
 monSub:'Real status from the native probe (sign-in, quota, avatar) + token report for all accounts: free weekly left, redeem/extra left, and reset date when readable. Without the native bridge / not yet read is stated honestly; manual % is only a fallback.',
 bcSub:'One message to selected accounts. With the native bridge: verified send via the queue, always after Nova\u2019s confirmation dialog. Without native: manual copy-paste (stated honestly).',
 chatSub:'One shared chat window: Nova and every account on one timeline. Send once and everyone checked receives it (@all by default) via the safe one-at-a-time native queue after Nova\u2019s confirmation; account replies join the timeline and relay to the others within the round cap; the commander coordinates.',
@@ -647,7 +663,7 @@ const accCard=a=>{const p=probeOf(a);const used=(p&&p.used!=null)?p.used:(a.used
  <button class="mini" onclick="window.open('https://muse.ai/#akun-'+${a.id},'akun-'+${a.id})">${t('openPanel')}</button>
  <button class="mini" onclick="go('accounts')">${t('manage')}</button></div>`};
 /* ---------- v0.2.0 native bridge (AndroidTeam / teamNative) ---------- */
-const APP_VER='0.6.0';
+const APP_VER='0.6.1';
 const NAT=()=>window.AndroidTeam||window.teamNative||null;
 let NS={probes:{},downloads:[],decisions:[],queue:[],vpn:{},ip:{},tokenProbe:{}};
 function refreshNative(){const n=NAT();if(!n||!n.getNativeState)return false;
@@ -1003,6 +1019,40 @@ broadcast(){M.innerHTML=head('broadcast',t('bcSub'))
  <button class="mini" onclick="navigator.clipboard.writeText(S.broadcasts[${i}].text);alert(t('copied'))">${t('copy')}</button>
  <button class="mini" onclick="confirmEnqueue(S.broadcasts[${i}].to.map(acc=>({acc,text:S.broadcasts[${i}].text})),'broadcast')">${t('sendVerified')}</button>
  ${edDel('bc-'+i,`delItem('broadcasts',${i})`)}</div>`).join('')},
+workflow(){const w=S.workflows.find(x=>x.id==S.wfSel)||S.workflows[0];
+ const used=wfQuotaUsed(),lim=S.wfQuota.limit||20;
+ const jobs=S.workflowJobs.slice(0,20);
+ M.innerHTML=head('workflow',t('wfSub'))
+ +`<div class="card"><b>🪙 ${t('wfQuota')}: ${used}/${lim}</b>
+ <div class="bar"><i style="width:${Math.min(100,lim?used/lim*100:0)}%"></i></div>
+ <label class="sub">${t('wfQuotaLimit')} <input type="number" min="1" value="${lim}" style="width:80px" onchange="S.wfQuota.limit=Math.max(1,+this.value||20);save();views[cur]()"></label>
+ <button class="mini" onclick="wfQuotaReset()">${t('wfQuotaReset')}</button>
+ <span class="sub">${NAT()?t('nativeOn'):t('nativeOff')}</span></div>
+ <div class="card wfbar"><select id="wfTpl">${WF_TEMPLATES.map((x,i)=>`<option value="${i}">${esc(x.name)}</option>`).join('')}</select>
+ <input id="wfNameIn" placeholder="${t('wfName')}" size="30">
+ <button class="act" onclick="wfAdd()">${t('wfNew')}</button></div>`
+ +(S.workflows.length?`<div class="card wfbar">${S.workflows.map(x=>`<button class="wfchip ${w&&x.id==w.id?'on':''}" onclick="S.wfSel=${x.id};save();views[cur]()">${esc(x.name)} <span class="sub">${x.nodes.filter(n=>n.status=='Selesai').length}/${x.nodes.length}</span></button>`).join('')}</div>`:`<div class="card">${t('wfEmpty')}</div>`)
+ +(w?`<div class="wfgrid"><div>
+ <div class="card"><input value="${esc(w.name)}" size="34" onchange="wfEdit(${w.id},'name',this.value)" aria-label="${t('wfName')}">
+ <input value="${esc(w.ratio||'9:16')}" size="8" onchange="wfEdit(${w.id},'ratio',this.value)" aria-label="${t('wfRatio')}">
+ <input value="${esc(w.duration||'')}" size="14" placeholder="${t('wfDur')}" onchange="wfEdit(${w.id},'duration',this.value)">
+ <button class="act" onclick="wfRunNext(${w.id})">${t('wfRunNext')}</button>
+ <button class="mini" onclick="wfDup(${w.id})">${t('wfDup')}</button>
+ <button class="mini" onclick="wfDel(${w.id})">${t('del')}</button><br>
+ <textarea rows="2" style="width:100%" placeholder="${t('wfBrief')}" onchange="wfEdit(${w.id},'brief',this.value)">${esc(w.brief||'')}</textarea></div>
+ <div class="wfcanvas">${w.nodes.map((n,j)=>`${j?'<div class="wfarrow">→</div>':''}${wfNodeHtml(w,n,j)}`).join('')}</div>
+ <div class="card wfbar"><select id="wfNodeType">${Object.keys(WF_TYPES).map(k=>`<option value="${k}">${WF_TYPES[k].icon} ${t('wfNode_'+k)}</option>`).join('')}</select>
+ <button class="mini" onclick="wfAddNode(${w.id})">${t('wfAddNode')}</button>
+ <button class="mini" onclick="wfCaptionToStock(${w.id})">${t('wfToStock')}</button></div>
+ </div><div><div class="card"><b>🧾 ${t('wfJobs')}</b>
+ <button class="mini" onclick="wfClearJobs()">${t('wfClearDone')}</button>
+ ${jobs.length?jobs.map(jb=>`<div class="qrow">${jb.status=='Selesai'?'✅':jb.status=='Gagal'?'⚠️':'⏳'} <b>${esc(jb.title)}</b><br>
+ <span class="sub">${wfSt(jb.status)} · ${fmtTs(jb.ts)} · ${jb.quota||0} ${t('wfQuotaUnit')} · ${esc(accName(jb.acc))}</span><br>
+ ${jb.status=='Berjalan'?`<button class="mini" onclick="wfJobMark(${jb.id},'Selesai')">${t('wfMarkDone')}</button><button class="mini" onclick="wfJobMark(${jb.id},'Gagal')">${t('wfMarkFail')}</button>`:''}
+ <button class="mini" onclick="wfJobDel(${jb.id})">${t('del')}</button></div>`).join('')
+ :`<p class="sub">${t('wfNoJobs')}</p>`}</div>
+ ${queueHtml('workflow')}</div></div>`:'')},
+
 chains(){M.innerHTML=head('chains',t('chainSub'))
  +`<div class="card"><input id="chn" placeholder="${t('chainName')}" size="34"><button class="act" onclick="addChain()">${t('addChain')}</button>
  <span class="sub">${NAT()?t('nativeOn'):t('nativeOff')}</span></div>`
@@ -1374,6 +1424,154 @@ window.forwardReply=(i,j)=>{const c=S.chains[i],s=c.steps[j],next=c.steps[j+1];
  if(confirmEnqueue([{acc:next.acc,text}],'chain')){c.round=(c.round||0)+1;save();views[cur]()}};
 window.addDec=()=>{if(!$('#dt').value.trim())return;S.decisions.unshift({title:$('#dt').value,acc:+$('#da').value,status:'Menunggu'});save();views[cur]()};
 window.addNote=()=>{if(!$('#nn').value.trim())return;S.notes.unshift({name:$('#nn').value,text:''});save();views[cur]()};
+
+/* ---------- Workflow Studio (prinsip Atelier, orisinal Nova-Winova) ---------- */
+const WF_TYPES={referensi:{icon:'🖼️',quota:0},storyboard:{icon:'🎞️',quota:0},
+ gambar:{icon:'🎨',quota:2},video:{icon:'🎬',quota:1},caption:{icon:'✍️',quota:0}};
+const WF_TEMPLATES=[
+ {name:'UGC produk 9:16',ratio:'9:16',duration:'15-30 dtk',brief:'Video UGC produk vertikal dari gambar referensi.',
+  prompts:{referensi:'Subjek produk dari gambar referensi; catat ciri wajib dan yang tidak boleh berubah (bentuk, warna, tekstur, tanpa label merek bila diminta).',
+   storyboard:'Storyboard video UGC 15-30 dtk vertikal 9:16 dari referensi: adegan per detik, gerakan kamera, teks layar bila perlu.',
+   gambar:'Buat 2 varian gambar UGC 9:16 subjek yang sama persis dengan referensi (ciri wajib terkunci, tanpa teks/watermark).',
+   video:'Buat video dari gambar terpilih mengikuti storyboard; subjek tetap mirip referensi, gerakan natural.',
+   caption:'Caption Bahasa Indonesia siap salin + hashtag secukupnya, jujur tanpa klaim berlebih.'}},
+ {name:'Miniatur ASMR Shorts',ratio:'9:16',duration:'30-45 dtk',brief:'Shorts miniatur ASMR berbasis gambar referensi subjek.',
+  prompts:{referensi:'Gambar referensi subjek; kunci ciri wajib, skala miniatur, dan sudut pandang.',
+   storyboard:'Storyboard miniatur ASMR: urutan adegan, suara ASMR tiap adegan, prompt per klip.',
+   gambar:'Gambar miniatur subjek mirip referensi, fotorealistis, tanpa teks/logo.',
+   video:'Klip video miniatur per adegan storyboard, prompt berbasis gambar referensi.',
+   caption:'Judul, caption ID/EN per kanal, dan pin komentar siap salin.'}},
+ {name:'Clay Shorts harian',ratio:'9:16',duration:'30 dtk',brief:'Paket clay harian: naskah, prompt Flow, caption, jadwal.',
+  prompts:{referensi:'Referensi tokoh/adegan clay; ciri tokoh dan gaya clay yang konsisten.',
+   storyboard:'Naskah + storyboard clay per adegan dengan dialog/narasi.',
+   gambar:'Gambar kunci clay tiap adegan, tokoh konsisten.',
+   video:'Prompt Flow per klip clay dari gambar kunci.',
+   caption:'Caption ID/EN, judul, dan slot jadwal tayang.'}},
+ {name:'Robot seri',ratio:'9:16',duration:'64 dtk',brief:'Episode robot generik tanpa franchise, reference sheet terkunci.',
+  prompts:{referensi:'Reference sheet robot dan warga: proporsi, warna, ciri wajib tiap tokoh.',
+   storyboard:'Storyboard episode per klip dengan kesinambungan kerusakan/aksi.',
+   gambar:'Gambar kunci tiap klip mengikuti reference sheet.',
+   video:'Prompt video per klip berbasis reference sheet.',
+   caption:'Caption, judul episode, dan pertanyaan voting lokasi berikutnya.'}},
+ {name:'GIS explainer',ratio:'16:9',duration:'120 dtk',brief:'Video penjelasan peta/GIS: data terverifikasi, kamera kontinu anti-slide.',
+  prompts:{referensi:'Data dan layer sumber terverifikasi; angka yang boleh disebut dan batasnya.',
+   storyboard:'Storyboard explainer: alur kamera kontinu, narasi Indonesia ±120 kata/menit.',
+   gambar:'Frame kunci peta tiap segmen dengan label terbaca.',
+   video:'Render explainer: VO, kaption sinkron timing VO, musik ceria ducking.',
+   caption:'Judul, deskripsi, caption dan sumber data untuk publikasi.'}},
+ {name:'Seminggu konten',ratio:'9:16',duration:'7 hari',brief:'Rencana konten seminggu: tema, slot, dan paket per hari.',
+  prompts:{referensi:'Tema mingguan, kanal, slot tayang, dan aset referensi yang tersedia.',
+   storyboard:'Rundown 7 hari: judul, format, dan kebutuhan produksi tiap hari.',
+   gambar:'Thumbnail/gambar kunci untuk tiap hari.',
+   video:'Daftar klip yang harus diproduksi beserta prompt-nya.',
+   caption:'Caption siap salin per hari dan per kanal.'}}];
+const wfId=()=>Date.now()+Math.floor(Math.random()*1000);
+const wfSt=s=>({'Draft':t('wfStDraft'),'Berjalan':t('wfStRun'),'Selesai':t('wfStDone'),
+ 'Gagal':t('wfStFail'),'Menunggu Nova':t('wfStWait')}[s]||s);
+const wfQuotaUsed=()=>S.workflowJobs.filter(j=>j.ts>=(S.wfQuota.baseTs||0)
+ &&(j.status=='Selesai'||j.status=='Gagal')).reduce((a,j)=>a+(+j.quota||0),0);
+const wfLatest=n=>(n.versions&&n.versions.length)?n.versions[n.versions.length-1].text:(n.output||'');
+function wfNodeHtml(w,n,j){const vers=n.versions||[];const vi=Math.min(window._wfVer&&window._wfVer[n.id]!=null?window._wfVer[n.id]:vers.length-1,vers.length-1);
+ const ver=vi>=0?vers[vi]:null;
+ return `<div class="wfnode"><span class="badge ${n.status=='Selesai'?'':n.status=='Gagal'?'wait':'sleep'}">${wfSt(n.status)}</span>
+ <span class="sub">${j+1}. ${WF_TYPES[n.type].icon} ${t('wfNode_'+n.type)}</span>
+ <h4><input value="${esc(n.title)}" style="width:100%" onchange="wfNodeEdit(${w.id},${n.id},'title',this.value)" aria-label="${t('wfNodeTitle')}"></h4>
+ ${n.type=='referensi'?(n.img?`<img class="ref" src="${esc(n.img)}" alt="">`:'')
+  +`<label class="sub">${t('wfRefImg')}: <input type="file" accept="image/*" onchange="wfRefFile(${w.id},${n.id},this)"></label>` :''}
+ <textarea rows="4" placeholder="${n.type=='referensi'?t('wfRefNote'):t('wfPrompt')}" onchange="wfNodeEdit(${w.id},${n.id},'prompt',this.value)">${esc(n.prompt||'')}</textarea>
+ <label class="sub">${t('wfAcc')} <select onchange="wfNodeEdit(${w.id},${n.id},'acc',this.value)">${accOpts(n.acc)}</select></label>
+ <label class="sub">${t('wfQuotaUnit')} <input type="number" min="0" value="${n.quota||0}" style="width:64px" onchange="wfNodeEdit(${w.id},${n.id},'quota',this.value)"></label>
+ <div class="wfver"><button onclick="wfVerNav(${n.id},-1)" ${vi<=0?'disabled':''}>‹</button>
+ <span>${t('wfVersion')} ${vers.length?(vi+1)+'/'+vers.length:'0/0'}${ver?' · '+fmtTs(ver.ts):''}</span>
+ <button onclick="wfVerNav(${n.id},1)" ${vi>=vers.length-1?'disabled':''}>›</button></div>
+ ${ver?`<div class="wfout">${esc(ver.text)}</div>`:`<p class="sub">${t('wfNoVer')}</p>`}
+ <textarea rows="3" placeholder="${t('wfOutput')}" onchange="wfNodeEdit(${w.id},${n.id},'output',this.value)">${esc(n.output||'')}</textarea>
+ <button class="act" onclick="wfRun(${w.id},${n.id})">${t('wfRun')}</button>
+ <button class="mini" onclick="wfSaveVersion(${w.id},${n.id})">${t('wfSaveVer')}</button><br>
+ <button class="mini" onclick="wfMoveNode(${w.id},${j},-1)" ${j==0?'disabled':''}>←</button>
+ <button class="mini" onclick="wfMoveNode(${w.id},${j},1)" ${j==w.nodes.length-1?'disabled':''}>→</button>
+ <button class="mini" onclick="wfDelNode(${w.id},${n.id})">${t('del')}</button></div>`}
+window.wfVerNav=(nid,d)=>{window._wfVer=window._wfVer||{};
+ const w=S.workflows.find(x=>x.nodes.some(n=>n.id==nid));if(!w)return;
+ const n=w.nodes.find(x=>x.id==nid);const cur=window._wfVer[nid]!=null?window._wfVer[nid]:(n.versions.length-1);
+ window._wfVer[nid]=Math.max(0,Math.min(n.versions.length-1,cur+d));views[cur]()};
+window.wfAdd=()=>{const tpl=WF_TEMPLATES[+($('#wfTpl')||{}).value||0];
+ const name=($('#wfNameIn')||{}).value.trim()||tpl.name;
+ const acc=(S.accounts.find(a=>!a.sleep)||S.accounts[0]||{}).id;
+ const w={id:wfId(),name,brief:tpl.brief,ratio:tpl.ratio,duration:tpl.duration,ts:Date.now(),
+  nodes:Object.keys(WF_TYPES).map(k=>({id:wfId()+Math.floor(Math.random()*999),type:k,
+   title:t('wfNode_'+k),prompt:tpl.prompts[k]||'',output:'',acc,quota:WF_TYPES[k].quota,
+   status:'Draft',versions:[],img:''}))};
+ S.workflows.unshift(w);S.wfSel=w.id;save();views[cur]()};
+window.wfEdit=(id,k,v)=>{const w=S.workflows.find(x=>x.id==id);if(w){w[k]=v;save();if(k=='name')views[cur]()}};
+window.wfDup=id=>{const w=S.workflows.find(x=>x.id==id);if(!w)return;
+ const c=JSON.parse(JSON.stringify(w));c.id=wfId();c.name=w.name+' (copy)';c.ts=Date.now();
+ c.nodes.forEach(n=>{n.id=wfId()+Math.floor(Math.random()*999);n.status='Draft'});
+ S.workflows.unshift(c);S.wfSel=c.id;save();views[cur]()};
+window.wfDel=id=>{if(!confirm(t('wfDelQ')))return;
+ S.workflows=S.workflows.filter(x=>x.id!=id);S.wfSel=(S.workflows[0]||{}).id||0;save();views[cur]()};
+window.wfNodeEdit=(wid,nid,k,v)=>{const w=S.workflows.find(x=>x.id==wid);if(!w)return;
+ const n=w.nodes.find(x=>x.id==nid);if(!n)return;
+ n[k]=k=='quota'?Math.max(0,+v||0):k=='acc'?+v:v;save()};
+window.wfAddNode=wid=>{const w=S.workflows.find(x=>x.id==wid);if(!w)return;
+ const k=($('#wfNodeType')||{}).value||'storyboard';
+ w.nodes.push({id:wfId(),type:k,title:t('wfNode_'+k),prompt:'',output:'',
+  acc:(S.accounts.find(a=>!a.sleep)||S.accounts[0]||{}).id,quota:WF_TYPES[k].quota,
+  status:'Draft',versions:[],img:''});save();views[cur]()};
+window.wfDelNode=(wid,nid)=>{if(!confirm(t('wfDelNodeQ')))return;
+ const w=S.workflows.find(x=>x.id==wid);if(w){w.nodes=w.nodes.filter(n=>n.id!=nid);save();views[cur]()}};
+window.wfMoveNode=(wid,j,d)=>{const w=S.workflows.find(x=>x.id==wid);if(!w)return;
+ const k=j+d;if(k<0||k>=w.nodes.length)return;
+ [w.nodes[j],w.nodes[k]]=[w.nodes[k],w.nodes[j]];save();views[cur]()};
+window.wfRefFile=(wid,nid,inp)=>{const f=inp.files&&inp.files[0];if(!f)return;
+ const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{
+  const sc=Math.min(1,512/Math.max(im.width,im.height));
+  const c=document.createElement('canvas');c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);
+  c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+  const w=S.workflows.find(x=>x.id==wid);const n=w&&w.nodes.find(x=>x.id==nid);
+  if(n){n.img=c.toDataURL('image/jpeg',0.82);save();views[cur]()}};
+  im.src=rd.result};rd.readAsDataURL(f)};
+window.wfSaveVersion=(wid,nid)=>{const w=S.workflows.find(x=>x.id==wid);if(!w)return;
+ const n=w.nodes.find(x=>x.id==nid);if(!n)return;
+ const text=(n.output||'').trim()||(n.prompt||'').trim();if(!text)return alert(t('fillRequired'));
+ n.versions=n.versions||[];n.versions.push({text,ts:Date.now()});
+ if(window._wfVer)window._wfVer[nid]=n.versions.length-1;
+ save();views[cur]()};
+function wfInstruction(w,n){const en=S.settings.lang=='en';const idx=w.nodes.indexOf(n);
+ const prev=w.nodes.slice(0,idx).map(p=>{const v=wfLatest(p);
+  return v?`[${t('wfNode_'+p.type)} — ${p.title}]\n${v}`:''}).filter(Boolean).join('\n\n');
+ const task={referensi:en?'Record the reference: subject, must-keep traits, what must not change.':'Catat referensi: subjek, ciri wajib, yang tidak boleh berubah.',
+  storyboard:en?'Write the storyboard per scene/second, camera moves, on-screen text if needed.':'Tulis storyboard per adegan/detik, gerakan kamera, teks layar bila perlu.',
+  gambar:en?'Generate the image(s) from the reference/storyboard, subject likeness locked, no text/watermark unless asked.':'Buat gambar dari referensi/storyboard, kemiripan subjek terkunci, tanpa teks/watermark kecuali diminta.',
+  video:en?'Generate the video clip(s) following the storyboard and reference image.':'Buat klip video mengikuti storyboard dan gambar referensi.',
+  caption:en?'Write copy-ready caption/title/hashtags, honest, no overclaiming.':'Tulis caption/judul/hashtag siap salin, jujur, tanpa klaim berlebih.'}[n.type];
+ return (en?`Workflow Studio job — ${w.name}\nBrief: ${w.brief||'-'}\nRatio: ${w.ratio||'-'} · Duration: ${w.duration||'-'}\nNode ${idx+1}/${w.nodes.length}: ${t('wfNode_'+n.type)} — ${n.title}\nTask: ${task}\nNode prompt:\n${n.prompt||'-'}`
+  :`Job Workflow Studio — ${w.name}\nBrief: ${w.brief||'-'}\nRasio: ${w.ratio||'-'} · Durasi: ${w.duration||'-'}\nNode ${idx+1}/${w.nodes.length}: ${t('wfNode_'+n.type)} — ${n.title}\nTugas: ${task}\nPrompt node:\n${n.prompt||'-'}`)
+ +(prev?`\n\n${en?'Context from previous nodes (latest versions)':'Konteks node sebelumnya (versi terakhir)'}:\n${prev}`:'')
+ +`\n\n${en?'Reply with the result only, ready to paste back as this node version. Do not publish/send anywhere without Nova approval.':'Balas dengan hasilnya saja, siap ditempel kembali sebagai versi node ini. Jangan publish/kirim ke mana pun tanpa persetujuan Nova.'}`}
+window.wfRun=(wid,nid)=>{const w=S.workflows.find(x=>x.id==wid);if(!w)return false;
+ const n=w.nodes.find(x=>x.id==nid);if(!n)return false;
+ if(!confirmEnqueue([{acc:n.acc,text:wfInstruction(w,n)}],'workflow'))return false;
+ n.status='Berjalan';
+ S.workflowJobs.unshift({id:wfId(),wfId:wid,nodeId:nid,title:w.name+' — '+n.title,
+  acc:n.acc,status:'Berjalan',quota:+n.quota||0,ts:Date.now()});
+ save();views[cur]();return true};
+window.wfRunNext=wid=>{const w=S.workflows.find(x=>x.id==wid);if(!w)return;
+ const n=w.nodes.find(x=>x.status!='Selesai'&&x.status!='Berjalan');
+ if(!n)return alert(t('wfAllDone'));wfRun(wid,n.id)};
+window.wfJobMark=(jid,st)=>{const j=S.workflowJobs.find(x=>x.id==jid);if(!j)return;
+ j.status=st;j.doneTs=Date.now();
+ const w=S.workflows.find(x=>x.id==j.wfId);const n=w&&w.nodes.find(x=>x.id==j.nodeId);
+ if(n)n.status=st;save();views[cur]()};
+window.wfJobDel=jid=>{S.workflowJobs=S.workflowJobs.filter(x=>x.id!=jid);save();views[cur]()};
+window.wfClearJobs=()=>{S.workflowJobs=S.workflowJobs.filter(x=>x.status=='Berjalan');save();views[cur]()};
+window.wfQuotaReset=()=>{if(!confirm(t('wfQuotaResetQ')))return;
+ S.wfQuota.baseTs=Date.now();save();views[cur]()};
+window.wfCaptionToStock=wid=>{const w=S.workflows.find(x=>x.id==wid);if(!w)return;
+ const n=[...w.nodes].reverse().find(x=>x.type=='caption')||w.nodes[w.nodes.length-1];
+ const body=n?wfLatest(n):'';if(!body)return alert(t('fillRequired'));
+ S.stock.unshift({title:w.name+' — caption',body,status:'Siap'});save();alert(t('wfStockSaved'))};
+
 window.addChain=()=>{if(!$('#chn').value.trim())return;S.chains.unshift({name:$('#chn').value,steps:[]});save();views[cur]()};
 window.addStep=i=>{const x=document.querySelector('#cst'+i).value.trim();if(!x)return;
  S.chains[i].steps.push({acc:+document.querySelector('#csa'+i).value,text:x,done:false});save();views[cur]()};

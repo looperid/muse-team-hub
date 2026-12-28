@@ -1,4 +1,4 @@
-// Muse Team Hub Electron v0.6.0 — orisinal Nova-Winova.
+// Muse Team Hub Electron v0.6.1 — orisinal Nova-Winova.
 // Panel akun session partition persisten; probe/antrean/jadwal/keputusan
 // hanya berjalan atas tindakan pengguna di UI (kirim selalu konfirmasi UI).
 // v0.6.0 (tab): akun tampil sebagai TAB di jendela utama (WebContentsView:
@@ -711,7 +711,7 @@ function menu(){const mac=process.platform==='darwin';
    click:()=>{if(activeTabId!=='home')closeTab(activeTabId);}},
   ...(mac?[]:[{type:'separator'},closeWin])]},
  {label:'Help',submenu:[{label:'GitHub',click:()=>shell.openExternal('https://github.com/looperid/muse-team-hub')},
- {label:'Tentang / About v0.6.0',enabled:false}]}]));}
+ {label:'Tentang / About v0.6.1',enabled:false}]}]));}
 // Jendela utama: tab bar (44px) di atas, view aktif di bawahnya.
 // webContents bawaan jendela tidak dipakai (tertutup view).
 function createMain(){
