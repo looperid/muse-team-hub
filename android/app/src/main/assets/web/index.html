@@ -112,7 +112,7 @@ body.sheetOpen{overflow:hidden}.sheetOverlay{position:fixed;inset:0;z-index:80;b
 </header>
 <div id="scrim" onclick="document.body.classList.remove('open')"></div>
 <div class="layout">
- <nav id="drawer"><div class="dhead"><div class="dbrand"><div class="brandmark">🤝</div><div><div class="dtitle">Muse Team</div><div class="dsub">Nova–Winova · v0.6.1</div></div></div><input id="mq" oninput="renderNav()"></div><div id="nav"></div><div class="dfoot">Nova–Winova · v0.6.1</div></nav>
+ <nav id="drawer"><div class="dhead"><div class="dbrand"><div class="brandmark">🤝</div><div><div class="dtitle">Muse Team</div><div class="dsub">Nova–Winova · v0.6.2</div></div></div><input id="mq" oninput="renderNav()"></div><div id="nav"></div><div class="dfoot">Nova–Winova · v0.6.2</div></nav>
  <main id="main"></main>
 </div>
 <footer>Aplikasi ini dibuat oleh Nova Teddy C (087741406981) &amp; Winova (AI agent/assistant)</footer>
@@ -157,6 +157,7 @@ const SKILL_CATALOG=[{name:'satellite-to-decision-webgis',desc:'Citra satelit �
  {name:'robot-generik-shorts',desc:'Seri robot generik tanpa merek, prompt dan pin komentar',descEn:'Unbranded generic robot series, prompts and pinned comments',cat:'content',builtin:true},
  {name:'prompt-video-referensi',desc:'Prompt video yang mengacu gambar referensi agar mirip subjek',descEn:'Video prompts anchored to a reference image for subject likeness',cat:'content',builtin:true},
  {name:'caption-siap-salin',desc:'Caption siap salin ID/EN untuk tiap kanal dan slot tayang',descEn:'Copy-ready ID/EN captions per channel and time slot',cat:'content',builtin:true},
+ {name:'karakter-3d-mcp-aman',desc:'Karakter 3D/reference sheet + MCP lokal aman: pairing sekali pakai, izin inspect/control/capture/file, satu edit satu Undo, audit lisensi aset',descEn:'3D characters/reference sheets + safe local MCP: one-time pairing, inspect/control/capture/file permissions, one edit one Undo, asset licence audit',cat:'agents',builtin:true},
  {name:'studio-workflow-node',desc:'Studio konten workflow node: referensi, storyboard, gambar, video, caption, job dan kuota',descEn:'Node-workflow content studio: reference, storyboard, image, video, caption, jobs and quota',cat:'content',builtin:true},
  {name:'jadwal-konten-mingguan',desc:'Rundown konten mingguan dan review performa kanal',descEn:'Weekly content rundown and channel performance review',cat:'content',builtin:true},
  {name:'video-demo-produk',desc:'Video demo produk: naskah pendek dan lengkap, narasi jelas',descEn:'Product demo video: short and full scripts, clear narration',cat:'content',builtin:true},
@@ -201,9 +202,12 @@ S.presets??=[{name:'Delegasi standar',text:'Tugas: …\nKonteks: …\nHasil yang
 for(const k of['schedules','broadcasts','vpn','notes','stock','files','decisions','chains','ai','keys','reports','pairing','rooms','projects','folders'])S[k]??=[];
 S.supabase??={url:'',keyEnc:''};
 S.workflows??=[];S.workflowJobs??=[];S.wfQuota??={limit:20,baseTs:0};S.wfSel??=0;
-if(!S.skillCatalogV||S.skillCatalogV<4){for(const c of SKILL_CATALOG)
+if(!S.skillCatalogV||S.skillCatalogV<5){for(const c of SKILL_CATALOG)
   if(!S.skills.some(k=>k.name==c.name))S.skills.push({...c,src:'Katalog orisinal Nova–Winova',on:[]});
- S.skillCatalogV=4;window.__catalogMigrated=true}
+ S.skillCatalogV=5;window.__catalogMigrated=true}
+S.mcpLocal??={enabled:false,perms:{inspect:true,control:false,capture:false,file:false},pairHash:'',pairExp:0,paired:null,undo:[],log:[]};
+S.mcpLocal.perms??={inspect:true,control:false,capture:false,file:false};
+S.mcpLocal.undo??=[];S.mcpLocal.log??=[];
 const PKG_FEATS=['skills','broadcast','chains','transfer','stock','keybank','vpn','mcp','analytics','presets','schedules','ai'];
 const builtinPkg=()=>({id:1,builtin:true,name:'Paket Tim Nova–Winova',nameId:'Paket Tim Nova–Winova',
  nameEn:'Nova–Winova Team Package',limit:0,features:[...PKG_FEATS]});
@@ -530,8 +534,15 @@ Object.assign(L.id,{roomsSub:'Ruang bersama tim: lokal di perangkat ini, atau se
 Object.assign(L.id,{workflow:'Workflow Studio',wfSub:'Studio konten workflow node (prinsip Atelier, orisinal kita): Referensi → Storyboard → Gambar → Video → Caption. Tiap node dijalankan ke akun agen lewat antrean terverifikasi setelah konfirmasi Nova; hasil ditempel kembali sebagai versi. Job dan kuota tercatat lokal — kuota di sini catatan kita, bukan kuota server Muse.',
 wfNew:'+ Workflow baru',wfTemplate:'Template',wfName:'Nama workflow',wfBrief:'Brief/konsep',wfRatio:'Rasio',wfDur:'Durasi',wfQuota:'Kuota studio',wfQuotaLimit:'Batas kuota',wfQuotaReset:'Reset kuota',wfQuotaResetQ:'Reset catatan kuota studio? Job lama tetap tersimpan, hitungan mulai dari sekarang.',wfJobs:'Antrean Job',wfNoJobs:'Belum ada job. Tekan Run pada node.',wfRun:'▶ Run',wfRunNext:'▶ Run node berikutnya',wfAddNode:'+ Node',wfNodeTitle:'Judul node',wfPrompt:'Prompt/instruksi node',wfOutput:'Hasil dari panel akun (tempel di sini)',wfSaveVer:'Simpan sbg versi',wfVersion:'Versi',wfNoVer:'Belum ada versi tersimpan.',wfRefImg:'Gambar referensi (Choose File)',wfRefNote:'Catatan referensi: subjek, ciri wajib, yang tidak boleh berubah…',wfToStock:'Kirim caption ke Stok Konten',wfDup:'Duplikat',wfDelQ:'Hapus workflow ini beserta node-nya? Job lama tetap tersimpan.',wfDelNodeQ:'Hapus node ini?',wfMarkDone:'Tandai selesai',wfMarkFail:'Tandai gagal',wfClearDone:'Bersihkan job selesai/gagal',wfQuotaUnit:'kuota',wfAcc:'Akun agen',wfAllDone:'Semua node sudah selesai.',wfStockSaved:'Caption tersimpan di Stok Konten.',wfEmpty:'Belum ada workflow. Buat dari template di atas.',wfNode_referensi:'Referensi',wfNode_storyboard:'Storyboard',wfNode_gambar:'Gambar',wfNode_video:'Video',wfNode_caption:'Caption',wfStDraft:'Draft',wfStRun:'Berjalan',wfStDone:'Selesai',wfStFail:'Gagal',wfStWait:'Menunggu Nova'});
 L.id.info.workflow='Kanvas node Referensi → Storyboard → Gambar → Video → Caption: Run mengirim instruksi node + konteks versi node sebelumnya ke akun agen (konfirmasi Nova dulu), hasil ditempel kembali dan disimpan sebagai versi. Panel job mencatat status dan kuota lokal.';
-Object.assign(L.id,{protoVer:'Muse Team v0.6.1',
-hsub:'Tim produksi Muse · multi-akun tanpa batas · semua fitur terbuka · data lokal · v0.6.1',
+Object.assign(L.id,{mcpLocalTitle:'MCP lokal (pola Humanoit, orisinal kita)',mcpLocalSub:'Pairing sekali pakai + izin berlapis + checkpoint/Undo untuk server MCP lokal milikmu sendiri. Muse Team tidak membundel server MCP/Humanoit/aset karakter — kartu ini registri & kebijakan di perangkat ini; server lokalmu yang menegakkan tool-nya. Kode pairing hanya disimpan hash-nya, jangan kirim lewat chat.',
+mcpEnabled:'MCP lokal aktif',mcpPermInspect:'Inspect (baca papan/keadaan)',mcpPermControl:'Control (edit/kirim papan)',mcpPermCapture:'Capture (tangkapan viewport)',mcpPermFile:'File (akses berkas proyek/simpan/ekspor)',
+mcpPermConfirm:'Izinkan izin ini? Agen terpasang dapat memakainya sampai kamu mencabutnya.',mcpPairMake:'Buat kode pairing (5 menit)',mcpPairCodeOnce:'Kode sekali pakai — tampil sekali ini saja, masukkan ke server MCP lokalmu:',
+mcpPairName:'Nama profil pasangan (mis. editor-karakter)',mcpPairCodePh:'Kode pairing',mcpPairVerify:'Verifikasi & pasangkan',mcpPairedWith:'Terpasang dengan',mcpRevoke:'Cabut pasangan',mcpRevokeQ:'Cabut pasangan MCP ini? Agen itu kehilangan akses sampai pairing baru.',
+mcpPairBad:'Kode salah/kedaluwarsa. Buat kode baru.',mcpPairOk:'Pairing berhasil. Kode lama hangus.',mcpCheckpoint:'Buat checkpoint',mcpUndo:'↩ Undo checkpoint terakhir',mcpUndoQ:'Pulihkan tugas/workflow/room/proyek dari checkpoint terakhir?',
+mcpUndoNone:'Belum ada checkpoint.',mcpUndoDone:'Checkpoint dipulihkan.',mcpLog:'Log pairing/izin/undo',mcpNeedInspect:'MCP lokal aktif tanpa izin inspect — ambil papan ditolak.',mcpNeedControl:'MCP lokal aktif tanpa izin control — kirim papan ditolak. Nyalakan izin control dulu bila memang dikehendaki.',
+mcpCkptAuto:'otomatis sebelum papan ditimpa dari server',mcpCkptManual:'manual'});
+Object.assign(L.id,{protoVer:'Muse Team v0.6.2',
+hsub:'Tim produksi Muse · multi-akun tanpa batas · semua fitur terbuka · data lokal · v0.6.2',
 monSub:'Status nyata dari probe native (login, kuota, avatar) + laporan token semua akun: sisa mingguan gratis, sisa redeem/tambahan, dan tanggal reset bila terbaca. Tanpa bridge native / belum terbaca dinyatakan jujur; % manual hanya cadangan.',
 bcSub:'Satu pesan ke akun terpilih. Dengan bridge native: kirim terverifikasi lewat antrean, selalu dialog konfirmasi Nova dulu. Tanpa native: salin-tempel manual (dinyatakan jujur).',
 chatSub:'Satu window chat bersama: Nova dan semua akun dalam satu timeline. Kirim sekali diterima semua tercentang (@semua bawaan) lewat antrean native aman satu-satu setelah konfirmasi Nova; balasan akun masuk timeline dan di-relay ke akun lain dengan batas ronde; commander mengoordinasikan.',
@@ -583,8 +594,15 @@ Object.assign(L.en,{roomsSub:'Shared team rooms: local on this device, or your o
 Object.assign(L.en,{workflow:'Workflow Studio',wfSub:'Node-workflow content studio (Atelier principles, our original): Reference → Storyboard → Image → Video → Caption. Each node runs to an agent account via the verified queue after Nova confirmation; results are pasted back as versions. Jobs and quota are local records — this quota is our note, not Muse server quota.',
 wfNew:'+ New workflow',wfTemplate:'Template',wfName:'Workflow name',wfBrief:'Brief/concept',wfRatio:'Ratio',wfDur:'Duration',wfQuota:'Studio quota',wfQuotaLimit:'Quota limit',wfQuotaReset:'Reset quota',wfQuotaResetQ:'Reset the studio quota record? Old jobs stay, counting restarts from now.',wfJobs:'Job Queue',wfNoJobs:'No jobs yet. Press Run on a node.',wfRun:'▶ Run',wfRunNext:'▶ Run next node',wfAddNode:'+ Node',wfNodeTitle:'Node title',wfPrompt:'Node prompt/instruction',wfOutput:'Result from the account panel (paste here)',wfSaveVer:'Save as version',wfVersion:'Version',wfNoVer:'No saved version yet.',wfRefImg:'Reference image (Choose File)',wfRefNote:'Reference notes: subject, must-keep traits, what must not change…',wfToStock:'Send caption to Content Stock',wfDup:'Duplicate',wfDelQ:'Delete this workflow and its nodes? Old jobs stay.',wfDelNodeQ:'Delete this node?',wfMarkDone:'Mark done',wfMarkFail:'Mark failed',wfClearDone:'Clear done/failed jobs',wfQuotaUnit:'quota',wfAcc:'Agent account',wfAllDone:'All nodes are done.',wfStockSaved:'Caption saved to Content Stock.',wfEmpty:'No workflow yet. Create one from a template above.',wfNode_referensi:'Reference',wfNode_storyboard:'Storyboard',wfNode_gambar:'Image',wfNode_video:'Video',wfNode_caption:'Caption',wfStDraft:'Draft',wfStRun:'Running',wfStDone:'Done',wfStFail:'Failed',wfStWait:'Waiting for Nova'});
 L.en.info.workflow='Node canvas Reference → Storyboard → Image → Video → Caption: Run sends the node instruction plus previous node versions as context to an agent account (Nova confirms first); results are pasted back and saved as versions. The job panel records status and local quota.';
-Object.assign(L.en,{protoVer:'Muse Team v0.6.1',
-hsub:'Muse production team · unlimited accounts · all features open · local data · v0.6.1',
+Object.assign(L.en,{mcpLocalTitle:'Local MCP (Humanoit pattern, our original)',mcpLocalSub:'One-time pairing + layered permissions + checkpoint/Undo for your own local MCP server. Muse Team bundles no MCP server/Humanoit/character assets — this card is the on-device registry & policy; your local server enforces its tools. Only the pairing code hash is stored; never send the code via chat.',
+mcpEnabled:'Local MCP enabled',mcpPermInspect:'Inspect (read board/state)',mcpPermControl:'Control (edit/push board)',mcpPermCapture:'Capture (viewport capture)',mcpPermFile:'File (project file access/save/export)',
+mcpPermConfirm:'Grant this permission? A paired agent can use it until you revoke it.',mcpPairMake:'Create pairing code (5 minutes)',mcpPairCodeOnce:'One-time code — shown only this once, enter it into your local MCP server:',
+mcpPairName:'Pairing profile name (e.g. character-editor)',mcpPairCodePh:'Pairing code',mcpPairVerify:'Verify & pair',mcpPairedWith:'Paired with',mcpRevoke:'Revoke pairing',mcpRevokeQ:'Revoke this MCP pairing? That agent loses access until a new pairing.',
+mcpPairBad:'Wrong/expired code. Create a new code.',mcpPairOk:'Pairing succeeded. The old code is void.',mcpCheckpoint:'Create checkpoint',mcpUndo:'↩ Undo last checkpoint',mcpUndoQ:'Restore tasks/workflows/rooms/projects from the last checkpoint?',
+mcpUndoNone:'No checkpoint yet.',mcpUndoDone:'Checkpoint restored.',mcpLog:'Pairing/permission/undo log',mcpNeedInspect:'Local MCP is enabled without inspect permission — board fetch refused.',mcpNeedControl:'Local MCP is enabled without control permission — board push refused. Enable control first if intended.',
+mcpCkptAuto:'automatic before board overwritten from server',mcpCkptManual:'manual'});
+Object.assign(L.en,{protoVer:'Muse Team v0.6.2',
+hsub:'Muse production team · unlimited accounts · all features open · local data · v0.6.2',
 monSub:'Real status from the native probe (sign-in, quota, avatar) + token report for all accounts: free weekly left, redeem/extra left, and reset date when readable. Without the native bridge / not yet read is stated honestly; manual % is only a fallback.',
 bcSub:'One message to selected accounts. With the native bridge: verified send via the queue, always after Nova\u2019s confirmation dialog. Without native: manual copy-paste (stated honestly).',
 chatSub:'One shared chat window: Nova and every account on one timeline. Send once and everyone checked receives it (@all by default) via the safe one-at-a-time native queue after Nova\u2019s confirmation; account replies join the timeline and relay to the others within the round cap; the commander coordinates.',
@@ -663,7 +681,7 @@ const accCard=a=>{const p=probeOf(a);const used=(p&&p.used!=null)?p.used:(a.used
  <button class="mini" onclick="window.open('https://muse.ai/#akun-'+${a.id},'akun-'+${a.id})">${t('openPanel')}</button>
  <button class="mini" onclick="go('accounts')">${t('manage')}</button></div>`};
 /* ---------- v0.2.0 native bridge (AndroidTeam / teamNative) ---------- */
-const APP_VER='0.6.1';
+const APP_VER='0.6.2';
 const NAT=()=>window.AndroidTeam||window.teamNative||null;
 let NS={probes:{},downloads:[],decisions:[],queue:[],vpn:{},ip:{},tokenProbe:{}};
 function refreshNative(){const n=NAT();if(!n||!n.getNativeState)return false;
@@ -957,7 +975,7 @@ monitor(){const probes=S.accounts.map(a=>probeOf(a)).filter(Boolean);
  ${probeHtml(a)}
  <br><label class="sub">${t('manualNote')} ${t('pctLabel')} <input type="number" min="0" max="100" value="${a.used||0}" style="width:70px" onchange="setUsed(${a.id},this.value)"></label></div>`}).join('')},
 skills(){M.innerHTML=head('skills',t('skillSub'))+skillTools('skills')+queueHtml('skill-transfer');renderSkillList('skills')},
-mcp(){M.innerHTML=head('mcp',t('mcpSub'))
+mcp(){M.innerHTML=head('mcp',t('mcpSub'))+mcpLocalHtml()
  +`<div class="card"><b>${t('mcpConn')}</b><br>
  <input id="mcpUrl" placeholder="${t('mcpUrlPh')}" size="38" value="${esc(S.settings.mcpUrl||'')}">
  <input id="mcpKey" type="password" placeholder="${t('agentKey')}${S.settings.mcpKeyEnc?' •••':''}"><br>
@@ -1946,7 +1964,51 @@ async function ownServer(urlId,tokId,urlKey,tokKey){
  if(tok)S.settings[tokKey]=await enc(tok);
  save();
  return{url,key:tok||(S.settings[tokKey]?await dec(S.settings[tokKey]):'')}}
-window.mcpSync=async push=>{const{url,key}=await ownServer('#mcpUrl','#mcpKey','mcpUrl','mcpKeyEnc');
+const mcpLogAdd=msg=>{S.mcpLocal.log.unshift({ts:Date.now(),msg});S.mcpLocal.log=S.mcpLocal.log.slice(0,30)};
+const sha256Hex=async txt=>{const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(txt));
+ return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('')};
+const mcpCheckpoint=label=>{const snap=JSON.parse(JSON.stringify({tasks:S.tasks,workflows:S.workflows,rooms:S.rooms,projects:S.projects}));
+ S.mcpLocal.undo.unshift({ts:Date.now(),label:label||t('mcpCkptManual'),snap});
+ S.mcpLocal.undo=S.mcpLocal.undo.slice(0,10);mcpLogAdd('checkpoint: '+(label||t('mcpCkptManual')));save()};
+function mcpLocalHtml(){const m=S.mcpLocal,pm=m.perms;
+ const perm=(k,label)=>`<label><input type="checkbox" ${pm[k]?'checked':''} onchange="mcpPerm('${k}',this.checked)"> ${t(label)}</label><br>`;
+ return `<div class="card"><b>🔌 ${t('mcpLocalTitle')}</b><p class="sub">${t('mcpLocalSub')}</p>
+ <label><input type="checkbox" ${m.enabled?'checked':''} onchange="mcpToggleEnabled(this.checked)"> <b>${t('mcpEnabled')}</b></label><br>
+ ${perm('inspect','mcpPermInspect')}${perm('control','mcpPermControl')}${perm('capture','mcpPermCapture')}${perm('file','mcpPermFile')}
+ ${m.paired?`<p>✅ ${t('mcpPairedWith')}: <b>${esc(m.paired.name)}</b> <span class="sub">${fmtTs(m.paired.ts)}</span>
+ <button class="mini" onclick="mcpRevoke()">${t('mcpRevoke')}</button></p>`
+ :`<button class="act" onclick="mcpPairMake()">${t('mcpPairMake')}</button>
+ ${window._mcpPairCode?`<p>${t('mcpPairCodeOnce')}<br><b style="font-size:1.3em;letter-spacing:.15em">${esc(window._mcpPairCode)}</b></p>`:''}
+ <br><input id="mcpPairName" placeholder="${t('mcpPairName')}" size="30">
+ <input id="mcpPairCode" placeholder="${t('mcpPairCodePh')}" size="14" autocomplete="off">
+ <button class="mini" onclick="mcpPairVerify()">${t('mcpPairVerify')}</button>`}
+ <br><button class="mini" onclick="mcpCheckpoint();views[cur]()">${t('mcpCheckpoint')} (${m.undo.length}/10)</button>
+ <button class="mini" onclick="mcpUndo()" ${m.undo.length?'':'disabled'}>${t('mcpUndo')}</button>
+ ${m.log.length?`<p class="sub"><b>${t('mcpLog')}</b><br>${m.log.slice(0,8).map(x=>esc(fmtTs(x.ts))+' · '+esc(x.msg)).join('<br>')}</p>`:''}
+ </div>`}
+window.mcpToggleEnabled=on=>{S.mcpLocal.enabled=!!on;mcpLogAdd(on?'MCP lokal aktif':'MCP lokal nonaktif');save();views[cur]()};
+window.mcpPerm=(k,on)=>{if(on&&(k=='control'||k=='file')&&!confirm(t('mcpPermConfirm'))){views[cur]();return}
+ S.mcpLocal.perms[k]=!!on;mcpLogAdd('izin '+k+': '+(on?'diberikan':'dicabut'));save();views[cur]()};
+window.mcpPairMake=async()=>{const abc='ABCDEFGHJKMNPQRSTUVWXYZ23456789';const buf=new Uint8Array(8);crypto.getRandomValues(buf);
+ const code=[...buf].map(b=>abc[b%abc.length]).join('');
+ S.mcpLocal.pairHash=await sha256Hex(code);S.mcpLocal.pairExp=Date.now()+5*60000;
+ window._mcpPairCode=code;mcpLogAdd('kode pairing dibuat (5 menit)');save();views[cur]()};
+window.mcpPairVerify=async()=>{const code=($('#mcpPairCode').value||'').trim().toUpperCase();
+ const name=($('#mcpPairName').value||'').trim()||'mcp-lokal';
+ if(!S.mcpLocal.pairHash||Date.now()>S.mcpLocal.pairExp||await sha256Hex(code)!==S.mcpLocal.pairHash)
+  return alert(t('mcpPairBad'));
+ S.mcpLocal.paired={name,ts:Date.now()};S.mcpLocal.pairHash='';S.mcpLocal.pairExp=0;
+ window._mcpPairCode='';mcpLogAdd('pairing: '+name);save();alert(t('mcpPairOk'));views[cur]()};
+window.mcpRevoke=()=>{if(!confirm(t('mcpRevokeQ')))return;
+ mcpLogAdd('pairing dicabut: '+((S.mcpLocal.paired||{}).name||'-'));
+ S.mcpLocal.paired=null;S.mcpLocal.pairHash='';S.mcpLocal.pairExp=0;save();views[cur]()};
+window.mcpUndo=()=>{const u=S.mcpLocal.undo[0];if(!u)return alert(t('mcpUndoNone'));
+ if(!confirm(t('mcpUndoQ')))return;
+ S.tasks=u.snap.tasks;S.workflows=u.snap.workflows;S.rooms=u.snap.rooms;S.projects=u.snap.projects;
+ S.mcpLocal.undo.shift();mcpLogAdd('undo: '+u.label);save();alert(t('mcpUndoDone'));views[cur]()};
+window.mcpSync=async push=>{if(S.mcpLocal.enabled&&!push&&!S.mcpLocal.perms.inspect)return alert(t('mcpNeedInspect'));
+ if(S.mcpLocal.enabled&&push&&!S.mcpLocal.perms.control)return alert(t('mcpNeedControl'));
+ const{url,key}=await ownServer('#mcpUrl','#mcpKey','mcpUrl','mcpKeyEnc');
  if(!url)return alert(t('fillRequired'));
  try{const r=await fetch(url,{method:push?'POST':'GET',
    headers:Object.assign({'Content-Type':'application/json'},
@@ -1955,7 +2017,7 @@ window.mcpSync=async push=>{const{url,key}=await ownServer('#mcpUrl','#mcpKey','
   const txt=await r.text();
   window._mcpMsg=(push?t('mcpPushed'):t('mcpFetched'))+' · HTTP '+r.status+'\n'+txt.slice(0,2000);
   if(!push&&r.ok){try{const j=JSON.parse(txt);const arr=Array.isArray(j)?j:j.tasks;
-   if(Array.isArray(arr)){S.tasks=arr;save()}}catch(e){}}}
+   if(Array.isArray(arr)){mcpCheckpoint(t('mcpCkptAuto'));S.tasks=arr;save()}}catch(e){}}}
  catch(e){window._mcpMsg=t('fetchErr')+e.message}
  views[cur]()};
 window.pairSync=async push=>{const{url,key}=await ownServer('#pairUrl','#pairTok','pairUrl','pairTokEnc');
