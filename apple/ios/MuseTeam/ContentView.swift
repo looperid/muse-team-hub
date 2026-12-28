@@ -3,7 +3,7 @@ import WebKit
 import CryptoKit
 import UserNotifications
 
-// Muse Team Hub iOS v0.6.6 — kerangka orisinal SwiftUI + WKWebView.
+// Muse Team Hub iOS v0.6.7 — kerangka orisinal SwiftUI + WKWebView.
 // Layar utama memuat UI tim penuh dari bundle (web/index.html, sama dengan
 // prototipe web/Android/Windows/macOS). Tombol "buka panel" di UI web
 // memanggil window.open('https://muse.ai/#akun-<id>', 'akun-<id>'):
@@ -14,7 +14,20 @@ import UserNotifications
 // .default()). WKWebView tiap tab dipertahankan hidup selama tabnya ada,
 // jadi pindah tab tidak memuat ulang halaman.
 // Login manual oleh pengguna; tanpa otomasi login/kirim/persetujuan.
-let museTeamVersion = "0.6.6"
+let museTeamVersion = "0.6.7"
+
+/// v0.6.7: domain navigasi tepercaya (muse.ai/meta/facebook/google
+/// + subdomain, termasuk meta.ai/instagram.com/googleapis.com/
+/// gstatic.com untuk hop login) selalu tetap INTERNAL di Muse Team;
+/// hanya domain tak tepercaya yang dibuka di Safari.
+func isTrustedNavURL(_ url: URL?) -> Bool {
+    guard let u = url, u.scheme == "https" || u.scheme == "http",
+          let h = u.host?.lowercased() else { return false }
+    return ["muse.ai", "meta.com", "meta.ai", "facebook.com", "fb.com",
+            "instagram.com", "google.com", "googleusercontent.com",
+            "googleapis.com", "gstatic.com"]
+        .contains { h == $0 || h.hasSuffix("." + $0) }
+}
 
 /// UUID stabil dari accountId agar data store akun yang sama selalu sama
 /// antar peluncuran (cookie/login awet per akun).
@@ -29,7 +42,7 @@ func stableUUID(for accountId: String) -> UUID {
                        bytes[12], bytes[13], bytes[14], bytes[15]))
 }
 
-/// State native iOS v0.6.6 (probe/unduhan/antrean/keputusan) di UserDefaults.
+/// State native iOS v0.6.7 (probe/unduhan/antrean/keputusan) di UserDefaults.
 enum NativeStore {
     static var json: String {
         get { UserDefaults.standard.string(forKey: "nativeState") ??
@@ -468,12 +481,19 @@ struct TeamWebView: UIViewRepresentable {
                      for navigationAction: WKNavigationAction,
                      windowFeatures: WKWindowFeatures) -> WKWebView? {
             guard let url = navigationAction.request.url else { return nil }
-            if url.host == "muse.ai" {
+            if isTrustedNavURL(url) {
+                // Buka panel akun: selalu tab akun internal (akun
+                // ke-13/20/50 sama saja), tidak pernah Safari.
                 let frag = url.fragment ?? ""
                 let id = frag.hasPrefix("akun-") ? frag : "akun-utama"
                 var clean = URLComponents(url: url, resolvingAgainstBaseURL: false)
                 clean?.fragment = nil
-                parent.accountTabs.open(AccountPanel(id: id, url: clean?.url ?? url))
+                clean?.scheme = "https"
+                let host = url.host?.lowercased() ?? ""
+                let dest = (host == "muse.ai" || host.hasSuffix(".muse.ai"))
+                    ? (clean?.url ?? url)
+                    : URL(string: "https://muse.ai")!
+                parent.accountTabs.open(AccountPanel(id: id, url: dest))
             } else if url.scheme == "http" || url.scheme == "https" {
                 UIApplication.shared.open(url)
             }
@@ -482,7 +502,7 @@ struct TeamWebView: UIViewRepresentable {
     }
 }
 
-/// Satu tab akun (v0.6.6 lazy/hibernasi): tab TIDAK dibatasi jumlahnya
+/// Satu tab akun (v0.6.7 lazy/hibernasi): tab TIDAK dibatasi jumlahnya
 /// (akun ke-13/20/50 sama saja), WKWebView hanya dibuat saat tab
 /// diaktifkan dan ditidurkan (dilepas) bila tab hidup melebihi anggaran
 /// memori — tabnya tetap ada di strip (label 💤), klik membangunkan lagi
@@ -628,18 +648,27 @@ struct AccountWebView: UIViewRepresentable {
         private var popups: [WKWebView] = []
         // v0.5.5: panel akun hanya domain Muse/login resmi; domain lain
         // dibuka di Safari, bukan di sesi akun.
-        private func trusted(_ url: URL?) -> Bool {
-            guard let u = url, u.scheme == "https", let h = u.host?.lowercased()
-            else { return false }
-            return ["muse.ai", "meta.com", "facebook.com", "google.com",
-                    "googleusercontent.com"].contains { h == $0 || h.hasSuffix("." + $0) }
-        }
+        private func trusted(_ url: URL?) -> Bool { isTrustedNavURL(url) }
         override func webView(_ webView: WKWebView,
                      decidePolicyFor navigationAction: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             let url = navigationAction.request.url
-            if trusted(url) || url?.scheme == "about" || url?.scheme == "blob" ||
-               url?.scheme == "data" {
+            if navigationAction.shouldPerformDownload {
+                decisionHandler(.download)
+            } else if navigationAction.targetFrame?.isMainFrame == false {
+                // Subframe (embed/iframe chat) tidak dilempar ke Safari.
+                decisionHandler(.allow)
+            } else if trusted(url) {
+                if url?.scheme == "http", let u = url,
+                   var c = URLComponents(url: u, resolvingAgainstBaseURL: false) {
+                    c.scheme = "https"
+                    decisionHandler(.cancel)
+                    if let dest = c.url { webView.load(URLRequest(url: dest)) }
+                } else {
+                    decisionHandler(.allow)
+                }
+            } else if url?.scheme == "about" || url?.scheme == "blob" ||
+                      url?.scheme == "data" {
                 decisionHandler(.allow)
             } else {
                 decisionHandler(.cancel)
@@ -652,7 +681,7 @@ struct AccountWebView: UIViewRepresentable {
         // Popup OAuth: WKWebView anak dari configuration yang diberikan
         // sistem berbagi data store/cookie akun; tanpa ini window.open
         // login hilang diam-diam (return nil).
-        override func webView(_ webView: WKWebView,
+        func webView(_ webView: WKWebView,
                      createWebViewWith configuration: WKWebViewConfiguration,
                               for navigationAction: WKNavigationAction,
                               windowFeatures: WKWindowFeatures) -> WKWebView? {
@@ -672,7 +701,7 @@ struct AccountWebView: UIViewRepresentable {
             popups.append(popup)
             return popup
         }
-        override func webViewDidClose(_ webView: WKWebView) {
+        func webViewDidClose(_ webView: WKWebView) {
             webView.removeFromSuperview()
             popups.removeAll { $0 === webView }
         }

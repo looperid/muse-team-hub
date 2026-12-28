@@ -112,7 +112,7 @@ body.sheetOpen{overflow:hidden}.sheetOverlay{position:fixed;inset:0;z-index:80;b
 </header>
 <div id="scrim" onclick="document.body.classList.remove('open')"></div>
 <div class="layout">
- <nav id="drawer"><div class="dhead"><div class="dbrand"><div class="brandmark">🤝</div><div><div class="dtitle">Muse Team</div><div class="dsub">Nova–Winova · v0.6.6</div></div></div><input id="mq" oninput="renderNav()"></div><div id="nav"></div><div class="dfoot">Nova–Winova · v0.6.6</div></nav>
+ <nav id="drawer"><div class="dhead"><div class="dbrand"><div class="brandmark">🤝</div><div><div class="dtitle">Muse Team</div><div class="dsub">Nova–Winova · v0.6.7</div></div></div><input id="mq" oninput="renderNav()"></div><div id="nav"></div><div class="dfoot">Nova–Winova · v0.6.7</div></nav>
  <main id="main"></main>
 </div>
 <footer>Aplikasi ini dibuat oleh Nova Teddy C (087741406981) &amp; Winova (AI agent/assistant)</footer>
@@ -541,8 +541,8 @@ mcpPairName:'Nama profil pasangan (mis. editor-karakter)',mcpPairCodePh:'Kode pa
 mcpPairBad:'Kode salah/kedaluwarsa. Buat kode baru.',mcpPairOk:'Pairing berhasil. Kode lama hangus.',mcpCheckpoint:'Buat checkpoint',mcpUndo:'↩ Undo checkpoint terakhir',mcpUndoQ:'Pulihkan tugas/workflow/room/proyek dari checkpoint terakhir?',
 mcpUndoNone:'Belum ada checkpoint.',mcpUndoDone:'Checkpoint dipulihkan.',mcpLog:'Log pairing/izin/undo',mcpNeedInspect:'MCP lokal aktif tanpa izin inspect — ambil papan ditolak.',mcpNeedControl:'MCP lokal aktif tanpa izin control — kirim papan ditolak. Nyalakan izin control dulu bila memang dikehendaki.',
 mcpCkptAuto:'otomatis sebelum papan ditimpa dari server',mcpCkptManual:'manual'});
-Object.assign(L.id,{protoVer:'Muse Team v0.6.6',
-hsub:'Tim produksi Muse · multi-akun tanpa batas · semua fitur terbuka · data lokal · v0.6.6',
+Object.assign(L.id,{protoVer:'Muse Team v0.6.7',
+hsub:'Tim produksi Muse · multi-akun tanpa batas · semua fitur terbuka · data lokal · v0.6.7',
 monSub:'Status nyata dari probe native (login, kuota, avatar) + laporan token semua akun: sisa mingguan gratis, sisa redeem/tambahan, dan tanggal reset bila terbaca. Tanpa bridge native / belum terbaca dinyatakan jujur; % manual hanya cadangan.',
 bcSub:'Satu pesan ke akun terpilih. Dengan bridge native: kirim terverifikasi lewat antrean, selalu dialog konfirmasi Nova dulu. Tanpa native: salin-tempel manual (dinyatakan jujur).',
 chatSub:'Satu window chat bersama: Nova dan semua akun dalam satu timeline. Kirim sekali diterima semua tercentang (@semua bawaan) lewat antrean native aman satu-satu setelah konfirmasi Nova; balasan akun masuk timeline dan di-relay ke akun lain dengan batas ronde; commander mengoordinasikan.',
@@ -601,8 +601,8 @@ mcpPairName:'Pairing profile name (e.g. character-editor)',mcpPairCodePh:'Pairin
 mcpPairBad:'Wrong/expired code. Create a new code.',mcpPairOk:'Pairing succeeded. The old code is void.',mcpCheckpoint:'Create checkpoint',mcpUndo:'↩ Undo last checkpoint',mcpUndoQ:'Restore tasks/workflows/rooms/projects from the last checkpoint?',
 mcpUndoNone:'No checkpoint yet.',mcpUndoDone:'Checkpoint restored.',mcpLog:'Pairing/permission/undo log',mcpNeedInspect:'Local MCP is enabled without inspect permission — board fetch refused.',mcpNeedControl:'Local MCP is enabled without control permission — board push refused. Enable control first if intended.',
 mcpCkptAuto:'automatic before board overwritten from server',mcpCkptManual:'manual'});
-Object.assign(L.en,{protoVer:'Muse Team v0.6.6',
-hsub:'Muse production team · unlimited accounts · all features open · local data · v0.6.6',
+Object.assign(L.en,{protoVer:'Muse Team v0.6.7',
+hsub:'Muse production team · unlimited accounts · all features open · local data · v0.6.7',
 monSub:'Real status from the native probe (sign-in, quota, avatar) + token report for all accounts: free weekly left, redeem/extra left, and reset date when readable. Without the native bridge / not yet read is stated honestly; manual % is only a fallback.',
 bcSub:'One message to selected accounts. With the native bridge: verified send via the queue, always after Nova\u2019s confirmation dialog. Without native: manual copy-paste (stated honestly).',
 chatSub:'One shared chat window: Nova and every account on one timeline. Send once and everyone checked receives it (@all by default) via the safe one-at-a-time native queue after Nova\u2019s confirmation; account replies join the timeline and relay to the others within the round cap; the commander coordinates.',
@@ -681,7 +681,7 @@ const accCard=a=>{const p=probeOf(a);const used=(p&&p.used!=null)?p.used:(a.used
  <button class="mini" onclick="window.open('https://muse.ai/#akun-'+${a.id},'akun-'+${a.id})">${t('openPanel')}</button>
  <button class="mini" onclick="go('accounts')">${t('manage')}</button></div>`};
 /* ---------- v0.2.0 native bridge (AndroidTeam / teamNative) ---------- */
-const APP_VER='0.6.6';
+const APP_VER='0.6.7';
 const NAT=()=>window.AndroidTeam||window.teamNative||null;
 let NS={probes:{},downloads:[],decisions:[],queue:[],vpn:{},ip:{},tokenProbe:{}};
 function refreshNative(){const n=NAT();if(!n||!n.getNativeState)return false;

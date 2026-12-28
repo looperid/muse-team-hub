@@ -32,6 +32,7 @@ import android.webkit.JavascriptInterface
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
@@ -92,8 +93,33 @@ class MainActivity : ComponentActivity() {
         wv = WebView(this)
         wv.settings.javaScriptEnabled = true
         wv.settings.domStorageEnabled = true
+        // v0.6.7: window.open panel akun ditangkap native (onCreateWindow)
+        // walau override JS belum terpasang, agar tidak terlempar keluar.
+        wv.settings.setSupportMultipleWindows(true)
+        wv.settings.javaScriptCanOpenWindowsAutomatically = true
         wv.addJavascriptInterface(Bridge(), "AndroidTeam")
         wv.webChromeClient = object : WebChromeClient() {
+            // window.open dari UI utama: URL ditangkap WebView sementara,
+            // lalu diarahkan internal (panel akun) atau browser luar
+            // hanya bila domainnya tidak tepercaya.
+            override fun onCreateWindow(view: WebView?, isDialog: Boolean,
+                                        isUserGesture: Boolean,
+                                        resultMsg: android.os.Message?): Boolean {
+                val transport = resultMsg?.obj as? WebView.WebViewTransport
+                    ?: return false
+                val capture = WebView(this@MainActivity)
+                capture.webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(
+                        v: WebView?, request: WebResourceRequest?): Boolean {
+                        val uri = request?.url
+                        if (uri != null) routeHomeUrl(uri, null)
+                        return true
+                    }
+                }
+                transport.webView = capture
+                resultMsg.sendToTarget()
+                return true
+            }
             override fun onShowFileChooser(view: WebView?,
                                            callback: ValueCallback<Array<Uri>>?,
                                            params: FileChooserParams?): Boolean {
@@ -116,13 +142,24 @@ class MainActivity : ComponentActivity() {
             }
         }
         wv.webViewClient = object : WebViewClient() {
+            // Navigasi UI utama: domain tepercaya membuka panel akun
+            // internal; hanya domain tak tepercaya ke browser luar.
+            override fun shouldOverrideUrlLoading(
+                view: WebView?, request: WebResourceRequest?): Boolean {
+                val uri = request?.url ?: return false
+                if (request?.isForMainFrame != true) return false
+                return routeHomeUrl(uri, null)
+            }
             override fun onPageFinished(view: WebView?, url: String?) {
                 // Tombol "buka panel" UI web memanggil window.open(muse.ai):
                 // arahkan ke AccountActivity slot proses terpisah.
                 view?.evaluateJavascript(
-                    "window.open=function(u,n){if(u&&u.indexOf('muse.ai')>=0)" +
-                    "{var f=(u.split('#')[1]||'');AndroidTeam.openAccount(n&&n!='_blank'?n:(f.indexOf('akun-')==0?f:'akun-utama'));return null;}" +
-                    "return null;};", null)
+                    "window.open=function(u,n){try{var h=new URL(u,location.href).hostname;" +
+                    "var ok=['muse.ai','meta.com','meta.ai','facebook.com','fb.com','instagram.com','google.com','googleusercontent.com','googleapis.com','gstatic.com']" +
+                    ".some(function(d){return h===d||h.slice(-(d.length+1))==='.'+d;});" +
+                    "if(ok){var f=(u.split('#')[1]||'');" +
+                    "AndroidTeam.openAccount(n&&n!='_blank'?n:(f.indexOf('akun-')==0?f:'akun-utama'));return null;}" +
+                    "}catch(e){}return null;};", null)
                 emitNativeEvent("state")
             }
         }
@@ -205,6 +242,36 @@ class MainActivity : ComponentActivity() {
             PackageManager.PERMISSION_GRANTED) {
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
+    }
+
+    // v0.6.7: rute URL dari UI utama. Domain tepercaya (muse.ai/meta/
+    // facebook/google + subdomain) SELALU panel akun internal Muse
+    // Team; hanya domain tak tepercaya yang dibuka di browser luar.
+    // Mengembalikan true bila navigasi WebView utama dicegat.
+    fun routeHomeUrl(uri: Uri, frameName: String?): Boolean {
+        val scheme = uri.scheme?.lowercase()
+        if (scheme == "file" || scheme == "data" || scheme == "about" ||
+            scheme == "blob") return false
+        val host = uri.host?.lowercase() ?: return true
+        val trusted = listOf("muse.ai", "meta.com", "meta.ai",
+            "facebook.com", "fb.com", "instagram.com", "google.com",
+            "googleusercontent.com", "googleapis.com", "gstatic.com")
+            .any { host == it || host.endsWith("." + it) }
+        if ((scheme == "https" || scheme == "http") && trusted) {
+            val frag = uri.fragment ?: ""
+            val id = when {
+                !frameName.isNullOrBlank() && frameName != "_blank" -> frameName
+                frag.startsWith("akun-") -> frag
+                else -> "akun-utama"
+            }
+            openAccount(id)
+            return true
+        }
+        if (scheme == "https" || scheme == "http") {
+            try { startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+            catch (e: Exception) { /* tidak ada browser: abaikan */ }
+        }
+        return true
     }
 
     fun openAccount(rawAccountId: String, extras: Bundle? = null): Boolean {

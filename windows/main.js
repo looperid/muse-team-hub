@@ -1,4 +1,13 @@
-// Muse Team Hub Electron v0.6.5 — orisinal Nova-Winova.
+// Muse Team Hub Electron v0.6.7 — orisinal Nova-Winova.
+// v0.6.7: panel akun (ke-13+) tidak lagi terlempar ke browser luar.
+// Navigasi/window.open domain tepercaya (muse.ai, meta.com, meta.ai,
+// facebook.com, fb.com, instagram.com, google.com,
+// googleusercontent.com, googleapis.com, gstatic.com + subdomain)
+// tetap INTERNAL: dari Beranda membuka tab akun, dari tab akun
+// muse.ai dimuat di tab akun yang sama dan login OAuth
+// (meta/facebook/google) di popup internal sesi akun yang sama.
+// Hanya domain tak tepercaya yang dibuka di browser luar. Izin
+// perangkat (media/notifikasi) tetap daftar sempit OK_ORIGIN.
 // v0.6.5: akun >12 sampai 20+ (tab tanpa batas jumlah): pool 12 yang
 // menutup tab dihapus, diganti tab LAZY/hibernasi — tab tetap ada di
 // strip, hanya maks LIVE_BUDGET view renderer hidup sekaligus (aktif +
@@ -187,6 +196,19 @@ function saveState(){try{fs.writeFileSync(stateFile(),JSON.stringify(ST))}catch(
 function chromeUA(){const c=process.versions.chrome||'131.0.0.0';const os=process.platform==='darwin'?'Macintosh; Intel Mac OS X 10_15_7':'Windows NT 10.0; Win64; x64';
  return 'Mozilla/5.0 ('+os+') AppleWebKit/537.36 (KHTML, like Gecko) Chrome/'+c+' Safari/537.36';}
 const OK_ORIGIN=/^https:\/\/([^/]+\.)?(muse\.ai|meta\.com|facebook\.com|google\.com|googleusercontent\.com)(\/|$)/;
+// v0.6.7: domain navigasi tepercaya lebih luas dari OK_ORIGIN (izin
+// perangkat tetap sempit). Alur login Muse bisa melewati meta.ai,
+// instagram.com (Accounts Center), googleapis.com, dan gstatic.com;
+// sebelumnya hop itu dilempar ke browser luar sehingga akun baru
+// (ke-13+) tampak tidak bisa dimasukkan/diaktifkan di Muse Team.
+const NAV_DOMAINS=['muse.ai','meta.com','meta.ai','facebook.com','fb.com','instagram.com','google.com','googleusercontent.com','googleapis.com','gstatic.com'];
+function navHost(url){try{return new URL(url).hostname.toLowerCase();}catch(e){return '';}}
+function isTrustedNav(url){let u;try{u=new URL(url);}catch(e){return false;}
+ if(u.protocol!=='https:'&&u.protocol!=='http:')return false;
+ const h=u.hostname.toLowerCase();
+ return NAV_DOMAINS.some(d=>h===d||h.endsWith('.'+d));}
+function httpsUrl(url){try{const u=new URL(url);u.protocol='https:';return u.href;}catch(e){return url;}}
+function isMuseHost(url){const h=navHost(url);return h==='muse.ai'||h.endsWith('.muse.ai');}
 function configureSession(ses,accountId){
  ses.setUserAgent(chromeUA());
  ses.setPermissionRequestHandler((wc,permission,cb)=>{const url=wc.getURL();
@@ -625,27 +647,47 @@ function openPopup(id,url){const ses=session.fromPartition('persist:'+id);config
   if(e&&e.view&&!isGone(e.view)){const wc=e.view.webContents;
    if(/login|sign-?in|auth/i.test(wc.getURL()))wc.reload();}});
  p.loadURL(url).catch(e=>recovery.fail(e,url));return p;}
-function guardNav(target){const check=(e,url)=>{if(url.startsWith('about:')||url.startsWith('blob:')||url.startsWith('data:'))return;
-  if(!OK_ORIGIN.test(url)){e.preventDefault();if(/^https?:\/\//.test(url))shell.openExternal(url);}};
+function guardNav(target){const check=(e,url)=>{if(/^(about:|blob:|data:)/i.test(url))return;
+  if(isTrustedNav(url)){ // tetap internal; http tepercaya dinaikkan https
+   if(/^http:/i.test(url)){e.preventDefault();
+    wcOf(target).loadURL(httpsUrl(url)).catch(()=>{});}
+   return;}
+  e.preventDefault();if(/^https?:\/\//i.test(url))shell.openExternal(url);};
  wcOf(target).on('will-navigate',check);wcOf(target).on('will-redirect',check);}
 function attachOpen(target,accountId){if(accountId)guardNav(target);
  else{ // Beranda: UI utama tidak boleh dinavigasi ke halaman akun/situs
-  // lain; tautan akun membuka tab akun, tautan lain ke browser luar.
+  // lain; tautan tepercaya membuka tab akun internal, tautan tak
+  // tepercaya ke browser luar.
   const homeCheck=(e,url)=>{if(/^(file:|data:|about:|blob:)/i.test(url))return;
    e.preventDefault();
    const frag=url.split('#')[1]||'';
-   if(/^https:\/\/muse\.ai(\/|$)/.test(url))
-    openAccount(frag.startsWith('akun-')?frag:'akun-utama',url.split('#')[0]);
-   else if(/^https?:\/\//.test(url))shell.openExternal(url);};
+   if(isTrustedNav(url))
+    openAccount(frag.startsWith('akun-')?frag:'akun-utama',
+     isMuseHost(url)?httpsUrl(url.split('#')[0]):'https://muse.ai');
+   else if(/^https?:\/\//i.test(url))shell.openExternal(url);};
   wcOf(target).on('will-navigate',homeCheck);
   wcOf(target).on('will-redirect',homeCheck);}
  wcOf(target).setWindowOpenHandler(({url,frameName})=>{
- if(accountId&&(frameName==='mt-beranda'||/^https:\/\/muse\.ai\/#mt-beranda/.test(url))){
+ if(accountId&&(frameName==='mt-beranda'||/^https:\/\/([^/]+\.)?muse\.ai\/#mt-beranda/.test(url))){
   if(mainWin&&!mainWin.isDestroyed()){activateTab('home');mainWin.show();mainWin.focus();}}
- else if(/^https:\/\/muse\.ai(\/|$)/.test(url)&&!accountId){const frag=url.split('#')[1]||'';
-  openAccount(frameName&&frameName!=='_blank'?frameName:(frag.startsWith('akun-')?frag:'akun-utama'),url.split('#')[0]);}
- else if(accountId&&OK_ORIGIN.test(url))openPopup(accountId,url);
- else if(/^https?:\/\//.test(url))shell.openExternal(url);
+ else if(isTrustedNav(url)&&!accountId){const frag=url.split('#')[1]||'';
+  // Buka panel akun dari Beranda: SELALU tab akun internal Muse Team
+  // (akun ke-13/20/50 sama saja), tidak pernah browser luar.
+  openAccount(frameName&&frameName!=='_blank'?frameName:(frag.startsWith('akun-')?frag:'akun-utama'),
+   isMuseHost(url)?httpsUrl(url.split('#')[0]):'https://muse.ai');}
+ else if(accountId&&isMuseHost(url)){
+  // window.open muse.ai dari tab akun dimuat di tab akun yang sama
+  // (sesi partition sama), bukan window/browser baru.
+  const dest=httpsUrl(url);
+  if(accountTabs.has(accountId)){activateTab(accountId);
+   const e=accountTabs.get(accountId);
+   if(e&&e.view&&!isGone(e.view)&&e.view.webContents.getURL()!==dest){
+    e.url=dest;
+    e.view.webContents.loadURL(dest).catch(err=>{
+     if(e.recovery)e.recovery.fail(err,dest);});}}
+  else wcOf(target).loadURL(dest).catch(()=>{});}
+ else if(accountId&&isTrustedNav(url))openPopup(accountId,httpsUrl(url));
+ else if(/^https?:\/\//i.test(url))shell.openExternal(url);
  return{action:'deny'};});}
 const SEND_JS=text=>`(()=>{const el=document.querySelector('[contenteditable="true"],textarea');if(!el)return 'no-composer';
  el.focus();document.execCommand('insertText',false,${JSON.stringify(text)});
@@ -824,7 +866,7 @@ function menu(){const mac=process.platform==='darwin';
    click:()=>{if(activeTabId!=='home')closeTab(activeTabId);}},
   ...(mac?[]:[{type:'separator'},closeWin])]},
  {label:'Help',submenu:[{label:'GitHub',click:()=>shell.openExternal('https://github.com/looperid/muse-team-hub')},
- {label:'Tentang / About v0.6.5',enabled:false}]}]));}
+ {label:'Tentang / About v0.6.7',enabled:false}]}]));}
 // Jendela utama: tab bar (44px) di atas, view aktif di bawahnya.
 // webContents bawaan jendela tidak dipakai (tertutup view).
 function createMain(){

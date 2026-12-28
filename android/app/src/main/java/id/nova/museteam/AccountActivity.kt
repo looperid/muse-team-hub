@@ -107,6 +107,20 @@ open class AccountActivity : ComponentActivity() {
         val h = host?.lowercase() ?: return false
         return sessionDomains.any { h == it || h.endsWith("." + it) }
     }
+
+    // v0.6.7: domain NAVIGASI tepercaya lebih luas dari sessionDomains
+    // (bridge/cookie tetap sempit). Alur login Muse bisa melewati
+    // meta.ai, instagram.com (Accounts Center), googleapis.com, dan
+    // gstatic.com; sebelumnya hop itu dilempar ke browser luar
+    // sehingga akun baru (ke-13+) tampak tidak bisa dimasukkan.
+    private val navDomains = listOf(
+        "muse.ai", "meta.com", "meta.ai", "facebook.com", "fb.com",
+        "instagram.com", "google.com", "googleusercontent.com",
+        "googleapis.com", "gstatic.com")
+    private fun isTrustedNavHost(host: String?): Boolean {
+        val h = host?.lowercase() ?: return false
+        return navDomains.any { h == it || h.endsWith("." + it) }
+    }
     @Volatile private var lastMainUrl: String? = null
     private fun currentPageTrusted(): Boolean = try {
         val u = lastMainUrl
@@ -665,9 +679,19 @@ document.addEventListener('click',function(e){
         override fun shouldOverrideUrlLoading(view: WebView?,
                                               request: WebResourceRequest?): Boolean {
             val uri = request?.url ?: return false
-            if ((uri.scheme == "https" && isTrustedHost(uri.host)) ||
-                uri.scheme == "about" || uri.scheme == "blob" ||
+            // Subframe (embed/iframe chat) tidak pernah dilempar keluar.
+            if (request?.isForMainFrame != true) return false
+            if (uri.scheme == "about" || uri.scheme == "blob" ||
                 uri.scheme == "data") return false
+            if ((uri.scheme == "https" || uri.scheme == "http") &&
+                isTrustedNavHost(uri.host)) {
+                // Tetap internal di panel akun; http dinaikkan ke https.
+                if (uri.scheme == "http") {
+                    view?.loadUrl(uri.buildUpon().scheme("https").build().toString())
+                    return true
+                }
+                return false
+            }
             return try { startActivity(Intent(Intent.ACTION_VIEW, uri)); true }
             catch (e: Exception) { true }
         }

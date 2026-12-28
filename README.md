@@ -106,6 +106,15 @@ Indonesian–English, full-height side menu.*
   kandidat DOM/resource-timing) -> canvas gambar; tekan-lama
   menyelesaikan elemen media asli di titik sentuh. Validasi magic
   bytes diperluas per keluarga tipe.
+  v0.6.7: buka panel akun (ke-13+) tidak lagi terlempar ke browser
+  luar di semua platform. Navigasi/window.open domain tepercaya
+  (muse.ai, meta.com, meta.ai, facebook.com, fb.com, instagram.com,
+  google.com, googleusercontent.com, googleapis.com, gstatic.com +
+  subdomain) tetap internal: dari Beranda membuka tab/panel akun,
+  dari panel akun muse.ai dimuat di panel yang sama dan login OAuth
+  meta/facebook/google di popup internal sesi akun yang sama.
+  Subframe/embed tidak dilempar keluar; hanya domain tak tepercaya
+  yang dibuka di browser luar. Izin perangkat/bridge tetap sempit.
 - `windows/` — Electron, session partition per akun. Installer:
   Actions `windows.yml`.
 - `apple/macos/` — Electron macOS, dmg unsigned (Gatekeeper:
