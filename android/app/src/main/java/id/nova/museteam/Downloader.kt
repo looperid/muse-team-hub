@@ -1,5 +1,5 @@
 package id.nova.museteam
-// Unduhan akun v0.6.0: blob/data tidak bisa diberikan ke DownloadManager
+// Unduhan akun v0.6.3: blob/data tidak bisa diberikan ke DownloadManager
 // (melempar IllegalArgument -> "Download failed"), dan URL CDN bertanda
 // tangan sering butuh cookie host-nya sendiri + Referer, bukan hanya
 // cookie muse.ai. Berkas disimpan streaming ke MediaStore Downloads
@@ -49,6 +49,7 @@ object Downloader {
         "image/webp" -> "webp"; "image/gif" -> "gif"
         "application/pdf" -> "pdf"; "application/json" -> "json"
         "application/zip" -> "zip"; "text/plain" -> "txt"
+        "text/markdown" -> "md"; "text/csv" -> "csv"
         else -> null
     }
 
@@ -62,6 +63,7 @@ object Downloader {
             "webp" -> "image/webp"; "gif" -> "image/gif"
             "pdf" -> "application/pdf"; "json" -> "application/json"
             "zip" -> "application/zip"; "txt" -> "text/plain"
+            "md" -> "text/markdown"; "csv" -> "text/csv"
             else -> null
         }
         val fb = fallback?.substringBefore(';')?.trim()?.lowercase()
@@ -87,6 +89,7 @@ object Downloader {
             head[0] == 0xFF.toByte() && head[1] == 0xD8.toByte() -> "image/jpeg"
             ascii(0, 4) == "RIFF" && ascii(8, 4) == "WEBP" -> "image/webp"
             ascii(0, 4) == "RIFF" && ascii(8, 4) == "WAVE" -> "audio/wav"
+            ascii(0, 6).startsWith("GIF8") -> "image/gif"
             ascii(0, 3) == "ID3" ||
                 (head[0] == 0xFF.toByte() &&
                     (head[1].toInt() and 0xE0) == 0xE0) -> "audio/mpeg"
@@ -107,7 +110,7 @@ object Downloader {
 
     /** Simpan stream ke Downloads publik; validasi sebelum sukses. */
     fun saveStream(ctx: Context, input: InputStream, rawName: String,
-                   mime: String?): Result {
+                   mime: String?, expectedSize: Long = -1): Result {
         val tmp = File(ctx.cacheDir,
             "unduh-" + System.nanoTime() + ".part")
         var size = 0L
@@ -131,6 +134,11 @@ object Downloader {
             tmp.delete()
             return Result(false, rawName, size, "koneksi terputus: ${e.message}")
         }
+        if (expectedSize > 0 && size != expectedSize) {
+            tmp.delete()
+            return Result(false, rawName, size,
+                "unduhan terputus ($size/$expectedSize byte) — coba lagi")
+        }
         if (size == 0L) {
             tmp.delete()
             return Result(false, rawName, 0, "berkas kosong dari server")
@@ -141,6 +149,13 @@ object Downloader {
             declared?.startsWith("audio/") == true ||
             rawName.substringAfterLast('.', "").lowercase() in
                 listOf("mp4", "webm", "mov", "mkv", "mp3", "m4a", "wav")
+        if (sniffed == null && looksLikeErrorPage(head.copyOf(headLen)) &&
+            declared != "text/html" && declared != "application/xhtml+xml") {
+            tmp.delete()
+            return Result(false, rawName, size,
+                "server mengembalikan halaman error, bukan berkas " +
+                    "(sesi/URL kedaluwarsa) — muat ulang chat lalu unduh lagi")
+        }
         if (wantsMedia && sniffed == null) {
             tmp.delete()
             return Result(false, rawName, size,
@@ -184,9 +199,11 @@ object Downloader {
                 MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
                 ?: return false
             val ok = try {
+                var copied = -1L
                 ctx.contentResolver.openOutputStream(uri)?.use { out ->
-                    tmp.inputStream().use { it.copyTo(out) }
-                } != null
+                    tmp.inputStream().use { copied = it.copyTo(out) }
+                }
+                copied == tmp.length()
             } catch (_: Exception) { false }
             if (!ok) {
                 try { ctx.contentResolver.delete(uri, null, null) }
@@ -194,8 +211,7 @@ object Downloader {
                 return false
             }
             values.clear(); values.put(MediaStore.Downloads.IS_PENDING, 0)
-            ctx.contentResolver.update(uri, values, null, null)
-            return true
+            return ctx.contentResolver.update(uri, values, null, null) > 0
         }
         // Android 9 ke bawah: folder unduhan khusus aplikasi (tanpa izin
         // penyimpanan luas); berkas tetap valid dan bisa dibagikan.
@@ -212,7 +228,8 @@ object Downloader {
 
     /** Unduh http(s) dengan cookie host tujuan + Referer muse.ai. */
     fun downloadHttp(ctx: Context, url: String, userAgent: String?,
-                     rawName: String, mime: String?): Result {
+                     rawName: String, mime: String?,
+                     referer: String? = null): Result {
         var current = url
         repeat(6) {
             var conn: HttpURLConnection? = null
@@ -223,7 +240,8 @@ object Downloader {
                 conn.readTimeout = 120_000
                 conn.setRequestProperty("User-Agent",
                     userAgent?.ifBlank { null } ?: "Mozilla/5.0")
-                conn.setRequestProperty("Referer", "https://muse.ai/")
+                conn.setRequestProperty("Referer",
+                    referer?.takeIf { it.startsWith("https://") } ?: "https://muse.ai/")
                 conn.setRequestProperty("Accept", "*/*")
                 // Cookie hanya dikirim ke host pemiliknya (CookieManager
                 // menyaring per URL), termasuk host CDN bertanda tangan.
@@ -256,7 +274,8 @@ object Downloader {
                     if (type.isNullOrBlank() ||
                         type == "application/octet-stream") mime else type
                 conn.inputStream.use { input ->
-                    return saveStream(ctx, input, name, effectiveMime)
+                    return saveStream(ctx, input, name, effectiveMime,
+                        conn.contentLengthLong)
                 }
             } catch (e: Exception) {
                 conn?.disconnect()

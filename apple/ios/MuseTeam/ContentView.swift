@@ -3,7 +3,7 @@ import WebKit
 import CryptoKit
 import UserNotifications
 
-// Muse Team Hub iOS v0.6.2 — kerangka orisinal SwiftUI + WKWebView.
+// Muse Team Hub iOS v0.6.3 — kerangka orisinal SwiftUI + WKWebView.
 // Layar utama memuat UI tim penuh dari bundle (web/index.html, sama dengan
 // prototipe web/Android/Windows/macOS). Tombol "buka panel" di UI web
 // memanggil window.open('https://muse.ai/#akun-<id>', 'akun-<id>'):
@@ -14,7 +14,7 @@ import UserNotifications
 // .default()). WKWebView tiap tab dipertahankan hidup selama tabnya ada,
 // jadi pindah tab tidak memuat ulang halaman.
 // Login manual oleh pengguna; tanpa otomasi login/kirim/persetujuan.
-let museTeamVersion = "0.6.2"
+let museTeamVersion = "0.6.3"
 
 /// UUID stabil dari accountId agar data store akun yang sama selalu sama
 /// antar peluncuran (cookie/login awet per akun).
@@ -29,7 +29,7 @@ func stableUUID(for accountId: String) -> UUID {
                        bytes[12], bytes[13], bytes[14], bytes[15]))
 }
 
-/// State native iOS v0.6.2 (probe/unduhan/antrean/keputusan) di UserDefaults.
+/// State native iOS v0.6.3 (probe/unduhan/antrean/keputusan) di UserDefaults.
 enum NativeStore {
     static var json: String {
         get { UserDefaults.standard.string(forKey: "nativeState") ??

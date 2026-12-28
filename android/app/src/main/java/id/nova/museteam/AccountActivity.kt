@@ -16,6 +16,7 @@ import android.os.Message
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.view.ContextMenu
 import android.view.Gravity
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceResponse
@@ -268,6 +269,7 @@ open class AccountActivity : ComponentActivity() {
             setAcceptCookie(true)
             setAcceptThirdPartyCookies(view, true)
         }
+        registerForContextMenu(view)
         view.addJavascriptInterface(AccountBridge(), "AndroidAccount")
         view.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
             // v0.6.0: blob:/data: hanya hidup di konteks halaman, jadi
@@ -277,30 +279,16 @@ open class AccountActivity : ComponentActivity() {
             // dan divalidasi magic bytes sebelum dinyatakan berhasil.
             val name = Downloader.nameFromDisposition(contentDisposition)
                 ?: URLUtil.guessFileName(url, contentDisposition, mimeType)
-            when {
-                url.startsWith("blob:") || url.startsWith("data:") ->
-                    startBlobDownload(view, url, name, mimeType)
-                url.startsWith("https://") || url.startsWith("http://") -> {
-                    Toast.makeText(this, "Mengunduh $name…",
-                        Toast.LENGTH_SHORT).show()
-                    Thread {
-                        val r = Downloader.downloadHttp(
-                            this, url, userAgent, name, mimeType)
-                        runOnUiThread { reportDownload(r) }
-                    }.start()
-                }
-                else -> Toast.makeText(this,
-                    "Unduhan gagal: skema tautan tidak didukung / " +
-                        "Download failed: unsupported link scheme",
-                    Toast.LENGTH_LONG).show()
-            }
+            handleDownloadRequest(view, url, name, mimeType)
         }
     }
 
 
     private data class BlobDownload(val file: File, val out: FileOutputStream,
-                                    val name: String, val mime: String?)
-    private val blobDownloads = mutableMapOf<String, BlobDownload>()
+                                    val name: String, val mime: String?,
+                                    val expected: Long, var received: Long = 0,
+                                    var failed: String? = null)
+    private val blobDownloads = java.util.Collections.synchronizedMap(mutableMapOf<String, BlobDownload>())
 
     private fun reportDownload(r: Downloader.Result) {
         if (r.ok) {
@@ -320,26 +308,81 @@ open class AccountActivity : ComponentActivity() {
                                   mimeType: String?) {
         val id = "dl-" + System.nanoTime()
         Toast.makeText(this, "Mengunduh $name…", Toast.LENGTH_SHORT).show()
+        // Streaming reader: video besar tidak dimuat utuh ke RAM renderer
+        // (arrayBuffer lama bisa membunuh panel). Fallback arrayBuffer
+        // hanya bila ReadableStream tidak tersedia.
         val js = "(async()=>{try{" +
-            "const r=await fetch(" + JSONObject.quote(url) + ");" +
+            "const r=await fetch(" + JSONObject.quote(url) + ",{credentials:'include'});" +
             "if(!r.ok)throw new Error('HTTP '+r.status);" +
-            "const buf=new Uint8Array(await r.arrayBuffer());" +
             "const mime=(r.headers.get('content-type')||" +
                 JSONObject.quote(mimeType ?: "") + ").split(';')[0];" +
+            "const total=Number(r.headers.get('content-length')||0);" +
             "AndroidAccount.downloadBegin(" + JSONObject.quote(id) + "," +
-                JSONObject.quote(name) + ",mime,buf.length);" +
-            "const CH=196608;" +
-            "for(let i=0;i<buf.length;i+=CH){" +
-            "const part=buf.subarray(i,Math.min(buf.length,i+CH));" +
-            "let bin='';for(let j=0;j<part.length;j+=32768)" +
+                JSONObject.quote(name) + ",mime,total);" +
+            "const send=part=>{let bin='';for(let j=0;j<part.length;j+=32768)" +
             "bin+=String.fromCharCode.apply(null,part.subarray(j,j+32768));" +
-            "AndroidAccount.downloadChunk(" + JSONObject.quote(id) +
-                ",btoa(bin));}" +
-            "AndroidAccount.downloadFinish(" + JSONObject.quote(id) +
-                ",true,'');" +
+            "AndroidAccount.downloadChunk(" + JSONObject.quote(id) + ",btoa(bin));};" +
+            "if(r.body&&r.body.getReader){const rd=r.body.getReader();" +
+            "for(;;){const x=await rd.read();if(x.done)break;if(x.value)send(x.value);}}" +
+            "else send(new Uint8Array(await r.arrayBuffer()));" +
+            "AndroidAccount.downloadFinish(" + JSONObject.quote(id) + ",true,'');" +
             "}catch(e){AndroidAccount.downloadFinish(" +
                 JSONObject.quote(id) + ",false,String(e&&e.message||e));}})()"
         safeEvaluate(view, js)
+    }
+
+    private fun handleDownloadRequest(view: WebView, url: String,
+                                      rawName: String, mime: String?) {
+        val name = Downloader.sanitizeName(rawName.ifBlank {
+            URLUtil.guessFileName(url, null, mime) }, mime)
+        when {
+            url.startsWith("blob:") || url.startsWith("data:") ->
+                startBlobDownload(view, url, name, mime)
+            url.startsWith("https://") || url.startsWith("http://") -> {
+                Toast.makeText(this, "Mengunduh $name…", Toast.LENGTH_SHORT).show()
+                val ua = view.settings.userAgentString
+                val referer = view.url
+                Thread {
+                    val r = Downloader.downloadHttp(this, url, ua, name, mime, referer)
+                    runOnUiThread { reportDownload(r) }
+                }.start()
+            }
+            else -> Toast.makeText(this,
+                "Unduhan gagal: skema tautan tidak didukung / Download failed",
+                Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** Tangkap klik unduh SPA yang tidak selalu memicu DownloadListener
+     *  WebView (anchor download/blob dibuat programatis oleh muse.ai). */
+    private fun installDownloadInterceptor(view: WebView) {
+        val js = "(function(){if(window.__mtDownloadHook)return;window.__mtDownloadHook=1;" +
+            "document.addEventListener('click',function(e){try{" +
+            "var a=e.target&&e.target.closest?e.target.closest('a[href]'):null;if(!a)return;" +
+            "var u=a.href||'';var dl=a.hasAttribute('download');" +
+            "var file=/\\.(mp4|webm|mov|mkv|mp3|m4a|wav|ogg|png|jpe?g|webp|gif|pdf|zip|json|txt|md|csv|docx?|xlsx?|pptx?)(\\?|#|$)/i.test(u);" +
+            "if(!(dl||u.indexOf('blob:')===0||u.indexOf('data:')===0||file))return;" +
+            "e.preventDefault();e.stopPropagation();" +
+            "AndroidAccount.requestDownload(u,a.getAttribute('download')||'',a.type||'');" +
+            "}catch(_){}},true);})()"
+        safeEvaluate(view, js)
+    }
+
+    override fun onCreateContextMenu(menu: ContextMenu, v: View,
+                                     info: ContextMenu.ContextMenuInfo?) {
+        super.onCreateContextMenu(menu, v, info)
+        val wv = v as? WebView ?: return
+        val hit = wv.hitTestResult
+        val extra = hit.extra ?: return
+        if (hit.type in listOf(WebView.HitTestResult.IMAGE_TYPE,
+                WebView.HitTestResult.IMAGE_ANCHOR_TYPE,
+                WebView.HitTestResult.SRC_ANCHOR_TYPE,
+                WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE)) {
+            menu.setHeaderTitle("Unduh / Download")
+            menu.add(0, 9101, 0, "Simpan ke Download").setOnMenuItemClickListener {
+                handleDownloadRequest(wv, extra, "", null); true
+            }
+        }
     }
 
     private fun webViewClient(isMain: Boolean): WebViewClient = object : WebViewClient() {
@@ -365,6 +408,8 @@ open class AccountActivity : ComponentActivity() {
         override fun onPageFinished(view: WebView?, url: String?) {
             if (isMain) { lastMainUrl = url; progressBar.visibility = View.GONE; statusText.text = "muse.ai" }
             flushCookies()
+            if (view != null && isTrustedHost(try { Uri.parse(url ?: "").host } catch (_: Exception) { null }))
+                installDownloadInterceptor(view)
             if (isMain && view != null && (url?.contains("muse.ai") == true)) {
                 mainLoaded = true
                 // SPA butuh waktu render; probe + proses antrean sesudahnya.
@@ -913,6 +958,15 @@ open class AccountActivity : ComponentActivity() {
         }
 
         @JavascriptInterface
+        fun requestDownload(url: String, name: String, mime: String) {
+            if (!currentPageTrusted()) return
+            runOnUiThread {
+                val view = tabs.getOrNull(activeTab)?.webView ?: mainWebView
+                if (view != null) handleDownloadRequest(
+                    view, url, name, mime.ifBlank { null })
+            }
+        }
+        @JavascriptInterface
         fun downloadBegin(id: String, name: String, mime: String, size: Long) {
             if (!currentPageTrusted()) return
             // Sinkron di thread bridge: potongan pertama bisa tiba
@@ -920,7 +974,7 @@ open class AccountActivity : ComponentActivity() {
             try {
                 val f = File(cacheDir, "$id.part")
                 blobDownloads[id] = BlobDownload(
-                    f, FileOutputStream(f), name, mime.ifBlank { null })
+                    f, FileOutputStream(f), name, mime.ifBlank { null }, size)
             } catch (e: Exception) {
                 runOnUiThread { Toast.makeText(this@AccountActivity,
                     "Unduhan gagal: ${e.message}", Toast.LENGTH_LONG).show() }
@@ -931,9 +985,12 @@ open class AccountActivity : ComponentActivity() {
             if (!currentPageTrusted()) return
             // Tulis sinkron di thread bridge agar urutan potongan terjaga.
             try {
-                blobDownloads[id]?.out?.write(
-                    Base64.decode(base64, Base64.DEFAULT))
+                val dl = blobDownloads[id]
+                val bytes = Base64.decode(base64, Base64.DEFAULT)
+                dl?.out?.write(bytes)
+                if (dl != null) dl.received += bytes.size
             } catch (e: Exception) {
+                blobDownloads[id]?.failed = e.message ?: "potongan unduhan rusak"
                 CrashLog.record(this@AccountActivity, "panel-$accountId",
                     "downloadChunk", e)
             }
@@ -943,11 +1000,15 @@ open class AccountActivity : ComponentActivity() {
             if (!currentPageTrusted()) return
             val dl = blobDownloads.remove(id)
             try { dl?.out?.close() } catch (_: Exception) {}
-            if (!ok || dl == null) {
+            val incomplete = dl != null && dl.expected > 0 &&
+                dl.received != dl.expected
+            if (!ok || dl == null || dl.failed != null || incomplete) {
                 dl?.file?.delete()
                 runOnUiThread { reportDownload(Downloader.Result(false,
                     dl?.name ?: "unduhan", 0,
-                    detail.ifBlank { "blob tidak terbaca di halaman" })) }
+                    detail.ifBlank { dl?.failed ?: if (incomplete)
+                        "unduhan terputus (${dl?.received}/${dl?.expected} byte)"
+                        else "blob tidak terbaca di halaman" })) }
                 return
             }
             Thread {

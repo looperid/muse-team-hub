@@ -77,7 +77,7 @@ Indonesian–English, full-height side menu.*
   ditempel kembali sebagai versi. Panel job mencatat status dan kuota
   lokal (catatan studio, bukan kuota server Muse); caption bisa
   dikirim ke Stok Konten. Berlaku sama Android/Windows/macOS/iOS/web.
-  v0.6.2: MCP lokal pola Humanoit (orisinal, tanpa membundel
+  v0.6.3: MCP lokal pola Humanoit (orisinal, tanpa membundel
   Humanoit/asetnya): kartu MCP Hub dengan pairing sekali pakai
   5 menit (hanya hash SHA-256 disimpan), izin inspect/control/
   capture/file terpisah (bawaan hanya inspect), cabut pasangan,
