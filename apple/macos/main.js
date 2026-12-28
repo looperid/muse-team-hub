@@ -413,7 +413,7 @@ function menu(){const mac=process.platform==='darwin';
  Menu.setApplicationMenu(Menu.buildFromTemplate([...(mac?[{role:'appMenu'}]:[]),
  {label:'File',submenu:[mac?{role:'close'}:{role:'quit'}]},{role:'editMenu'},{role:'viewMenu'},{role:'windowMenu'},
  {label:'Help',submenu:[{label:'GitHub',click:()=>shell.openExternal('https://github.com/looperid/muse-team-hub')},
- {label:'Tentang / About v0.5.7',enabled:false}]}]));}
+ {label:'Tentang / About v0.5.8',enabled:false}]}]));}
 function createMain(){mainWin=new BrowserWindow({width:1200,height:850,title:'Muse Team Hub',
  webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
  attachOpen(mainWin);mainWin.loadFile(path.join(__dirname,'web','index.html'));}
