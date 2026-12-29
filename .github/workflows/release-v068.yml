@@ -13,12 +13,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}
-      - name: Apply ZIP over same paths (no wrapper)
+      - name: Apply ZIP over same paths if present (no wrapper)
         run: |
-          unzip -l muse-team-v068-files.zip | head -n 100
-          unzip -o muse-team-v068-files.zip
-          rm muse-team-v068-files.zip
-          echo '--- version checks ---'
+          if [ -f muse-team-v068-files.zip ]; then
+            unzip -l muse-team-v068-files.zip | head -n 100
+            unzip -o muse-team-v068-files.zip
+            rm muse-team-v068-files.zip
+          else
+            echo 'ZIP already applied'
+          fi
           grep -R -n -E 'versionCode[^0-9]{0,4}45([^0-9]|$)' android web windows apple README.md 2>/dev/null | head -n 20
           grep -R -n '0.6.8' android web windows apple README.md 2>/dev/null | head -n 20
       - id: commit
@@ -27,29 +30,42 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -A
           git status --short
-          git commit -m 'Release v0.6.8 (versionCode 45)' || echo 'no changes'
-          git push
+          if git diff --cached --quiet; then echo 'no changes'; else git commit -m 'Release v0.6.8 (versionCode 45)'; git push; fi
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
   android:
     needs: apply
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with: {ref: '${{ needs.apply.outputs.sha }}'}
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: '17'}
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew assembleRelease --stacktrace
-        working-directory: android
+        with: {gradle-version: '8.9'}
+      - name: Restore fixed keystore (same signature every build)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > android/app/museteam.keystore
+            echo 'keystore restored'
+          else
+            echo 'no secret keystore, debug key will be used'
+          fi
+      - run: gradle -p android assembleDebug --stacktrace
       - run: |
           mkdir -p out
-          find android/app/build/outputs -name '*.apk' -exec cp {} out/ \;
+          APK=$(find android/app/build/outputs -name '*.apk' | head -n1)
+          echo "APK=$APK"
+          cp "$APK" out/MuseTeamHub-v0.6.8.apk
           ls -lh out
       - uses: actions/upload-artifact@v4
         with: {name: rel-android, path: out/*}
   windows:
     needs: apply
     runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with: {ref: '${{ needs.apply.outputs.sha }}'}
@@ -68,28 +84,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: {name: rel-windows, path: out/*}
   macos:
+    # Native mac runner failed (macos-14 unsupported; electron-builder hangs on macos-latest) -> cross-build on ubuntu
     needs: apply
-    runs-on: macos-14
-    steps:
-      - uses: actions/checkout@v4
-        with: {ref: '${{ needs.apply.outputs.sha }}'}
-      - uses: actions/setup-node@v4
-        with: {node-version: '20'}
-      - run: npm install
-        working-directory: windows
-      - run: npx electron-builder --mac --publish never
-        working-directory: windows
-        env: {CSC_IDENTITY_AUTO_DISCOVERY: 'false'}
-      - run: |
-          mkdir -p out
-          find windows/dist -maxdepth 2 \( -name '*.dmg' -o -name '*.zip' \) -exec cp {} out/ \;
-          ls -lh out
-      - uses: actions/upload-artifact@v4
-        with: {name: rel-macos, path: out/*}
-  macos_cross:
-    needs: [apply, macos]
-    if: always() && needs.macos.result == 'failure'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with: {ref: '${{ needs.apply.outputs.sha }}'}
@@ -108,7 +106,8 @@ jobs:
         with: {name: rel-macos, path: out/*}
   ios:
     needs: apply
-    runs-on: macos-14
+    runs-on: macos-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with: {ref: '${{ needs.apply.outputs.sha }}'}
@@ -125,8 +124,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: {name: rel-ios, path: out/*}
   publish:
-    needs: [apply, android, windows, macos, ios, macos_cross]
-    if: always() && needs.android.result == 'success' && needs.windows.result == 'success' && needs.ios.result == 'success' && (needs.macos.result == 'success' || needs.macos_cross.result == 'success')
+    needs: [apply, android, windows, macos, ios]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -143,7 +141,7 @@ jobs:
 
           - Android APK (versionCode 45) — prioritas
           - Windows installer
-          - macOS (native runner, atau cross-build bila runner mac gagal)
+          - macOS app zip (cross-build; runner mac gagal)
           - iOS unsigned IPA (sideload)
 
           Lihat README untuk cara instalasi tiap platform.
