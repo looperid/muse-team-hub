@@ -1,0 +1,58 @@
+name: iOS IPA v0.6.8
+on:
+  push:
+    paths: ['.github/workflows/ios-ipa-v068.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - name: Build unsigned IPA (swiftc)
+        run: |
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          mkdir -p Payload/MuseTeamHub.app out
+          xcrun swiftc -sdk "$SDK" -target arm64-apple-ios16.0 -O apple/ios/MuseTeam/*.swift -o Payload/MuseTeamHub.app/MuseTeamHub
+          cp -R apple/ios/MuseTeam/web Payload/MuseTeamHub.app/ 2>/dev/null || true
+          cp apple/ios/MuseTeam/AppIcon-1024.png Payload/MuseTeamHub.app/ 2>/dev/null || true
+          cat > Payload/MuseTeamHub.app/Info.plist <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>CFBundleExecutable</key><string>MuseTeamHub</string>
+          <key>CFBundleIdentifier</key><string>com.looperid.museteamhub</string>
+          <key>CFBundleName</key><string>Muse Team Hub</string>
+          <key>CFBundleDisplayName</key><string>Muse Team Hub</string>
+          <key>CFBundlePackageType</key><string>APPL</string>
+          <key>CFBundleShortVersionString</key><string>0.6.8</string>
+          <key>CFBundleVersion</key><string>45</string>
+          <key>MinimumOSVersion</key><string>16.0</string>
+          <key>UILaunchStoryboardName</key><string></string>
+          <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>
+          </dict></plist>
+          PLIST
+          zip -qry out/MuseTeamHub-iOS-unsigned.ipa Payload
+          ls -lh out
+      - uses: actions/upload-artifact@v4
+        with: {name: rel-ios, path: out/*}
+      - name: Upload IPA to release v0.6.8
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view v0.6.8 >/dev/null 2>&1; then
+            gh release upload v0.6.8 out/* --clobber
+          else
+            gh release create v0.6.8 out/* --title 'Muse Team Hub v0.6.8' --notes 'Muse Team Hub v0.6.8 (versionCode 45). Android APK prioritas, Windows, macOS, iOS unsigned IPA.'
+          fi
+      - name: Remove one-off workflow
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git pull --rebase || true
+          git rm -f .github/workflows/ios-ipa-v068.yml || true
+          git commit -m 'Remove one-off iOS IPA v0.6.8 workflow' || echo 'nothing'
+          git push || true
