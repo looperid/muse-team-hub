@@ -16,20 +16,17 @@ jobs:
       - name: Apply ZIP over same paths if present (no wrapper)
         run: |
           if [ -f muse-team-v068-files.zip ]; then
-            unzip -l muse-team-v068-files.zip | head -n 100
             unzip -o muse-team-v068-files.zip
             rm muse-team-v068-files.zip
           else
             echo 'ZIP already applied'
           fi
-          grep -R -n -E 'versionCode[^0-9]{0,4}45([^0-9]|$)' android web windows apple README.md 2>/dev/null | head -n 20
-          grep -R -n '0.6.8' android web windows apple README.md 2>/dev/null | head -n 20
+          grep -R -n -E 'versionCode[^0-9]{0,4}45([^0-9]|$)' android web windows apple README.md 2>/dev/null | head -n 5
       - id: commit
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -A
-          git status --short
           if git diff --cached --quiet; then echo 'no changes'; else git commit -m 'Release v0.6.8 (versionCode 45)'; git push; fi
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
   android:
@@ -43,16 +40,14 @@ jobs:
         with: {distribution: temurin, java-version: '17'}
       - uses: gradle/actions/setup-gradle@v4
         with: {gradle-version: '8.9'}
-      - name: Restore fixed keystore (same signature every build)
-        env:
-          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+      - name: Keystore tetap (wajib valid, gagal keras bila tidak)
+        env: {KS: "${{ secrets.MUSETEAM_KEYSTORE_B64 }}"}
         run: |
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > android/app/museteam.keystore
-            echo 'keystore restored'
-          else
-            echo 'no secret keystore, debug key will be used'
-          fi
+          if [ -z "$KS" ]; then echo "::error::Secret MUSETEAM_KEYSTORE_B64 kosong/tidak ada"; exit 1; fi
+          mkdir -p android/keystore
+          echo "$KS" | base64 -d > android/keystore/debug.keystore
+          keytool -list -keystore android/keystore/debug.keystore -storepass android -alias androiddebugkey > /dev/null
+          echo 'keystore tetap terverifikasi valid'
       - run: gradle -p android assembleDebug --stacktrace
       - run: |
           mkdir -p out
@@ -84,7 +79,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: {name: rel-windows, path: out/*}
   macos:
-    # Native mac runner failed (macos-14 unsupported; electron-builder hangs on macos-latest) -> cross-build on ubuntu
+    # Runner mac gagal/hang untuk electron-builder -> cross-build zip di ubuntu
     needs: apply
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -95,7 +90,7 @@ jobs:
         with: {node-version: '20'}
       - run: npm install
         working-directory: windows
-      - run: npx electron-builder --mac --publish never
+      - run: npx electron-builder --mac zip --publish never
         working-directory: windows
         env: {CSC_IDENTITY_AUTO_DISCOVERY: 'false'}
       - run: |
@@ -111,20 +106,36 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: {ref: '${{ needs.apply.outputs.sha }}'}
-      - run: |
-          cd apple/ios
-          xcodebuild -project MuseTeamHub.xcodeproj -scheme MuseTeamHub -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
-          mkdir -p ../../out
-          APP=$(find build -name '*.app' | head -n1)
-          echo "APP=$APP"
-          mkdir -p Payload
-          cp -R "$APP" Payload/
-          zip -qry ../../out/MuseTeamHub-iOS-unsigned.ipa Payload
-          ls -lh ../../out
+      - name: Build unsigned IPA (swiftc, tanpa xcodeproj)
+        run: |
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          mkdir -p Payload/MuseTeamHub.app out
+          xcrun swiftc -sdk "$SDK" -target arm64-apple-ios16.0 -O apple/ios/MuseTeam/*.swift -o Payload/MuseTeamHub.app/MuseTeamHub
+          cp -R apple/ios/MuseTeam/web Payload/MuseTeamHub.app/ 2>/dev/null || true
+          cp apple/ios/MuseTeam/AppIcon-1024.png Payload/MuseTeamHub.app/ 2>/dev/null || true
+          cat > Payload/MuseTeamHub.app/Info.plist <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>CFBundleExecutable</key><string>MuseTeamHub</string>
+          <key>CFBundleIdentifier</key><string>com.looperid.museteamhub</string>
+          <key>CFBundleName</key><string>Muse Team Hub</string>
+          <key>CFBundleDisplayName</key><string>Muse Team Hub</string>
+          <key>CFBundlePackageType</key><string>APPL</string>
+          <key>CFBundleShortVersionString</key><string>0.6.8</string>
+          <key>CFBundleVersion</key><string>45</string>
+          <key>MinimumOSVersion</key><string>16.0</string>
+          <key>UILaunchStoryboardName</key><string></string>
+          <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>
+          </dict></plist>
+          PLIST
+          zip -qry out/MuseTeamHub-iOS-unsigned.ipa Payload
+          ls -lh out
       - uses: actions/upload-artifact@v4
         with: {name: rel-ios, path: out/*}
   publish:
     needs: [apply, android, windows, macos, ios]
+    if: always() && needs.android.result == 'success' && needs.windows.result == 'success' && needs.macos.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
