@@ -1,4 +1,6 @@
-// Muse Team Hub Electron v0.6.7 — orisinal Nova-Winova.
+// Muse Team Hub Electron v0.6.8 — orisinal Nova-Winova.
+// v0.6.8: radar/hub/bulk, room notify/skenario/quote, changelog/tour,
+// diagnostik teredaksi, cek update GitHub berchecksum. Auto-approve ditolak.
 // v0.6.7: panel akun (ke-13+) tidak lagi terlempar ke browser luar.
 // Navigasi/window.open domain tepercaya (muse.ai, meta.com, meta.ai,
 // facebook.com, fb.com, instagram.com, google.com,
@@ -24,7 +26,7 @@
 // Session partition persist:akun-<id> tidak berubah, sesi login tetap.
 // Popup login OAuth tetap window terpisah (kebutuhan alur OAuth).
 const {app,BrowserWindow,WebContentsView,Menu,session,shell,dialog,ipcMain,Notification}=require('electron');
-const path=require('path'),fs=require('fs'),https=require('https');
+const path=require('path'),fs=require('fs'),https=require('https'),crypto=require('crypto');
 const accountTabs=new Map(); // id -> {view|null,title,lastUsed,url,recovery}
 const LIVE_BUDGET=4; // maks view renderer hidup; jumlah TAB tidak dibatasi
 const orphanViews=new Set(); // view akun tertutup: tetap disembunyikan
@@ -793,6 +795,62 @@ async function restoreSessions(sessions){
  }
  return{restored};}
 
+
+// v0.6.8: cek update berchecksum + diagnostik lokal + notifikasi room.
+// Unduh update hanya dari rilis resmi repo kita, hash SHA-256 wajib
+// cocok sebelum berkas dinyatakan tersimpan; tidak pasang otomatis.
+function diagnosticsText(){
+ let log='';try{log=fs.readFileSync(path.join(app.getPath('userData'),
+  'renderer-log.txt'),'utf8').slice(-12000)}catch(e){}
+ return JSON.stringify({crash:ST.crash||null})+'\n'+log;}
+function downloadUpdate(url,name,sha256){
+ return new Promise(resolve=>{
+  const expected=String(sha256||'').toLowerCase();
+  let first;try{first=new URL(String(url||''))}catch(e){
+   return resolve({ok:false,detail:'URL tidak valid'})}
+  if(first.protocol!=='https:'||first.hostname!=='github.com'||
+     !first.pathname.startsWith('/looperid/muse-team-hub/releases/download/'))
+   return resolve({ok:false,detail:'URL bukan aset rilis resmi looperid/muse-team-hub'});
+  if(!/^[a-f0-9]{64}$/.test(expected))
+   return resolve({ok:false,detail:'checksum SHA-256 tidak valid'});
+  const safe=path.basename(String(name||'muse-team-update')).replace(/[^\w.\- ]/g,'_');
+  const dest=path.join(app.getPath('downloads'),safe);
+  const part=dest+'.part';
+  const allowed=new Set(['github.com','objects.githubusercontent.com',
+   'release-assets.githubusercontent.com']);
+  const get=(u,left)=>{
+   let parsed;try{parsed=new URL(u)}catch(e){
+    return resolve({ok:false,detail:'URL pengalihan tidak valid'})}
+   if(parsed.protocol!=='https:'||!allowed.has(parsed.hostname))
+    return resolve({ok:false,detail:'pengalihan ke host tak diizinkan: '+parsed.hostname});
+   https.get(parsed,{headers:{'User-Agent':'MuseTeam/'+app.getVersion()}},res=>{
+    if(res.statusCode>=301&&res.statusCode<=308&&res.headers.location){
+     res.resume();
+     if(left<=0)return resolve({ok:false,detail:'terlalu banyak pengalihan'});
+     return get(new URL(res.headers.location,parsed).href,left-1);}
+    if(res.statusCode<200||res.statusCode>=300){res.resume();
+     return resolve({ok:false,detail:'HTTP '+res.statusCode});}
+    const hash=crypto.createHash('sha256');
+    const out=fs.createWriteStream(part);
+    res.on('data',c=>hash.update(c));
+    res.pipe(out);
+    out.on('finish',()=>out.close(()=>{
+     const got=hash.digest('hex');
+     if(got!==expected){try{fs.unlinkSync(part)}catch(e){}
+      return resolve({ok:false,detail:'checksum tidak cocok',sha256:got});}
+     try{fs.renameSync(part,dest)}catch(e){
+      try{fs.copyFileSync(part,dest);fs.unlinkSync(part)}catch(e2){
+       return resolve({ok:false,detail:String(e2.message||e2)})}}
+     ST.downloads.unshift({name:safe,accountId:'',ts:Date.now(),
+      size:fs.statSync(dest).size,state:'update-verified'});saveState();
+     resolve({ok:true,path:dest,sha256:got});}));
+    out.on('error',e=>{try{fs.unlinkSync(part)}catch(_){}
+     resolve({ok:false,detail:String(e.message||e)})});
+   }).on('error',e=>resolve({ok:false,detail:String(e.message||e)}));
+  };
+  get(first.href,6);
+ });}
+
 function ipc(){const h=(ch,fn)=>ipcMain.on('team:'+ch,(e,...a)=>{e.returnValue=fn(...a);});
  h('state',()=>JSON.stringify(ST));
  h('tabsState',()=>JSON.stringify(tabsList()));
@@ -803,6 +861,9 @@ function ipc(){const h=(ch,fn)=>ipcMain.on('team:'+ch,(e,...a)=>{e.returnValue=f
  h('probeTokens',j=>{let ids=[];try{ids=JSON.parse(j)}catch(e){} probeTokens(ids);return 'ok';});
  h('wakeAll',j=>{let ids=[];try{ids=JSON.parse(j)}catch(e){}
   wakeAll(ids);return 'ok';});
+ h('notify',(title,body)=>{notify(String(title||'Muse Team').slice(0,120),String(body||'').slice(0,300));return 'ok';});
+ h('diagnostics',()=>diagnosticsText());
+ ipcMain.handle('team:downloadUpdate',(_e,url,name,sha)=>downloadUpdate(url,name,sha));
  h('enqueue',(a,t,k)=>{const item={id:'q'+Date.now(),accountId:a,text:t,kind:k||'broadcast',status:'antre',ts:Date.now()};
   ST.queue.unshift(item);saveState();processQueue(item);return item.id;});
  h('schedule',(id,epochMs,a,t)=>{ST.schedules[id]={epochMs,accountId:a,text:t};saveState();armSchedule(id);return 'ok';});
@@ -866,7 +927,7 @@ function menu(){const mac=process.platform==='darwin';
    click:()=>{if(activeTabId!=='home')closeTab(activeTabId);}},
   ...(mac?[]:[{type:'separator'},closeWin])]},
  {label:'Help',submenu:[{label:'GitHub',click:()=>shell.openExternal('https://github.com/looperid/muse-team-hub')},
- {label:'Tentang / About v0.6.7',enabled:false}]}]));}
+ {label:'Tentang / About v0.6.8',enabled:false}]}]));}
 // Jendela utama: tab bar (44px) di atas, view aktif di bawahnya.
 // webContents bawaan jendela tidak dipakai (tertutup view).
 function createMain(){

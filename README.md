@@ -115,6 +115,20 @@ Indonesian–English, full-height side menu.*
   meta/facebook/google di popup internal sesi akun yang sama.
   Subframe/embed tidak dilempar keluar; hanya domain tak tepercaya
   yang dibuka di browser luar. Izin perangkat/bridge tetap sempit.
+  v0.6.8: adaptasi orisinal Muse Deck 0.5.3 — radar status agen
+  (merah perlu keputusan, biru bekerja, hijau selesai belum dilihat,
+  oranye senyap lama, abu tidur, teal siaga) + chip/lonceng Perlu
+  keputusan; Account Hub pin-di-atas/filter/urutan/folder beragregat
+  radar yang bisa dilipat; bulk sleep/wake hanya akun yang terlihat
+  (termasuk per folder); notifikasi room mute/nada/unread; tombol
+  skenario Brainstorm/Review/Rencana/Putuskan/Serah terima (hanya
+  mengisi kotak pesan) + balas-mengutip; papan changelog + tour per
+  topik; diagnostik teredaksi (tanpa nama akun/email/kunci/kata
+  sandi/cookie/token/IP/isi pesan); cek pembaruan GitHub resmi
+  looperid/muse-team-hub dengan verifikasi checksum SHA-256 aset
+  sebelum dinyatakan tersimpan (pasang tetap manual, bisa melewati
+  versi). Auto-approve Muse Deck DITOLAK: tidak ada persetujuan
+  otomatis, semua kirim/keputusan/unduh hanya atas klik Nova.
 - `windows/` — Electron, session partition per akun. Installer:
   Actions `windows.yml`.
 - `apple/macos/` — Electron macOS, dmg unsigned (Gatekeeper:

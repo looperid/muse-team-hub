@@ -60,6 +60,18 @@ dialog::backdrop{background:rgba(0,0,0,.55)}pre{white-space:pre-wrap}
 .chatwin{padding:0;overflow:hidden}.chathead{padding:12px 14px;border-bottom:1px solid var(--line);background:var(--soft)}
 .chatparts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.chatpart{display:inline-flex;align-items:center;gap:5px;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:3px 10px 3px 4px;font-size:12px;font-weight:700}
 .chatpart .ava{width:24px;height:24px;font-size:12px;margin:0}.chatpart.off{opacity:.55}.dot{width:8px;height:8px;border-radius:50%;background:#22c55e}.dot.off{background:#94a3b8}
+.radarDot{display:inline-block;width:11px;height:11px;border-radius:50%;margin:0 5px 0 2px;vertical-align:middle;box-shadow:0 0 0 2px color-mix(in srgb,var(--card) 75%,transparent)}
+.radarBadge{color:#fff;display:inline-block;margin-top:3px;line-height:1.35}.radarLegend{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0;font-size:12px;color:var(--mut)}
+.radarLegend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px}
+.radarBell{background:#fee2e2!important;color:#991b1b!important;border-color:#fca5a5!important;font-weight:800}
+body:not(.light) .radarBell{background:#450a0a!important;color:#fecaca!important;border-color:#991b1b!important}
+.folderHead{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.folderCard>.grid{margin-top:12px}
+.quoteBox{border-left:4px solid var(--acc);background:var(--soft);border-radius:8px;padding:7px 9px;margin:6px 0;font-size:13px}
+.roomNotify{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0}
+.tourOverlay{position:fixed;inset:0;z-index:90;background:rgba(3,20,17,.58);display:flex;align-items:center;justify-content:center;padding:16px}
+.tourCard{background:var(--card);color:var(--tx);width:min(560px,100%);border-radius:22px;padding:20px;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+.tourCard h3{margin:4px 0}.tourBtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+#bellBtn{position:relative}#bellBadge{background:#dc2626;color:#fff;border-radius:99px;padding:0 6px;font-size:11px;margin-left:3px}
 .chattime{max-height:56vh;min-height:240px;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;background:color-mix(in srgb,var(--soft) 55%,transparent)}
 .bubrow{display:flex;gap:8px;align-items:flex-end}.bubrow.own{flex-direction:row-reverse}.bubrow .ava{width:32px;height:32px;font-size:14px;margin:0}
 .bub{max-width:min(78%,640px);background:var(--card);border:1px solid var(--line);border-radius:18px 18px 18px 6px;padding:9px 12px;box-shadow:var(--shadow);white-space:pre-wrap;word-break:break-word}
@@ -105,6 +117,7 @@ body.sheetOpen{overflow:hidden}.sheetOverlay{position:fixed;inset:0;z-index:80;b
  <button class="hbtn" onclick="toggleDrawer()" aria-label="Menu">☰</button>
  <div class="brandmark">🤝</div><div><h1>Muse Team</h1><div class="sub" id="hsub"></div></div>
  <div class="spacer"></div>
+ <button class="hbtn" id="bellBtn" onclick="go('decisions')" title="Keputusan">🔔<span id="bellBadge" hidden></span></button>
  <button class="hbtn" id="langId" onclick="setLang('id')">ID</button>
  <button class="hbtn" id="langEn" onclick="setLang('en')">EN</button>
  <button class="hbtn" id="vpnBtn" onclick="vpnToggle()" title="VPN"></button>
@@ -112,7 +125,7 @@ body.sheetOpen{overflow:hidden}.sheetOverlay{position:fixed;inset:0;z-index:80;b
 </header>
 <div id="scrim" onclick="document.body.classList.remove('open')"></div>
 <div class="layout">
- <nav id="drawer"><div class="dhead"><div class="dbrand"><div class="brandmark">🤝</div><div><div class="dtitle">Muse Team</div><div class="dsub">Nova–Winova · v0.6.7</div></div></div><input id="mq" oninput="renderNav()"></div><div id="nav"></div><div class="dfoot">Nova–Winova · v0.6.7</div></nav>
+ <nav id="drawer"><div class="dhead"><div class="dbrand"><div class="brandmark">🤝</div><div><div class="dtitle">Muse Team</div><div class="dsub">Nova–Winova · v0.6.8</div></div></div><input id="mq" oninput="renderNav()"></div><div id="nav"></div><div class="dfoot">Nova–Winova · v0.6.8</div></nav>
  <main id="main"></main>
 </div>
 <footer>Aplikasi ini dibuat oleh Nova Teddy C (087741406981) &amp; Winova (AI agent/assistant)</footer>
@@ -208,6 +221,12 @@ if(!S.skillCatalogV||S.skillCatalogV<5){for(const c of SKILL_CATALOG)
 S.mcpLocal??={enabled:false,perms:{inspect:true,control:false,capture:false,file:false},pairHash:'',pairExp:0,paired:null,undo:[],log:[]};
 S.mcpLocal.perms??={inspect:true,control:false,capture:false,file:false};
 S.mcpLocal.undo??=[];S.mcpLocal.log??=[];
+S.hub??={q:'',filter:'all',sort:'pin',folder:'',collapsed:{}};
+S.hub.q??='';S.hub.filter??='all';S.hub.sort??='pin';S.hub.folder??='';S.hub.collapsed??={};
+S.roomNotify??={};S.update??={checkedAt:0,latest:'',url:'',name:'',notes:'',skipped:'',assets:[]};
+S.update.assets??=[];S.clientLog??=[];S.seenChangelog??='';S.tourSeen??='';
+S.accounts.forEach(a=>{a.folder??='';a.pin=!!a.pin;a.sleep=!!a.sleep;a.radarSeenAt??=0});
+S.rooms.forEach(r=>{r.msgs??=[];r.members??=[]});
 const PKG_FEATS=['skills','broadcast','chains','transfer','stock','keybank','vpn','mcp','analytics','presets','schedules','ai'];
 const builtinPkg=()=>({id:1,builtin:true,name:'Paket Tim Nova–Winova',nameId:'Paket Tim Nova–Winova',
  nameEn:'Nova–Winova Team Package',limit:0,features:[...PKG_FEATS]});
@@ -541,8 +560,8 @@ mcpPairName:'Nama profil pasangan (mis. editor-karakter)',mcpPairCodePh:'Kode pa
 mcpPairBad:'Kode salah/kedaluwarsa. Buat kode baru.',mcpPairOk:'Pairing berhasil. Kode lama hangus.',mcpCheckpoint:'Buat checkpoint',mcpUndo:'↩ Undo checkpoint terakhir',mcpUndoQ:'Pulihkan tugas/workflow/room/proyek dari checkpoint terakhir?',
 mcpUndoNone:'Belum ada checkpoint.',mcpUndoDone:'Checkpoint dipulihkan.',mcpLog:'Log pairing/izin/undo',mcpNeedInspect:'MCP lokal aktif tanpa izin inspect — ambil papan ditolak.',mcpNeedControl:'MCP lokal aktif tanpa izin control — kirim papan ditolak. Nyalakan izin control dulu bila memang dikehendaki.',
 mcpCkptAuto:'otomatis sebelum papan ditimpa dari server',mcpCkptManual:'manual'});
-Object.assign(L.id,{protoVer:'Muse Team v0.6.7',
-hsub:'Tim produksi Muse · multi-akun tanpa batas · semua fitur terbuka · data lokal · v0.6.7',
+Object.assign(L.id,{protoVer:'Muse Team v0.6.8',
+hsub:'Tim produksi Muse · multi-akun tanpa batas · semua fitur terbuka · data lokal · v0.6.8',
 monSub:'Status nyata dari probe native (login, kuota, avatar) + laporan token semua akun: sisa mingguan gratis, sisa redeem/tambahan, dan tanggal reset bila terbaca. Tanpa bridge native / belum terbaca dinyatakan jujur; % manual hanya cadangan.',
 bcSub:'Satu pesan ke akun terpilih. Dengan bridge native: kirim terverifikasi lewat antrean, selalu dialog konfirmasi Nova dulu. Tanpa native: salin-tempel manual (dinyatakan jujur).',
 chatSub:'Satu window chat bersama: Nova dan semua akun dalam satu timeline. Kirim sekali diterima semua tercentang (@semua bawaan) lewat antrean native aman satu-satu setelah konfirmasi Nova; balasan akun masuk timeline dan di-relay ke akun lain dengan batas ronde; commander mengoordinasikan.',
@@ -601,8 +620,8 @@ mcpPairName:'Pairing profile name (e.g. character-editor)',mcpPairCodePh:'Pairin
 mcpPairBad:'Wrong/expired code. Create a new code.',mcpPairOk:'Pairing succeeded. The old code is void.',mcpCheckpoint:'Create checkpoint',mcpUndo:'↩ Undo last checkpoint',mcpUndoQ:'Restore tasks/workflows/rooms/projects from the last checkpoint?',
 mcpUndoNone:'No checkpoint yet.',mcpUndoDone:'Checkpoint restored.',mcpLog:'Pairing/permission/undo log',mcpNeedInspect:'Local MCP is enabled without inspect permission — board fetch refused.',mcpNeedControl:'Local MCP is enabled without control permission — board push refused. Enable control first if intended.',
 mcpCkptAuto:'automatic before board overwritten from server',mcpCkptManual:'manual'});
-Object.assign(L.en,{protoVer:'Muse Team v0.6.7',
-hsub:'Muse production team · unlimited accounts · all features open · local data · v0.6.7',
+Object.assign(L.en,{protoVer:'Muse Team v0.6.8',
+hsub:'Muse production team · unlimited accounts · all features open · local data · v0.6.8',
 monSub:'Real status from the native probe (sign-in, quota, avatar) + token report for all accounts: free weekly left, redeem/extra left, and reset date when readable. Without the native bridge / not yet read is stated honestly; manual % is only a fallback.',
 bcSub:'One message to selected accounts. With the native bridge: verified send via the queue, always after Nova\u2019s confirmation dialog. Without native: manual copy-paste (stated honestly).',
 chatSub:'One shared chat window: Nova and every account on one timeline. Send once and everyone checked receives it (@all by default) via the safe one-at-a-time native queue after Nova\u2019s confirmation; account replies join the timeline and relay to the others within the round cap; the commander coordinates.',
@@ -650,6 +669,8 @@ highest:'Highest',unreadN:'not read yet',loggedN:'signed in',dl7:'Downloads (7 d
 decWaitN:'decisions waiting',refresh:'Refresh',manualNote:'Manual note',detectedNone:'No permission cards detected.',
 sysVer:'Version',sysQueue:'Send queue',sysDl:'Download log',sysProbe:'Probes read',sysIp:'IP',
 aiLogClear:'Clear transcript',relayTo:'Relay to',manualFiles:'Manual file records',chatTargets:'Recipients (@all by default — everyone checked)',sendAll:'Send to all checked…',delivery:'Delivery status per account',relayReply:'Relay replies between accounts',relayFrom:'Reply from',relayAllOthers:'Relay to all other accounts…',coordCmd:'You are this round\u2019s commander: coordinate the team and summarise decisions for Nova.',coordMem:'Coordinate with the team; state your result/questions so they can be relayed to the commander.',queuedSt:'queued',localOnly:'local note',chatWindow:'One shared chat window',participants:'Participants',chatEmpty:'No messages yet. Write the first message to all accounts below.',chatAs:'Send as',chatAsNova:'Nova (to everyone checked)',chatAsAcc:'Account reply (relay to the others)',chatHint:'Pick Nova to send to everyone; pick an account name to put its reply on the timeline and relay it to the others. Account replies are not captured automatically — paste the reply here.',online:'active',offline:'sleeping'});
+Object.assign(L.id,{radar:'Radar status',radarDecision:'Perlu keputusan',radarWorking:'Bekerja',radarDone:'Selesai belum dilihat',radarSilent:'Senyap lama / belum terbaca',radarSleep:'Tidur',radarReady:'Siaga',radarFailed:'Kiriman terakhir gagal',markSeen:'Tandai dilihat',hubTitle:'Account Hub',hubSearch:'Cari nama/peran/folder…',hubFilter:'Saring',hubSort:'Urutan',hubAll:'Semua',hubActive:'Aktif',hubSleep:'Tidur',hubPinned:'Terpin',hubFolder:'Folder',hubNoFolder:'Tanpa folder',hubSortPin:'Pin di atas',hubSortName:'Nama',hubSortRole:'Peran',hubSortRadar:'Radar',hubSortToken:'Token mingguan sisa',bulkSleep:'Tidurkan yang terlihat',bulkWake:'Bangunkan yang terlihat',bulkSleepFolder:'Tidurkan folder',bulkWakeFolder:'Bangunkan folder',visibleN:'terlihat',folderAgg:'ringkasan folder',collapse:'Lipat',expand:'Buka',addFolderHere:'Folder baru…',noHubMatch:'Tidak ada akun cocok dengan saringan hub.',decisionBell:'Keputusan menunggu',unread:'belum dibaca',roomMute:'Bisukan room',roomUnmute:'Bunyikan room',roomTone:'Nada room',toneDing:'Ding',toneChime:'Lonceng lembut',tonePop:'Pop',toneSilent:'Senyap',tonePreview:'▶ Pratinjau nada',roomNotifyNote:'Unread dihitung dari balasan agen/pesan masuk room ini. Mute tetap menghitung unread; nada adalah nada dalam aplikasi, notifikasi sistem mengikuti platform.',scenario:'Skenario',scBrainstorm:'Brainstorm',scReview:'Review',scPlan:'Rencana',scDecide:'Putuskan',scHandover:'Serah terima',quoteReply:'Balas mengutip',quoteFrom:'Mengutip',quoteCancel:'Batal kutip',changelog:'Pengumuman versi & changelog',whatsNew:'Baru di versi ini',dismissNew:'Sudah kubaca',tour:'Panduan / tour',tourReplay:'Putar tour',tourTopic:'Topik tour',tourNext:'Berikutnya',tourBack:'Kembali',tourClose:'Tutup tour',tourGo:'Buka menu ini',tourDone:'Selesai',diagTitle:'Diagnostik teredaksi untuk dibagikan',diagSub:'Laporan lokal tanpa nama akun, email, kunci, kata sandi, cookie, token, IP, atau isi pesan. Periksa dulu sebelum membagikan; tidak dikirim otomatis ke mana pun.',diagMake:'Buat laporan diagnostik',diagCopy:'Salin laporan',diagDownload:'Unduh .txt',diagClear:'Bersihkan log klien',diagCopied:'Laporan diagnostik tersalin.',updateTitle:'Cek pembaruan GitHub',updateSub:'Membaca rilis resmi looperid/muse-team-hub. Unduh hanya atas klik Nova; checksum SHA-256 resmi diverifikasi bila GitHub menerbitkannya. Tidak ada pasang otomatis dan tidak ada persetujuan otomatis.',updateCheck:'Cek pembaruan',updateChecking:'Memeriksa GitHub…',updateLatest:'Sudah versi terbaru',updateAvail:'Pembaruan tersedia',updateSkip:'Lewati versi ini',updateSkipped:'Versi ini dilewati',updateOpen:'Buka halaman rilis',updateDownloadVerify:'Unduh & verifikasi checksum',updateNoChecksum:'GitHub tidak menerbitkan checksum untuk aset ini — unduh manual dari halaman rilis dan periksa sendiri.',updateVerified:'Checksum cocok ✓ berkas tersimpan',updateMismatch:'Checksum TIDAK cocok — berkas ditolak/dihapus. Jangan pasang.',updateFailed:'Cek/unduh pembaruan gagal: ',updateManual:'Pasang manual berkas terverifikasi dari folder Download / lokasi yang ditampilkan. Update menimpa versi lama; data/sesi terbawa.',updateCheckedAt:'Terakhir dicek',assetsWord:'Aset rilis',noAutoApprove:'Auto-approve tetap DITOLAK: semua kiriman dan kartu keputusan hanya atas klik Nova.',notifyEnable:'Aktifkan notifikasi',notifyOn:'Notifikasi aktif',notifyOff:'Notifikasi belum aktif / ditolak platform'});
+Object.assign(L.en,{radar:'Status radar',radarDecision:'Needs decision',radarWorking:'Working',radarDone:'Done, unseen',radarSilent:'Long silent / unread',radarSleep:'Sleeping',radarReady:'Ready',radarFailed:'Last send failed',markSeen:'Mark seen',hubTitle:'Account Hub',hubSearch:'Search name/role/folder…',hubFilter:'Filter',hubSort:'Sort',hubAll:'All',hubActive:'Active',hubSleep:'Sleeping',hubPinned:'Pinned',hubFolder:'Folder',hubNoFolder:'No folder',hubSortPin:'Pinned first',hubSortName:'Name',hubSortRole:'Role',hubSortRadar:'Radar',hubSortToken:'Weekly tokens left',bulkSleep:'Sleep visible',bulkWake:'Wake visible',bulkSleepFolder:'Sleep folder',bulkWakeFolder:'Wake folder',visibleN:'visible',folderAgg:'folder summary',collapse:'Collapse',expand:'Expand',addFolderHere:'New folder…',noHubMatch:'No accounts match the hub filter.',decisionBell:'Decisions waiting',unread:'unread',roomMute:'Mute room',roomUnmute:'Unmute room',roomTone:'Room tone',toneDing:'Ding',toneChime:'Soft chime',tonePop:'Pop',toneSilent:'Silent',tonePreview:'▶ Preview tone',roomNotifyNote:'Unread counts agent replies/incoming messages in this room. Mute still counts unread; the tone is in-app, system notifications follow the platform.',scenario:'Scenario',scBrainstorm:'Brainstorm',scReview:'Review',scPlan:'Plan',scDecide:'Decide',scHandover:'Handover',quoteReply:'Quote reply',quoteFrom:'Quoting',quoteCancel:'Cancel quote',changelog:'Version announcement & changelog',whatsNew:'New in this version',dismissNew:'Mark read',tour:'Guide / tour',tourReplay:'Replay tour',tourTopic:'Tour topic',tourNext:'Next',tourBack:'Back',tourClose:'Close tour',tourGo:'Open this menu',tourDone:'Done',diagTitle:'Redacted diagnostics to share',diagSub:'Local report without account names, email, keys, passwords, cookies, tokens, IPs, or message contents. Review before sharing; never sent anywhere automatically.',diagMake:'Build diagnostics report',diagCopy:'Copy report',diagDownload:'Download .txt',diagClear:'Clear client log',diagCopied:'Diagnostics report copied.',updateTitle:'GitHub update check',updateSub:'Reads the official looperid/muse-team-hub releases. Downloads only on Nova’s click; the official SHA-256 checksum is verified when GitHub publishes it. No automatic install and no automatic approval.',updateCheck:'Check for updates',updateChecking:'Checking GitHub…',updateLatest:'Already up to date',updateAvail:'Update available',updateSkip:'Skip this version',updateSkipped:'This version is skipped',updateOpen:'Open release page',updateDownloadVerify:'Download & verify checksum',updateNoChecksum:'GitHub publishes no checksum for this asset — download manually from the release page and check it yourself.',updateVerified:'Checksum matches ✓ file saved',updateMismatch:'Checksum does NOT match — file refused/deleted. Do not install.',updateFailed:'Update check/download failed: ',updateManual:'Manually install the verified file from Downloads / the shown location. Installing over the old version keeps data/sessions.',updateCheckedAt:'Last checked',assetsWord:'Release assets',noAutoApprove:'Auto-approve stays REFUSED: every send and decision card acts only on Nova’s click.',notifyEnable:'Enable notifications',notifyOn:'Notifications on',notifyOff:'Notifications not on / refused by platform'});
 const t=k=>L[S.settings.lang]?.[k]??L.id[k]??k;
 const stMap=s=>({'Antre':t('stAntre'),'Berjalan':t('stJalan'),'Menunggu persetujuan Nova':t('stTunggu'),
  'Selesai':t('stSelesai'),'Menunggu':t('waiting'),'Disetujui Nova':t('approved'),'Ditolak Nova':t('rejected'),
@@ -658,7 +679,7 @@ let cur='home';
 function renderNav(){const q=($('#mq').value||'').toLowerCase();
  $('#nav').innerHTML=MENUS.map(([g,ms])=>{const f=ms.filter(([m])=>t(m).toLowerCase().includes(q));
   return f.length?`<div class="grp">${t(g)}</div>`+f.map(([m,ic])=>
-   `<button class="mi ${m==cur?'on':''}" onclick="go('${m}')"><span class="ic">${ic}</span>${t(m)}${m=='accounts'?' ('+S.accounts.length+')':''}${m=='decisions'&&decWaitCount()?' <span class="badge wait">'+decWaitCount()+'</span>':''}${BETA.includes(m)?' <span class="badge beta">BETA</span>':''}</button>`).join(''):''}).join('');
+   `<button class="mi ${m==cur?'on':''}" onclick="go('${m}')"><span class="ic">${ic}</span>${t(m)}${m=='accounts'?' ('+S.accounts.length+')':''}${m=='decisions'&&decWaitCount()?' <span class="badge wait">🔔 '+decWaitCount()+'</span>':''}${m=='chat'&&totalRoomUnread()?' <span class="badge wait">'+totalRoomUnread()+'</span>':''}${BETA.includes(m)?' <span class="badge beta">BETA</span>':''}</button>`).join(''):''}).join('');
  $('#bottom').innerHTML=[['home','🏠'],['monitor','📡'],['sessions','🪟'],['chat','💬'],['settings','⚙️']]
   .map(([m,ic])=>`<button class="${m==cur?'on':''}" onclick="go('${m}')">${ic}<br>${t(m)}</button>`).join('');}
 window.go=m=>{cur=m;ED='';edChain=-1;edStep='';edPkg=-1;skillManage=null;document.body.classList.remove('open','sheetOpen');renderNav();views[m]();window.scrollTo(0,0)};
@@ -669,25 +690,29 @@ function applyChrome(){document.documentElement.lang=S.settings.lang;
  $('#hsub').textContent=t('hsub');$('#mq').placeholder=t('search');
  $('#themeBtn').textContent='◐ '+t('theme');$('#infoOk').textContent=t('ok');
  $('#langId').classList.toggle('on',S.settings.lang=='id');
- $('#langEn').classList.toggle('on',S.settings.lang=='en');const vb=$('#vpnBtn');if(vb){const vs=(NS&&NS.vpn&&NS.vpn.state)||'';const on=vs=='menyala';vb.textContent='🛡️ VPN '+(on?'ON':vs=='menyiapkan'?'…':'OFF');vb.classList.toggle('on',on);vb.title=t('vpnRoute')+': '+(on?t('routeVpn'):vs=='menyiapkan'?t('routePending'):t('routeDirect'));}}
+ $('#langEn').classList.toggle('on',S.settings.lang=='en');const vb=$('#vpnBtn');if(vb){const vs=(NS&&NS.vpn&&NS.vpn.state)||'';const on=vs=='menyala';vb.textContent='🛡️ VPN '+(on?'ON':vs=='menyiapkan'?'…':'OFF');vb.classList.toggle('on',on);vb.title=t('vpnRoute')+': '+(on?t('routeVpn'):vs=='menyiapkan'?t('routePending'):t('routeDirect'));}const bb=$('#bellBadge');if(bb){const n=decWaitCount();bb.hidden=!n;bb.textContent=n;$('#bellBtn').title=t('decisionBell')+': '+n}}
 window.info=m=>{$('#infoT').textContent=t(m);$('#infoB').textContent=t('info')[m]||'';infoDlg.showModal()};
 const head=(m,sub='')=>`<h2>${t(m)} ${t('info')[m]?`<button class="mini" onclick="info('${m}')">ℹ️ ${t('infoBtn')}</button>`:''}</h2>${sub?`<p class="sub">${sub}</p>`:''}`;
 const M=$('#main');
 const accCard=a=>{const p=probeOf(a);const used=(p&&p.used!=null)?p.used:(a.used||0);
- return `<div class="card"><div class="acchead">${avatarHtml(a,p)}<span class="accname">${a.pin?'📌 ':''}${esc(a.name)}</span>
+ return `<div class="card"><div class="acchead">${avatarHtml(a,p)}${radarDot(a)}<span class="accname">${a.pin?'📌 ':''}${esc(a.name)}</span> ${radarBadge(a)}
  <span class="badge ${a.sleep?'sleep':''}">${a.sleep?t('sleeping'):stMap(a.status)}</span></div>
  <span class="sub">${esc(a.role)}${(p&&p.plan)||a.plan?' · '+esc((p&&p.plan)||a.plan):''}</span>
  ${weeklyLeftHtml(a)}${tokenHtml(a)}${probeHtml(a)}<br>
- <button class="mini" onclick="window.open('https://muse.ai/#akun-'+${a.id},'akun-'+${a.id})">${t('openPanel')}</button>
+ <button class="mini" onclick="openAccPanel(${a.id})">${t('openPanel')}</button>${radarOf(a)=='done'?`<button class="mini" onclick="markRadarSeen(${a.id})">✓ ${t('markSeen')}</button>`:''}
  <button class="mini" onclick="go('accounts')">${t('manage')}</button></div>`};
 /* ---------- v0.2.0 native bridge (AndroidTeam / teamNative) ---------- */
-const APP_VER='0.6.7';
+const APP_VER='0.6.8';
 const NAT=()=>window.AndroidTeam||window.teamNative||null;
-let NS={probes:{},downloads:[],decisions:[],queue:[],vpn:{},ip:{},tokenProbe:{}};
+let NS={probes:{},downloads:[],decisions:[],queue:[],vpn:{},ip:{},tokenProbe:{},updateDownload:{}};
 function refreshNative(){const n=NAT();if(!n||!n.getNativeState)return false;
  try{const s=JSON.parse(n.getNativeState()||'{}');
   NS={probes:s.probes||{},downloads:s.downloads||[],decisions:s.decisions||[],
-   queue:s.queue||[],vpn:s.vpn||{},ip:s.ip||{},tokenProbe:s.tokenProbe||{}};
+   queue:s.queue||[],vpn:s.vpn||{},ip:s.ip||{},tokenProbe:s.tokenProbe||{},updateDownload:s.updateDownload||{}};
+  if(NS.updateDownload&&NS.updateDownload.ts&&NS.updateDownload.ts!==(window._updateSeenTs||0)){
+   window._updateSeenTs=NS.updateDownload.ts;
+   window._updateMsg=NS.updateDownload.ok?t('updateVerified')+': '+(NS.updateDownload.path||NS.updateDownload.name||'')+'\n'+t('updateManual')
+    :t('updateFailed')+(NS.updateDownload.detail||'unknown')}
   syncTokenReports();syncAvatars();syncVpnFromNative();return true}catch(e){return false}}
 function syncVpnFromNative(){const st=(NS.vpn&&NS.vpn.state)||'';if(!st)return;
  if(st=='menyala'||st=='menyiapkan'){if(!S.vpnGlobal.on){S.vpnGlobal.on=true;save()}}
@@ -848,12 +873,398 @@ window.confirmEnqueue=(items,kind)=>{items=items.filter(x=>x.text&&x.text.trim()
  if(!confirm(t('confirmSendQ')+'\n\n'+preview))return false;
  items.forEach(x=>n.enqueueSend(String(x.acc),x.text,kind));
  refreshNative();renderNav();views[cur]();return true};
-window.wakeAllNative=()=>{S.accounts.forEach(a=>{a.sleep=false;a.status='Aktif'});save();
- const n=NAT();if(n&&n.wakeAll)n.wakeAll(JSON.stringify(S.accounts.map(a=>a.id)));
- refreshNative();renderNav();views[cur]();if(!n)alert(t('nativeOff'))};
+window.wakeAllNative=ids=>wakeAccounts(ids&&ids.length?ids:S.accounts.map(a=>a.id));
 window.decideNative=(id,choice)=>{const n=NAT();if(!n||!n.decide)return alert(t('nativeOff'));
  if(choice=='always'&&!confirm(t('confirmAlways')))return;
  n.decide(String(id),choice);refreshNative();renderNav();views[cur]()};
+
+/* ---------- v0.6.8 adaptasi Muse Deck 0.5.3 (orisinal Nova-Winova) ----------
+   Radar status, Account Hub pin/filter/folder, bulk sleep/wake yang
+   terlihat, changelog+tour, diagnostik teredaksi, notifikasi room
+   mute/nada/unread, tombol skenario + balas-mengutip, cek update
+   GitHub berchecksum. Auto-approve DITOLAK: tidak ada persetujuan
+   otomatis; kirim/keputusan/unduh update hanya atas klik Nova. */
+const radarStates=['decision','working','done','silent','sleep','ready'];
+const radarColor={decision:'#dc2626',working:'#2563eb',done:'#16a34a',silent:'#f59e0b',sleep:'#94a3b8',ready:'#0d9488'};
+const radarLabel=k=>t({decision:'radarDecision',working:'radarWorking',done:'radarDone',silent:'radarSilent',sleep:'radarSleep',ready:'radarReady'}[k]||'radarReady');
+const sameAcc=(x,a)=>String(x||'').replace(/^akun-/,'')==String(a.id);
+function radarOf(a){
+ const seen=a.radarSeenAt||0;
+ const dec=NS.decisions.some(d=>sameAcc(d.accountId,a)&&(!d.status||/wait|menunggu|pending/i.test(d.status)))
+  ||S.decisions.some(d=>String(d.acc)==String(a.id)&&d.status=='Menunggu')
+  ||S.tasks.some(x=>String(x.acc)==String(a.id)&&x.status=='Menunggu persetujuan Nova');
+ if(dec)return'decision';
+ const q=NS.queue.filter(x=>sameAcc(x.accountId,a)).sort((x,y)=>(y.ts||0)-(x.ts||0));
+ const pending=q.some(x=>/antre|mengirim|menunggu|queued|sending|pending/i.test(x.status||'')
+  &&!/terkirim|done|selesai|verified|gagal|fail|error/i.test(x.status||''));
+ if(pending||S.tasks.some(x=>String(x.acc)==String(a.id)&&x.status=='Berjalan'))return'working';
+ const done=q.find(x=>/done|selesai|sent|terkirim|verified/i.test(x.status||''));
+ if(done&&(done.ts||0)>seen)return'done';
+ if(a.sleep)return'sleep';
+ const failed=q.find(x=>/fail|gagal|error/i.test(x.status||''));
+ if(failed&&(failed.ts||0)>seen)return'silent';
+ const p=probeOf(a);
+ if(p&&p.loggedIn===false)return'silent';
+ if(!p||!p.ts||Date.now()-p.ts>12*3600*1000)return'silent';
+ return'ready'}
+const radarDot=a=>{const r=radarOf(a);
+ return `<span class="radarDot" style="background:${radarColor[r]}" title="${esc(t('radar')+': '+radarLabel(r))}" aria-label="${esc(radarLabel(r))}"></span>`};
+const radarBadge=a=>{const r=radarOf(a);
+ return `<span class="badge radarBadge" style="background:${radarColor[r]}">${radarLabel(r)}</span>`};
+const radarCounts=list=>{const c={};radarStates.forEach(k=>c[k]=0);
+ (list||S.accounts).forEach(a=>c[radarOf(a)]++);return c};
+const radarSummaryHtml=(list=S.accounts)=>{const c=radarCounts(list);
+ return `<div class="card"><b>📡 ${t('radar')}</b>
+ ${c.decision?`<button class="mini radarBell" onclick="go('decisions')">🔔 ${t('radarDecision')} (${c.decision})</button>`:''}
+ <div class="radarLegend">${radarStates.map(k=>`<span><i style="background:${radarColor[k]}"></i>${radarLabel(k)}: <b>${c[k]}</b></span>`).join('')}</div>
+ <div class="sub">${t('noAutoApprove')}</div></div>`};
+window.markRadarSeen=id=>{const a=S.accounts.find(x=>x.id==id);
+ if(a){a.radarSeenAt=Date.now();save();renderNav();views[cur]()}};
+window.openAccPanel=id=>{const a=S.accounts.find(x=>x.id==id);
+ if(a){a.radarSeenAt=Date.now();save()}
+ window.open('https://muse.ai/#akun-'+id,'akun-'+id)};
+window.sleepAccounts=ids=>{const n=NAT();let changed=0;
+ (ids||[]).forEach(id=>{const a=S.accounts.find(x=>String(x.id)==String(id));
+  if(a&&!a.sleep){a.sleep=true;a.status='Tidur';changed++;
+   if(n&&n.releaseSlot)n.releaseSlot(String(a.id))}});
+ save();renderNav();views[cur]();return changed};
+window.wakeAccounts=ids=>{const list=[...new Set((ids||[]).map(String))]
+  .filter(id=>S.accounts.some(a=>String(a.id)==id));
+ list.forEach(id=>{const a=S.accounts.find(x=>String(x.id)==id);
+  if(a){a.sleep=false;a.status='Aktif'}});
+ save();const n=NAT();
+ if(n&&n.wakeAll&&list.length)n.wakeAll(JSON.stringify(list));
+ refreshNative();renderNav();views[cur]();
+ if(!n&&list.length)alert(t('nativeOff'));return list.length};
+const hubVisible=()=>{const h=S.hub,q=(h.q||'').trim().toLowerCase();
+ let list=S.accounts.filter(a=>{
+  if(h.folder=='__none'&&a.folder)return false;
+  if(h.folder&&h.folder!='__none'&&a.folder!=h.folder)return false;
+  if(h.filter=='active'&&a.sleep)return false;
+  if(h.filter=='sleep'&&!a.sleep)return false;
+  if(h.filter=='pin'&&!a.pin)return false;
+  if(radarStates.includes(h.filter)&&radarOf(a)!=h.filter)return false;
+  return !q||(a.name+' '+(a.role||'')+' '+(a.folder||'')).toLowerCase().includes(q)});
+ const rank={decision:0,working:1,done:2,silent:3,ready:4,sleep:5};
+ list.sort((a,b)=>(b.pin-a.pin)||(
+  h.sort=='name'?String(a.name).localeCompare(String(b.name)):
+  h.sort=='role'?String(a.role||'').localeCompare(String(b.role||''))||String(a.name).localeCompare(String(b.name)):
+  h.sort=='radar'?rank[radarOf(a)]-rank[radarOf(b)]||String(a.name).localeCompare(String(b.name)):
+  h.sort=='token'?((tokenVals(b).weekly==null?-1:100-tokenVals(b).weekly)-(tokenVals(a).weekly==null?-1:100-tokenVals(a).weekly)):
+  String(a.name).localeCompare(String(b.name))));
+ return list};
+const folderAggHtml=list=>{const c=radarCounts(list);
+ return radarStates.filter(k=>c[k]).map(k=>`<span class="badge" style="background:${radarColor[k]};color:#fff">${radarLabel(k)} ${c[k]}</span>`).join(' ')};
+function hubControlsHtml(){const h=S.hub,vis=hubVisible(),ids=JSON.stringify(vis.map(a=>a.id));
+ return `<div class="card"><b>👥 ${t('hubTitle')}</b>
+ <span class="sub">${vis.length}/${S.accounts.length} ${t('visibleN')}</span>
+ ${decWaitCount()?`<button class="mini radarBell" onclick="go('decisions')">🔔 ${t('radarDecision')} (${decWaitCount()})</button>`:''}
+ <br><input type="search" placeholder="${t('hubSearch')}" value="${esc(h.q||'')}"
+  oninput="S.hub.q=this.value;save();views[cur]();const e=document.querySelector('#hubQ');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length)}" id="hubQ">
+ <label class="sub">${t('hubFilter')}: <select onchange="S.hub.filter=this.value;save();views[cur]()">
+ ${[['all',t('hubAll')],['active',t('hubActive')],['sleep',t('hubSleep')],['pin',t('hubPinned')],
+   ...radarStates.map(k=>[k,radarLabel(k)])].map(([v,l])=>`<option value="${v}" ${h.filter==v?'selected':''}>${l}</option>`).join('')}</select></label>
+ <label class="sub">${t('hubFolder')}: <select onchange="S.hub.folder=this.value;save();views[cur]()">
+ <option value="" ${!h.folder?'selected':''}>${t('hubAll')}</option>
+ <option value="__none" ${h.folder=='__none'?'selected':''}>${t('hubNoFolder')}</option>
+ ${S.folders.map(f=>`<option value="${esc(f)}" ${h.folder==f?'selected':''}>📁 ${esc(f)} (${S.accounts.filter(a=>a.folder==f).length})</option>`).join('')}</select></label>
+ <label class="sub">${t('hubSort')}: <select onchange="S.hub.sort=this.value;save();views[cur]()">
+ ${[['pin',t('hubSortPin')],['name',t('hubSortName')],['role',t('hubSortRole')],['radar',t('hubSortRadar')],['token',t('hubSortToken')]]
+  .map(([v,l])=>`<option value="${v}" ${h.sort==v?'selected':''}>${l}</option>`).join('')}</select></label>
+ <br><button class="mini" onclick="wakeAccounts(${ids})">⚡ ${t('bulkWake')} (${vis.length})</button>
+ <button class="mini" onclick="sleepAccounts(${ids})">💤 ${t('bulkSleep')} (${vis.length})</button>
+ <span class="sub">${t('hubSortPin')} 📌</span>
+ <div class="radarLegend">${radarStates.map(k=>`<span><i style="background:${radarColor[k]}"></i>${radarLabel(k)}</span>`).join('')}</div>
+ <br><input id="hubFolderNew" placeholder="${t('addFolderHere')}">
+ <button class="mini" onclick="addHubFolder()">${t('addFolder')}</button>
+ ${S.folders.map((f,i)=>`<span class="badge">📁 ${esc(f)} (${S.accounts.filter(a=>a.folder==f).length})</span> ${folderAggHtml(S.accounts.filter(a=>a.folder==f))} ${edDel('folder-'+i,`delFolder(${i})`)}`).join(' ')}
+ </div>`}
+window.toggleFolderCollapsed=k=>{const key=decodeURIComponent(k);S.hub.collapsed[key]=!S.hub.collapsed[key];save();views[cur]()};
+window.addHubFolder=()=>{const n=($('#hubFolderNew')||{}).value?.trim();
+ if(!n||S.folders.includes(n))return;S.folders.push(n);save();views[cur]()};
+function hubGroupedHtml(cardFn){const vis=hubVisible();
+ if(!vis.length)return `<div class="card">${t('noHubMatch')}</div>`;
+ const groups=[];const byFolder={};
+ vis.forEach(a=>{const f=a.folder||'';(byFolder[f]??=[]).push(a)});
+ [...S.folders,''].forEach(f=>{if(byFolder[f]?.length)groups.push([f,byFolder[f]])});
+ Object.keys(byFolder).forEach(f=>{if(!groups.some(g=>g[0]==f))groups.push([f,byFolder[f]])});
+ if(groups.length==1&&!groups[0][0])return `<div class="grid">${vis.map(cardFn).join('')}</div>`;
+ return groups.map(([f,list])=>{const key=f||'__none';
+  const closed=!!S.hub.collapsed[key],ids=JSON.stringify(list.map(a=>a.id));
+  return `<div class="card folderCard"><div class="folderHead">
+   <button class="mini" onclick="toggleFolderCollapsed('${encodeURIComponent(key)}')">${closed?'▶':'▼'} ${closed?t('expand'):t('collapse')}</button>
+   <b>📁 ${f?esc(f):t('hubNoFolder')}</b> <span class="sub">${list.length} · ${t('folderAgg')}</span>
+   ${folderAggHtml(list)}
+   <button class="mini" onclick="wakeAccounts(${ids})">⚡ ${t('bulkWakeFolder')}</button>
+   <button class="mini" onclick="sleepAccounts(${ids})">💤 ${t('bulkSleepFolder')}</button></div>
+   ${closed?'':`<div class="grid">${list.map(cardFn).join('')}</div>`}</div>`}).join('')}
+/* Notifikasi room: mute/nada/unread lokal; nada dalam aplikasi +
+   notifikasi sistem native/web bila diizinkan platform. */
+const roomKey=id=>String(id||0);
+const roomNotifyOf=id=>S.roomNotify[roomKey(id)]??={mute:false,tone:'ding',lastReadTs:0};
+const roomUnread=id=>{const rn=roomNotifyOf(id);
+ return S.chat.filter(c=>String(c.roomId||0)==roomKey(id)&&c.from!='Nova'&&(c.ts||0)>(rn.lastReadTs||0)).length};
+const totalRoomUnread=()=>[...new Set([0,...S.rooms.map(r=>r.id)])]
+ .reduce((n,id)=>n+roomUnread(id),0);
+window.markRoomRead=id=>{roomNotifyOf(id).lastReadTs=Date.now();save();renderNav()};
+window.setRoomMute=(id,on)=>{roomNotifyOf(id).mute=!!on;save();views[cur]()};
+window.setRoomTone=(id,tone)=>{roomNotifyOf(id).tone=tone;save();previewTone(tone);views[cur]()};
+window.previewTone=tone=>{try{
+ const AC=window.AudioContext||window.webkitAudioContext;if(!AC||tone=='silent')return;
+ const ctx=previewTone._ctx??=new AC();const notes={ding:[880],chime:[659,880,1047],pop:[440]}[tone]||[880];
+ notes.forEach((f,i)=>{const o=ctx.createOscillator(),g=ctx.createGain();
+  o.frequency.value=f;o.type=tone=='pop'?'triangle':'sine';
+  g.gain.setValueAtTime(.12,ctx.currentTime+i*.14);
+  g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+i*.14+.35);
+  o.connect(g).connect(ctx.destination);o.start(ctx.currentTime+i*.14);
+  o.stop(ctx.currentTime+i*.14+.4)})}catch(e){}};
+function nativeNotify(title,body){const n=NAT();
+ try{if(n&&n.notify){n.notify(String(title),String(body));return true}}catch(e){}
+ try{if(window.Notification&&Notification.permission=='granted'){
+  new Notification(title,{body});return true}}catch(e){}
+ return false}
+window.enableNotify=async()=>{S.settings.notify=true;save();
+ try{if(window.Notification&&Notification.permission=='default')
+  await Notification.requestPermission()}catch(e){}
+ const n=NAT();if(n&&n.notify)n.notify('Muse Team',t('notifyOn'));
+ views[cur]()};
+function notifyRoom(roomId,title,body){const rn=roomNotifyOf(roomId);
+ if(rn.mute||!S.settings.notify)return false;
+ previewTone(rn.tone||'ding');return nativeNotify(title,body)}
+const roomNotifyHtml=id=>{const rn=roomNotifyOf(id),un=roomUnread(id);
+ return `<span class="roomNotify">
+ ${un?`<span class="badge wait">🔔 ${un} ${t('unread')}</span>`:''}
+ <label class="sub"><input type="checkbox" ${rn.mute?'checked':''}
+  onchange="setRoomMute(${id},this.checked)"> ${t('roomMute')}</label>
+ <label class="sub">${t('roomTone')}: <select onchange="setRoomTone(${id},this.value)">
+ ${[['ding',t('toneDing')],['chime',t('toneChime')],['pop',t('tonePop')],['silent',t('toneSilent')]]
+  .map(([v,l])=>`<option value="${v}" ${(rn.tone||'ding')==v?'selected':''}>${l}</option>`).join('')}</select></label>
+ <button class="mini" onclick="previewTone('${esc(rn.tone||'ding')}')">${t('tonePreview')}</button>
+ ${un?`<button class="mini" onclick="markRoomRead(${id});views[cur]()">✓ ${t('markSeen')}</button>`:''}
+ </span>`};
+/* Tombol skenario: hanya mengisi kotak pesan, tidak mengirim. */
+const SCENARIOS={
+ brainstorm:{id:'Brainstorm: beri 5-10 ide berbeda untuk topik berikut, nilai plus/minus tiap ide, lalu rekomendasikan 1 yang paling layak. Topik: ',
+  en:'Brainstorm: give 5-10 distinct ideas for this topic, pros/cons for each, then recommend the most feasible one. Topic: '},
+ review:{id:'Review kritis materi berikut: temukan kelemahan, risiko, dan yang belum terbukti; beri saran perbaikan konkret. Materi: ',
+  en:'Critically review this material: find weaknesses, risks, and unproven claims; give concrete fixes. Material: '},
+ plan:{id:'Buat rencana langkah demi langkah untuk tujuan berikut: urutan kerja, penanggung, risiko, dan kriteria selesai. Tujuan: ',
+  en:'Make a step-by-step plan for this goal: work order, owners, risks, and done criteria. Goal: '},
+ decide:{id:'Bantu putuskan pilihan berikut: bandingkan opsi, trade-off, dan beri rekomendasi tegas beserta alasannya. Pilihan: ',
+  en:'Help decide this: compare the options and trade-offs, then give a firm recommendation with reasons. Decision: '},
+ handover:{id:'Serah terima: ringkas status pekerjaan, yang sudah selesai, yang belum, berkas/tautan penting, dan langkah berikutnya. Konteks: ',
+  en:'Handover: summarise work status, what is done, what remains, key files/links, and next steps. Context: '}};
+window.fillScenario=(key,targetId)=>{const el=document.querySelector(targetId);if(!el)return;
+ const txt=SCENARIOS[key][S.settings.lang=='en'?'en':'id'];
+ el.value=txt+(el.value&&!Object.values(SCENARIOS).some(s=>el.value.startsWith(s.id)||el.value.startsWith(s.en))?el.value:'');
+ el.focus();el.setSelectionRange(el.value.length,el.value.length)};
+const scenarioHtml=targetId=>`<span class="sub">🎬 ${t('scenario')}:</span> `
+ +[['brainstorm','scBrainstorm'],['review','scReview'],['plan','scPlan'],['decide','scDecide'],['handover','scHandover']]
+  .map(([k,l])=>`<button class="mini" onclick="fillScenario('${k}','${targetId}')">${t(l)}</button>`).join('');
+window.quoteChat=i=>{const c=S.chat[i];if(!c)return;
+ window._quote={from:c.from,text:String(c.text||'').slice(0,500),mid:c.mid||c.ts||i};
+ views[cur]();const el=$('#ct');if(el)el.focus()};
+window.clearQuote=()=>{window._quote=null;views[cur]()};
+const quoteHtml=c=>c&&c.quote?`<div class="quoteBox"><b>${t('quoteFrom')} ${esc(c.quote.from)}:</b> ${esc(c.quote.text)}</div>`:'';
+/* Changelog + tour per topik (dwibahasa, orisinal). */
+const CHANGELOG=[
+ {v:'0.6.8',id:['Radar status agen + chip/lonceng Perlu keputusan','Account Hub: pin di atas, filter, urutan, folder beragregat radar, bulk sleep/wake yang terlihat','Notifikasi room mute/nada/unread, tombol skenario, balas-mengutip','Papan changelog + tour per topik, diagnostik teredaksi, cek update GitHub berchecksum','Auto-approve tetap ditolak; semua atas klik Nova'],
+  en:['Agent status radar + Needs-decision chip/bell','Account Hub: pinned first, filter, sort, folders with radar aggregates, bulk sleep/wake visible','Room notifications mute/tone/unread, scenario buttons, quote replies','Changelog board + per-topic tour, redacted diagnostics, checksum GitHub update check','Auto-approve still refused; everything on Nova’s click']},
+ {v:'0.6.7',id:['Panel akun ke-13+ tetap internal di semua platform'],en:['Account 13+ panels stay internal on every platform']},
+ {v:'0.6.6',id:['Unduh Android semua tipe berkas dari percakapan agen'],en:['Android downloads for all file types from agent chats']},
+ {v:'0.6.5',id:['Akun 20+ dengan tab lazy/hibernasi; Android slot 50'],en:['20+ accounts with lazy/hibernating tabs; Android 50 slots']},
+ {v:'0.6.4',id:['Gagal muat tab akun tidak menimpa Beranda'],en:['Account tab load failure no longer overwrites Home']},
+ {v:'0.6.3',id:['Unduh Android dari percakapan agen'],en:['Android downloads from agent chats']},
+ {v:'0.6.2',id:['MCP lokal: pairing, izin berlapis, checkpoint/Undo'],en:['Local MCP: pairing, layered permissions, checkpoint/Undo']},
+ {v:'0.6.1',id:['Workflow Studio node Referensi→Storyboard→Gambar→Video→Caption'],en:['Workflow Studio nodes Reference→Storyboard→Image→Video→Caption']},
+ {v:'0.6.0',id:['Tab akun dalam aplikasi, room penugasan, 5 skill repo'],en:['In-app account tabs, assignment rooms, 5 repo skills']}];
+const changelogHtml=()=>`<div class="card"><b>📣 ${t('changelog')}</b>
+ ${CHANGELOG.map(c=>`<div class="qrow"><b>v${c.v}</b><ul>${(S.settings.lang=='en'?c.en:c.id).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}
+ <div class="sub">${t('noAutoApprove')}</div></div>`;
+const changelogBannerHtml=()=>S.seenChangelog==APP_VER?'':`<div class="card hero">
+ <b>📣 ${t('whatsNew')} v${APP_VER}</b><ul>${(S.settings.lang=='en'?CHANGELOG[0].en:CHANGELOG[0].id).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
+ <button class="act gold" onclick="S.seenChangelog=APP_VER;save();views[cur]()">${t('dismissNew')}</button>
+ <button class="mini" onclick="startTour()">${t('tourReplay')}</button></div>`;
+const TOUR=[
+ {menu:'accounts',id:['Account Hub & radar','Pin selalu di atas. Saring per status radar/folder, urutkan, lipat folder, lalu tidurkan/bangunkan hanya akun yang terlihat. Titik merah = perlu keputusan Nova.'],
+  en:['Account Hub & radar','Pinned stays first. Filter by radar status/folder, sort, collapse folders, then sleep/wake only visible accounts. Red dot = needs Nova’s decision.']},
+ {menu:'chat',id:['Ruang Obrolan & room','Room mengelompokkan agen per disposisi. Tombol skenario hanya mengisi kotak pesan; balas-mengutip menjaga konteks. Mute/nada/unread diatur per room. Kirim tetap konfirmasi Nova.'],
+  en:['Chat Room & rooms','Rooms group agents by assignment. Scenario buttons only fill the message box; quote replies keep context. Mute/tone/unread are per room. Sending still needs Nova’s confirmation.']},
+ {menu:'decisions',id:['Keputusan manual','Kartu izin hanya diputuskan atas klik Nova. Tidak ada auto-approve di Muse Team.'],
+  en:['Manual decisions','Permission cards are decided only by Nova’s click. Muse Team has no auto-approve.']},
+ {menu:'monitor',id:['Monitor & token','Radar, probe login/kuota/avatar, dan laporan token mingguan/redeem/reset. Probe berjalan berurutan satu akun pada satu waktu.'],
+  en:['Monitor & tokens','Radar, sign-in/quota/avatar probes, and weekly/redeem/reset token reports. Probing runs sequentially, one account at a time.']},
+ {menu:'workflow',id:['Workflow Studio','Node Referensi→Storyboard→Gambar→Video→Caption, versi hasil, antrean job, dan kuota studio lokal.'],
+  en:['Workflow Studio','Reference→Storyboard→Image→Video→Caption nodes, result versions, job queue, and local studio quota.']},
+ {menu:'vpn',id:['VPN & proxy jujur','Android WireGuard asli. Windows/macOS .conf/.ovpn hanya tersimpan; pakai VPN sistem resmi atau proxy global yang berjalan. iOS tunnel tidak dibundel.'],
+  en:['Honest VPN & proxy','Real WireGuard on Android. On Windows/macOS .conf/.ovpn is stored only; use the official system VPN or a running global proxy. iOS bundles no tunnel.']},
+ {menu:'settings',id:['Update & diagnostik','Cek rilis GitHub resmi dan verifikasi checksum sebelum pasang manual. Laporan diagnostik teredaksi bisa diperiksa sebelum dibagikan.'],
+  en:['Updates & diagnostics','Check official GitHub releases and verify the checksum before manual install. Review the redacted diagnostics report before sharing.']}];
+window.startTour=(topic=0)=>{window._tour={i:Math.max(0,Math.min(TOUR.length-1,topic|0))};renderTour()};
+window.tourStep=d=>{if(!window._tour)return;
+ window._tour.i=Math.max(0,Math.min(TOUR.length-1,window._tour.i+d));renderTour()};
+window.closeTour=()=>{window._tour=null;S.tourSeen=APP_VER;save();
+ const el=$('#tourBox');if(el)el.remove()};
+function renderTour(){let el=$('#tourBox');
+ if(!window._tour){if(el)el.remove();return}
+ if(!el){el=document.createElement('div');el.id='tourBox';document.body.appendChild(el)}
+ const i=window._tour.i,step=TOUR[i],txt=S.settings.lang=='en'?step.en:step.id;
+ el.className='tourOverlay';
+ el.innerHTML=`<section class="tourCard" role="dialog" aria-modal="true">
+ <div class="sub">${t('tour')} · ${i+1}/${TOUR.length}</div><h3>${esc(txt[0])}</h3><p>${esc(txt[1])}</p>
+ <label class="sub">${t('tourTopic')}: <select onchange="startTour(+this.value)">
+ ${TOUR.map((s,j)=>`<option value="${j}" ${j==i?'selected':''}>${esc((S.settings.lang=='en'?s.en:s.id)[0])}</option>`).join('')}</select></label>
+ <div class="tourBtns"><button class="mini" onclick="tourStep(-1)" ${i?'':'disabled'}>${t('tourBack')}</button>
+ <button class="mini" onclick="closeTour();go('${step.menu}')">${t('tourGo')}</button>
+ ${i<TOUR.length-1?`<button class="act" onclick="tourStep(1)">${t('tourNext')}</button>`
+  :`<button class="act" onclick="closeTour()">${t('tourDone')}</button>`}
+ <button class="mini" onclick="closeTour()">${t('tourClose')}</button></div></section>`}
+const tourHtml=()=>`<div class="card"><b>🧭 ${t('tour')}</b><br>
+ ${TOUR.map((s,i)=>`<button class="mini" onclick="startTour(${i})">${esc((S.settings.lang=='en'?s.en:s.id)[0])}</button>`).join('')}
+ <button class="act" onclick="startTour()">${t('tourReplay')}</button></div>`;
+/* Diagnostik teredaksi: hanya hitungan + log yang disaring. */
+function redactText(raw){let s=String(raw??'');
+ s=s.replace(/-----BEGIN [^-]+-----[\s\S]*?-----END [^-]+-----/g,'[REDACTED-KEY]');
+ s=s.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,'[email]');
+ s=s.replace(/https?:\/\/[^\s"']+/gi,u=>{try{const x=new URL(u);
+  return x.origin+x.pathname+(x.search?'?[query]':'')}catch(e){return'[url]'}});
+ s=s.replace(/\b(?:sk-[A-Za-z0-9_-]{12,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{10,})\b/g,'[token]');
+ s=s.replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+\/-]+=*/gi,'$1 [token]');
+ s=s.replace(/\b(password|passwd|pwd|token|secret|api[_-]?key|cookie|authorization|private[_-]?key|session)\b\s*[:=]\s*[^\s,;]+/gi,'$1=[redacted]');
+ s=s.replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g,'[ip]');
+ s=s.replace(/\b(?:\+?62|0)8\d{7,12}\b/g,'[phone]');
+ s=s.replace(/\b[A-Fa-f0-9]{32,}\b/g,'[hex]');
+ s=s.replace(/\b[A-Za-z0-9+\/]{48,}={0,2}\b/g,'[base64]');
+ s=s.replace(/\bakun-[A-Za-z0-9_-]+\b/g,'akun-[id]');
+ const names=[...S.accounts.map(a=>a.name),...S.folders,
+  ...S.rooms.map(r=>r.name),...S.projects.map(p=>p.name)]
+  .filter(x=>x&&String(x).length>2).sort((a,b)=>String(b).length-String(a).length);
+ names.forEach(n=>{s=s.split(String(n)).join('[nama]')});
+ return s}
+function clientLogAdd(kind,msg){try{
+ S.clientLog.unshift({ts:Date.now(),kind,msg:redactText(msg).slice(0,500)});
+ S.clientLog=S.clientLog.slice(0,50);save()}catch(e){}}
+window.addEventListener('error',e=>clientLogAdd('error',
+ (e.message||'error')+' @ '+(e.filename||'')+':'+(e.lineno||'')));
+window.addEventListener('unhandledrejection',e=>clientLogAdd('rejection',
+ String((e.reason&&e.reason.message)||e.reason||'rejection')));
+function buildDiagnostics(){const qBy={},rBy=radarCounts();
+ NS.queue.forEach(q=>qBy[q.status||'-']=(qBy[q.status||'-']||0)+1);
+ let nativeDiag='';const n=NAT();
+ try{if(n&&n.diagnostics)nativeDiag=String(n.diagnostics()||'')}catch(e){}
+ const lines=[
+ 'Muse Team diagnostics (redacted) v'+APP_VER,
+ 'generated: '+new Date().toISOString(),
+ 'language: '+S.settings.lang+' · theme: '+S.settings.theme,
+ 'platform: '+redactText(navigator.platform||'')+' · nativeBridge: '+!!n,
+ 'userAgent: '+redactText(navigator.userAgent||''),
+ 'accounts: total='+S.accounts.length+' active='+S.accounts.filter(a=>!a.sleep).length
+  +' sleeping='+S.accounts.filter(a=>a.sleep).length+' pinned='+S.accounts.filter(a=>a.pin).length
+  +' folders='+S.folders.length,
+ 'radar: '+radarStates.map(k=>k+'='+rBy[k]).join(' '),
+ 'probes: read='+S.accounts.filter(a=>probeOf(a)).length
+  +' loggedIn='+S.accounts.filter(a=>{const p=probeOf(a);return p&&p.loggedIn}).length,
+ 'queue: total='+NS.queue.length+' '+Object.entries(qBy).map(([k,v])=>k+'='+v).join(' '),
+ 'decisionsWaiting: '+decWaitCount()+' · downloadsLogged: '+NS.downloads.length,
+ 'rooms: '+S.rooms.length+' · chatMessages: '+S.chat.length
+  +' · roomUnread: '+totalRoomUnread(),
+ 'tasks: '+S.tasks.length+' · workflows: '+S.workflows.length
+  +' · workflowJobs: '+S.workflowJobs.length+' · skills: '+S.skills.length,
+ 'vpnState: '+redactText(NS.vpn.state||'-')+' · vpnProfiles: '+S.vpn.length,
+ 'update: checkedAt='+(S.update.checkedAt?new Date(S.update.checkedAt).toISOString():'-')
+  +' latest='+(S.update.latest||'-'),
+ '',
+ '[client log redacted]',
+ ...(S.clientLog.length?S.clientLog.map(x=>new Date(x.ts).toISOString()+' '+x.kind+' '+x.msg):['(empty)']),
+ '',
+ '[native log redacted]',
+ nativeDiag?redactText(nativeDiag).slice(-12000):'(not available on this platform)'];
+ return redactText(lines.join('\n'))}
+const diagnosticsHtml=()=>`<div class="card"><b>🩺 ${t('diagTitle')}</b>
+ <p class="sub">${t('diagSub')}</p>
+ <button class="act" onclick="window._diag=buildDiagnostics();views[cur]()">${t('diagMake')}</button>
+ <button class="mini" onclick="copyDiagnostics()">${t('diagCopy')}</button>
+ <button class="mini" onclick="downloadDiagnostics()">${t('diagDownload')}</button>
+ <button class="mini" onclick="S.clientLog=[];window._diag='';save();views[cur]()">${t('diagClear')}</button>
+ ${window._diag?`<textarea readonly rows="14" style="width:100%">${esc(window._diag)}</textarea>`:''}</div>`;
+window.copyDiagnostics=async()=>{window._diag=buildDiagnostics();
+ try{await navigator.clipboard.writeText(window._diag);alert(t('diagCopied'))}
+ catch(e){alert(window._diag.slice(0,1000))}views[cur]()};
+window.downloadDiagnostics=()=>{window._diag=buildDiagnostics();
+ saveExportFile(window._diag,'muse-team-diagnostics-v'+APP_VER+'.txt','text/plain');views[cur]()};
+/* Cek update GitHub resmi + verifikasi checksum aset terpilih. */
+const semverCmp=(a,b)=>{const pa=String(a).replace(/^v/,'').split('.').map(x=>parseInt(x)||0);
+ const pb=String(b).replace(/^v/,'').split('.').map(x=>parseInt(x)||0);
+ for(let i=0;i<3;i++){if(pa[i]!=pb[i])return pa[i]-pb[i]}return 0};
+const updatePlatform=()=>window.AndroidTeam?'android':
+ /iPhone|iPad|iPod/.test(navigator.userAgent)?'ios':
+ /Mac/.test(navigator.platform||navigator.userAgent)?'macos':
+ /Win/.test(navigator.platform||navigator.userAgent)?'windows':'web';
+const assetForPlatform=(assets,plat)=>{const list=assets||[];
+ const pick=re=>list.find(a=>re.test(a.name));
+ return plat=='android'?pick(/\.apk$/i):
+  plat=='windows'?pick(/windows.*\.(zip|exe)$/i)||pick(/\.exe$/i):
+  plat=='macos'?pick(/macos.*\.(zip|dmg)$/i)||pick(/\.dmg$/i):
+  plat=='ios'?pick(/ios.*\.zip$/i):null};
+window.checkUpdate=async()=>{window._updateBusy=true;views[cur]();
+ try{const r=await fetch('https://api.github.com/repos/looperid/muse-team-hub/releases/latest',
+   {headers:{Accept:'application/vnd.github+json'}});
+  if(!r.ok)throw new Error('GitHub HTTP '+r.status);
+  const j=await r.json();
+  S.update={checkedAt:Date.now(),latest:String(j.tag_name||'').replace(/^v/,''),
+   url:j.html_url||'',name:j.name||'',notes:String(j.body||'').slice(0,4000),
+   skipped:S.update.skipped||'',
+   assets:(j.assets||[]).map(a=>({name:a.name,size:a.size,
+    url:a.browser_download_url,digest:a.digest||''}))};
+  save();window._updateMsg=''}
+ catch(e){window._updateMsg=t('updateFailed')+e.message}
+ window._updateBusy=false;views[cur]()};
+window.skipUpdate=()=>{S.update.skipped=S.update.latest;save();views[cur]()};
+window.downloadUpdate=async i=>{const a=(S.update.assets||[])[i];if(!a)return;
+ const sha=String(a.digest||'').replace(/^sha256:/i,'').toLowerCase();
+ if(!/^[a-f0-9]{64}$/.test(sha))return alert(t('updateNoChecksum'));
+ if(!confirm(t('updateDownloadVerify')+'\n'+a.name+'\nSHA-256: '+sha))return;
+ window._updateBusy=true;window._updateMsg='';views[cur]();
+ try{const n=NAT();let res=null;
+  if(n&&n.downloadUpdate){
+   res=n.downloadUpdate(a.url,a.name,sha);
+   if(res&&typeof res.then=='function')res=await res;
+   if(typeof res=='string')res=JSON.parse(res);
+   if(res&&res.pending){window._updateMsg='⏳ '+a.name;window._updateBusy=false;views[cur]();return}
+  }else{
+   const r=await fetch(a.url);if(!r.ok)throw new Error('HTTP '+r.status);
+   const buf=await r.arrayBuffer();
+   const h=await crypto.subtle.digest('SHA-256',buf);
+   const got=[...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('');
+   if(got!=sha)throw new Error(t('updateMismatch'));
+   const url=URL.createObjectURL(new Blob([buf]));
+   const link=document.createElement('a');link.href=url;link.download=a.name;link.click();
+   setTimeout(()=>URL.revokeObjectURL(url),4000);
+   res={ok:true,path:a.name,sha256:got}}
+  if(res&&res.ok)window._updateMsg=t('updateVerified')+': '+(res.path||a.name)+'\n'+t('updateManual');
+  else window._updateMsg=t('updateFailed')+((res&&res.detail)||'unknown')}
+ catch(e){window._updateMsg=t('updateFailed')+e.message}
+ window._updateBusy=false;views[cur]()};
+const updateHtml=()=>{const u=S.update,plat=updatePlatform();
+ const newer=u.latest&&semverCmp(u.latest,APP_VER)>0;
+ const skipped=newer&&u.skipped==u.latest;
+ const chosen=assetForPlatform(u.assets,plat);
+ return `<div class="card"><b>⬆️ ${t('updateTitle')}</b><p class="sub">${t('updateSub')}</p>
+ <button class="act" ${window._updateBusy?'disabled':''} onclick="checkUpdate()">${window._updateBusy?t('updateChecking'):t('updateCheck')}</button>
+ ${u.checkedAt?`<span class="sub">${t('updateCheckedAt')}: ${fmtTs(u.checkedAt)} · v${APP_VER} → ${u.latest?'v'+esc(u.latest):'-'}</span>`:''}
+ ${u.latest?(newer?`<p><b>${t('updateAvail')}: v${esc(u.latest)}</b>${skipped?' · '+t('updateSkipped'):''}</p>`
+   :`<p>✅ ${t('updateLatest')} (v${APP_VER})</p>`):''}
+ ${u.url?`<button class="mini" onclick="window.open('${esc(u.url)}','_blank')">${t('updateOpen')}</button>`:''}
+ ${newer&&!skipped?`<button class="mini" onclick="skipUpdate()">${t('updateSkip')}</button>`:''}
+ ${window._updateMsg?`<pre class="sub">${esc(window._updateMsg)}</pre>`:''}
+ ${u.assets?.length?`<div class="sub" style="margin-top:8px"><b>${t('assetsWord')}</b></div>`
+  +u.assets.map((a,i)=>`<div class="qrow">${chosen&&a.name==chosen.name?'⭐ ':''}<b>${esc(a.name)}</b>
+   <span class="sub">${fmtSize(a.size)}${a.digest?' · SHA-256 '+esc(String(a.digest).replace(/^sha256:/i,'').slice(0,16))+'…':' · '+t('updateNoChecksum')}</span>
+   ${a.digest?`<button class="mini" ${window._updateBusy?'disabled':''} onclick="downloadUpdate(${i})">${t('updateDownloadVerify')}</button>`
+    :`<button class="mini" onclick="window.open('${esc(a.url)}','_blank')">${t('updateOpen')}</button>`}</div>`).join(''):''}
+ ${u.notes?`<details><summary>${t('changelog')}</summary><pre class="sub">${esc(u.notes)}</pre></details>`:''}
+ </div>`};
+
 const views={
 home(){M.innerHTML=head('home',t('homeSub')(S.accounts.length))
  +`<div class="card hero"><b>${t('teamSummary')}</b><div class="statgrid">
@@ -861,33 +1272,42 @@ home(){M.innerHTML=head('home',t('homeSub')(S.accounts.length))
  <div class="stat"><div class="big">${S.tasks.filter(x=>x.status=='Berjalan').length}</div>${t('tasksRunning')}</div>
  <div class="stat"><div class="big">${decWaitCount()}</div>${t('waitDec')}</div>
  <div class="stat"><div class="big">${S.skills.length}</div>${t('skillWord')}</div></div></div>
- <div class="card"><button class="act" onclick="wakeAllNative()">${t('wakeAllBtn')}</button>
- <span class="sub">${NAT()?t('nativeOn'):t('nativeOff')}</span></div>
+ ${changelogBannerHtml()}${radarSummaryHtml()}${hubControlsHtml()}<div class="card"><button class="act" onclick="wakeAccounts(hubVisible().map(a=>a.id))">⚡ ${t('bulkWake')}</button> <button class="mini" onclick="sleepAccounts(hubVisible().map(a=>a.id))">💤 ${t('bulkSleep')}</button> <span class="sub">${NAT()?t('nativeOn'):t('nativeOff')}</span></div>
  ${tokenReportHtml()}
- <div class="grid">${[...S.accounts].sort((a,b)=>b.pin-a.pin).map(accCard).join('')}</div>
+ ${hubGroupedHtml(accCard)}
  <button class="act gold" onclick="go('accounts')">${t('addAccount')}</button>`},
-accounts(){M.innerHTML=head('accounts',t('accSub'))
- +`<div class="card"><input id="an" placeholder="${t('accName')}"><input id="ar" placeholder="${t('role')}">
- <input id="ap" placeholder="${t('plan')}"><input id="au" type="number" min="0" max="100" placeholder="${t('pctUsed')}">
- <button class="act" onclick="addAcc()">${t('addAccount')}</button></div>
- <div class="grid">${[...S.accounts].sort((a,b)=>b.pin-a.pin).map(a=>ED=='acc-'+a.id?`<div class="card">
+accounts(){const card=a=>ED=='acc-'+a.id?`<div class="card">
  <input id="e1" value="${esc(a.name)}" placeholder="${t('accName')}"><input id="e2" value="${esc(a.role)}" placeholder="${t('role')}">
- <input id="e3" value="${esc(a.plan||'')}" placeholder="${t('plan')}"><input id="e4" type="number" min="0" max="100" value="${a.used||0}" placeholder="${t('pctUsed')}"><br>
+ <input id="e3" value="${esc(a.plan||'')}" placeholder="${t('plan')}"><input id="e4" type="number" min="0" max="100" value="${a.used||0}" placeholder="${t('pctUsed')}">
+ <label class="sub">${t('hubFolder')}: <select id="e5"><option value="">${t('hubNoFolder')}</option>${S.folders.map(f=>`<option ${a.folder==f?'selected':''}>${esc(f)}</option>`).join('')}</select></label><br>
  ${avatarHtml(a,probeOf(a))} <label class="sub">${t('avatarFile')}: <input type="file" accept="image/*" onchange="setAvatarFile(${a.id},this)"></label>
  ${a.avatarManual?`<button class="mini" onclick="clearAvatar(${a.id})">${t('avatarClear')}</button>`:''}
  <div class="sub">${t('avatarNote')}</div>
  ${saveCancel(`saveAcc(${a.id})`)}</div>`
- :`<div class="card">${avatarHtml(a,probeOf(a))}<b>${a.pin?'📌 ':''}${esc(a.name)}</b>
- <span class="badge ${a.sleep?'sleep':''}">${a.sleep?t('sleeping'):stMap(a.status)}</span><br><span class="sub">${esc(a.role)}${a.plan?' · '+esc(a.plan):''}</span><br>
- <button class="mini" onclick="window.open('https://muse.ai/#akun-'+${a.id},'akun-'+${a.id})">${t('openAccPanel')}</button>
+ :`<div class="card">${avatarHtml(a,probeOf(a))}${radarDot(a)}<b>${a.pin?'📌 ':''}${esc(a.name)}</b>
+ <span class="badge ${a.sleep?'sleep':''}">${a.sleep?t('sleeping'):stMap(a.status)}</span> ${radarBadge(a)}<br>
+ <span class="sub">${esc(a.role)}${a.plan?' · '+esc(a.plan):''}${a.folder?' · 📁 '+esc(a.folder):''}</span>
+ ${weeklyLeftHtml(a)}${tokenHtml(a)}${probeHtml(a)}<br>
+ <button class="mini" onclick="openAccPanel(${a.id})">${t('openAccPanel')}</button>
  <button class="mini" onclick="tog(${a.id},'pin')">${a.pin?t('unpin'):t('pin')}</button>
  <button class="mini" onclick="tog(${a.id},'sleep')">${a.sleep?t('wake'):t('sleep')}</button>
- ${edDel('acc-'+a.id,`delAcc(${a.id})`)}</div>`).join('')}</div>`},
+ ${radarOf(a)=='done'?`<button class="mini" onclick="markRadarSeen(${a.id})">✓ ${t('markSeen')}</button>`:''}
+ <label class="sub">${t('hubFolder')}: <select onchange="setAccFolder(${a.id},this.value)">
+ <option value="" ${!a.folder?'selected':''}>${t('hubNoFolder')}</option>
+ ${S.folders.map(f=>`<option ${a.folder==f?'selected':''}>${esc(f)}</option>`).join('')}</select></label>
+ ${edDel('acc-'+a.id,`delAcc(${a.id})`)}</div>`;
+ M.innerHTML=head('accounts',t('accSub'))+changelogBannerHtml()+radarSummaryHtml()+hubControlsHtml()
+ +`<div class="card"><input id="an" placeholder="${t('accName')}"><input id="ar" placeholder="${t('role')}">
+ <input id="ap" placeholder="${t('plan')}"><input id="au" type="number" min="0" max="100" placeholder="${t('pctUsed')}">
+ <label class="sub">${t('hubFolder')}: <select id="af"><option value="">${t('hubNoFolder')}</option>${S.folders.map(f=>`<option>${esc(f)}</option>`).join('')}</select></label>
+ <button class="act" onclick="addAcc()">${t('addAccount')}</button></div>
+ ${hubGroupedHtml(card)}`},
 sessions(){const run=S.accounts.filter(a=>!a.sleep),sl=S.accounts.filter(a=>a.sleep);
  M.innerHTML=head('sessions',t('sessSub'))
- +`<div class="card"><b>${t('running')} (${run.length})</b>${run.map(a=>`<div class="qrow"><b>${esc(a.name)}</b> <button class="mini" onclick="tog(${a.id},'sleep')">${t('sleep')}</button>${tokenHtml(a)}${probeHtml(a)}</div>`).join('')||`<p class="sub">${t('noRunning')}</p>`}
- <button class="mini" onclick="S.accounts.forEach(a=>a.sleep=true);save();views[cur]()">${t('sleepAll')}</button></div>
- <div class="card"><b>${t('sleeping')} (${sl.length})</b>${sl.map(a=>`<div class="qrow"><b>${esc(a.name)}</b> <button class="mini" onclick="tog(${a.id},'sleep')">${t('reopen')}</button>${tokenHtml(a)}</div>`).join('')||`<p class="sub">${t('noSleeping')}</p>`}</div>
+ +`<div class="card"><b>${t('running')} (${run.length})</b>${run.map(a=>`<div class="qrow">${radarDot(a)}<b>${esc(a.name)}</b> ${radarBadge(a)} <button class="mini" onclick="tog(${a.id},'sleep')">${t('sleep')}</button>${tokenHtml(a)}${probeHtml(a)}</div>`).join('')||`<p class="sub">${t('noRunning')}</p>`}
+ <button class="mini" onclick="sleepAccounts(S.accounts.filter(a=>!a.sleep).map(a=>a.id))">💤 ${t('bulkSleep')} (${run.length})</button></div>
+ <div class="card"><b>${t('sleeping')} (${sl.length})</b>${sl.map(a=>`<div class="qrow">${radarDot(a)}<b>${esc(a.name)}</b> ${radarBadge(a)} <button class="mini" onclick="tog(${a.id},'sleep')">${t('reopen')}</button>${tokenHtml(a)}</div>`).join('')||`<p class="sub">${t('noSleeping')}</p>`}</div>
+ <div class="card"><button class="act" onclick="wakeAccounts(S.accounts.filter(a=>a.sleep).map(a=>a.id))">⚡ ${t('bulkWake')} (${sl.length})</button></div>
  <div class="card"><b>${t('moveDevice')}</b><p class="sub">${t('moveSub')}</p>
  <button class="mini" onclick="exportData()">${t('exportTeam')}</button>
  <button class="mini" onclick="exportSessions()">${t('exportSessions')}</button>
@@ -895,11 +1315,12 @@ sessions(){const run=S.accounts.filter(a=>!a.sleep),sl=S.accounts.filter(a=>a.sl
 chat(){const room=activeRoom();const mem=roomMembers(room);
  const cmd=room?room.commander:S.chatCfg.commander,cap=room?(room.cap||3):S.chatCfg.cap,rnd=room?(room.round||0):S.relayRound;
  const parts=`<span class="chatpart"><span class="ava avaInit">N</span>Nova<span class="dot"></span></span>`
- +mem.map(a=>`<span class="chatpart ${a.sleep?'off':''}">${avatarHtml(a,probeOf(a))}${esc(a.name)}${a.id==cmd?' 👑':''}<span class="dot ${a.sleep?'off':''}" title="${a.sleep?t('offline'):t('online')}"></span></span>`).join('');
- const roomBar=`<div style="margin:6px 0"><b>🏠 ${t('chatRooms')}:</b> <button class="mini" style="${!room?'font-weight:700':''}" onclick="S.chatCfg.roomId=0;save();views[cur]()">${t('allAgents')}</button>`
- +S.rooms.map(r=>`<button class="mini" style="${room&&room.id==r.id?'font-weight:700':''}" onclick="S.chatCfg.roomId=${r.id};save();views[cur]()">🏠 ${esc(r.name)} (${(r.members||[]).length})</button>`).join('')
+ +mem.map(a=>`<span class="chatpart ${a.sleep?'off':''}">${avatarHtml(a,probeOf(a))}${esc(a.name)}${a.id==cmd?' 👑':''}${radarDot(a)}<span class="dot ${a.sleep?'off':''}" title="${a.sleep?t('offline'):t('online')}"></span></span>`).join('');
+ const roomBar=`<div style="margin:6px 0"><b>🏠 ${t('chatRooms')}:</b> <button class="mini" style="${!room?'font-weight:700':''}" onclick="S.chatCfg.roomId=0;markRoomRead(0);save();views[cur]()">${t('allAgents')}${roomUnread(0)?' 🔔'+roomUnread(0):''}</button>`
+ +S.rooms.map(r=>`<button class="mini" style="${room&&room.id==r.id?'font-weight:700':''}" onclick="S.chatCfg.roomId=${r.id};markRoomRead(${r.id});save();views[cur]()">🏠 ${esc(r.name)} (${(r.members||[]).length})${roomUnread(r.id)?' 🔔'+roomUnread(r.id):''}</button>`).join('')
  +`<button class="mini" onclick="window._roomForm=window._roomForm=='new'?'':'new';views[cur]()">${t('newRoom')}</button>`
  +(room?`<button class="mini" onclick="window._roomForm=window._roomForm=='edit'?'':'edit';views[cur]()">${t('edit')}</button><button class="mini" onclick="delChatRoom(${room.id})">${t('del')}</button>`:'')+'</div>'
+ +`<div>${roomNotifyHtml(room?room.id:0)}<span class="sub">${t('roomNotifyNote')}</span></div>`
  +(room&&room.disposisi?`<div class="sub">📌 <b>${t('disposisi')}:</b> ${esc(room.disposisi)}</div>`:'')
  +(window._roomForm?chatRoomForm(window._roomForm=='edit'?room:null):'');
  const msgs=S.chat.map((c,i)=>({c,i})).filter(({c})=>(!room||c.roomId==room.id)&&(!window._cq||(c.from+c.text).toLowerCase().includes(window._cq.toLowerCase())))
@@ -909,7 +1330,7 @@ chat(){const room=activeRoom();const mem=roomMembers(room);
    const ava=own?`<span class="ava avaInit">N</span>`:avatarHtml(acc||{name:c.from},acc?probeOf(acc):null);
    return ED=='chat-'+i?`<div class="bubrow ${own?'own':''}">${ava}<div class="bub"><select id="e1"><option ${own?'selected':''}>Nova</option>${S.accounts.map(a=>`<option ${a.name==c.from?'selected':''}>${esc(a.name)}</option>`).join('')}</select>
    <input id="e2" value="${esc(c.text)}" size="42">${saveCancel(`saveChat(${i})`)}</div></div>`
-   :`<div class="bubrow ${own?'own':''}">${ava}<div class="bub"><div class="bubmeta"><b>${esc(c.from)}${acc&&acc.id==cmd?' 👑':''}</b>${c.ts?' · '+fmtTs(c.ts):''}${c.roomId&&!room?' · 🏠 '+esc((S.rooms.find(r=>r.id==c.roomId)||{}).name||''):''}</div>${esc(c.text)}${deliveryHtml(c)}<div>${edDel('chat-'+i,`delItem('chat',${i})`)}</div></div></div>`}).join('')
+   :`<div class="bubrow ${own?'own':''}">${ava}<div class="bub"><div class="bubmeta"><b>${esc(c.from)}${acc&&acc.id==cmd?' 👑':''}</b>${c.ts?' · '+fmtTs(c.ts):''}${c.roomId&&!room?' · 🏠 '+esc((S.rooms.find(r=>r.id==c.roomId)||{}).name||''):''}</div>${quoteHtml(c)}${esc(c.text)}${deliveryHtml(c)}<div><button class="mini" onclick="quoteChat(${i})">↩ ${t('quoteReply')}</button>${edDel('chat-'+i,`delItem('chat',${i})`)}</div></div></div>`}).join('')
   :`<div class="chatempty">💬<br>${t('chatEmpty')}</div>`;
  M.innerHTML=head('chat',t('chatSub'))
  +`<div class="card chatwin"><div class="chathead"><b>💬 ${t('chatWindow')}</b>
@@ -927,6 +1348,7 @@ chat(){const room=activeRoom();const mem=roomMembers(room);
  <br><button class="mini" onclick="document.querySelectorAll('.ctarget').forEach(x=>x.checked=true)">@${t('allWord')}</button>
  ${mem.map(a=>`<button class="mini" onclick="document.querySelector('#ct').value+='@${esc(a.name)} ';document.querySelector('#ct').focus()">@${esc(a.name)}</button>`).join('')}<br>
  <label class="sub">${t('chatAs')}: <select id="cf"><option value="Nova">${t('chatAsNova')}</option>${mem.map(a=>`<option value="${esc(a.name)}">${esc(a.name)} — ${t('chatAsAcc')}</option>`).join('')}</select></label>
+ ${scenarioHtml('#ct')}<br>${window._quote?`<div class="quoteBox"><b>${t('quoteFrom')} ${esc(window._quote.from)}:</b> ${esc(window._quote.text)} <button class="mini" onclick="clearQuote()">${t('quoteCancel')}</button></div>`:''}
  <textarea id="ct" rows="3" placeholder="${t('msgPh')}" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key=='Enter')sendChat()"></textarea>
  <button class="act" onclick="sendChat()">${t('sendAll')}</button>
  <button class="mini" onclick="askTokensAll()">${t('tokAskAll')}</button>
@@ -957,8 +1379,8 @@ monitor(){const probes=S.accounts.map(a=>probeOf(a)).filter(Boolean);
  const avg=withQ.length?Math.round(withQ.reduce((x,p)=>x+ +p.quotaPct,0)/withQ.length):null;
  const hi=withQ.length?S.accounts.map(a=>[a,probeOf(a)]).filter(([,p])=>p&&p.quotaPct!=null)
   .sort((x,y)=>y[1].quotaPct-x[1].quotaPct)[0]:null;
- M.innerHTML=head('monitor',t('monSub'))
- +`<div class="card"><button class="act" onclick="wakeAllNative()">${t('wakeAllBtn')}</button>
+ M.innerHTML=head('monitor',t('monSub'))+radarSummaryHtml()+hubControlsHtml()
+ +`<div class="card"><button class="act" onclick="wakeAccounts(hubVisible().map(a=>a.id))">⚡ ${t('bulkWake')}</button><button class="mini" onclick="sleepAccounts(hubVisible().map(a=>a.id))">💤 ${t('bulkSleep')}</button><button class="mini" onclick="wakeAllNative()">${t('wakeAllBtn')}</button>
  <button class="mini" onclick="refreshNative();views[cur]()">${t('refresh')}</button>
  <span class="sub">${NAT()?t('nativeOn'):t('nativeOff')}</span></div>
  <div class="grid">
@@ -969,7 +1391,7 @@ monitor(){const probes=S.accounts.map(a=>probeOf(a)).filter(Boolean);
  <div class="card"><div class="big">${probes.filter(p=>p.loggedIn).length}/${S.accounts.length}</div>${t('loggedN')}</div>
  </div>`
  +tokenReportHtml()
- +S.accounts.map(a=>{const p=probeOf(a);return `<div class="card">${avatarHtml(a,p)}<b>${esc(a.name)}</b>
+ +hubVisible().map(a=>{const p=probeOf(a);return `<div class="card">${avatarHtml(a,p)}${radarDot(a)}<b>${esc(a.name)}</b> ${radarBadge(a)}
  <span class="badge ${a.sleep?'sleep':''}">${a.sleep?t('sleeping'):stMap(a.status)}</span>
  <br><span class="sub">${esc(a.role)}${(p&&p.plan)||a.plan?' · '+esc((p&&p.plan)||a.plan):''}</span>
  ${probeHtml(a)}
@@ -1260,9 +1682,9 @@ files(){const fa=window._fileAcc||'';
  ${saveCancel(`saveFile(${i})`)}</div>`
  :`<div class="card"><b>${esc(f.name)}</b> <span class="badge">${esc(f.type)}</span>
  <span class="sub">${esc(accName(f.acc))}</span><br>${edDel('file-'+i,`delItem('files',${i})`)}</div>`).join('')||`<div class="card">${t('noFiles')}</div>`)},
-wakeall(){M.innerHTML=head('wakeall',t('wakeSub'))
- +`<div class="card">${S.accounts.map(a=>{const p=probeOf(a);return `<p>${avatarHtml(a,p)}${esc(a.name)} — ${a.sleep?t('sleeping'):t('active')}${p?' · '+(p.loggedIn?t('loggedIn'):t('notLoggedIn')):NAT()?' · '+t('probeUnread'):''}</p>`}).join('')}
- <button class="act" onclick="wakeAllNative()">${t('wakeAllBtn')}</button>
+wakeall(){M.innerHTML=head('wakeall',t('wakeSub'))+radarSummaryHtml()+hubControlsHtml()
+ +`<div class="card">${hubVisible().map(a=>{const p=probeOf(a);return `<p>${avatarHtml(a,p)}${radarDot(a)}${esc(a.name)} ${radarBadge(a)} — ${a.sleep?t('sleeping'):t('active')}${p?' · '+(p.loggedIn?t('loggedIn'):t('notLoggedIn')):NAT()?' · '+t('probeUnread'):''}</p>`}).join('')}
+ <button class="act" onclick="wakeAccounts(hubVisible().map(a=>a.id))">⚡ ${t('bulkWake')}</button><button class="mini" onclick="sleepAccounts(hubVisible().map(a=>a.id))">💤 ${t('bulkSleep')}</button><button class="mini" onclick="wakeAllNative()">${t('wakeAllBtn')}</button>
  <p class="sub">${t('wakeNote')}</p></div>`},
 sysstatus(){const qBy={};NS.queue.forEach(q=>qBy[q.status||'-']=(qBy[q.status||'-']||0)+1);
  M.innerHTML=head('sysstatus',t('sysSub'))
@@ -1278,7 +1700,7 @@ sysstatus(){const qBy={};NS.queue.forEach(q=>qBy[q.status||'-']=(qBy[q.status||'
  <p>✅ ${t('sysBc')}: ${S.broadcasts.length}</p>
  <p>✅ ${t('sysSched')}: ${S.schedules.length} (${S.schedules.filter(s=>new Date(s.when)>new Date()).length} ${t('upcoming')})</p>
  <p>✅ ${t('sysSess')}: ${S.accounts.filter(a=>!a.sleep).length}/${S.accounts.length}</p>
- <button class="mini" onclick="refreshNative();views[cur]()">${t('refresh')}</button></div>`},
+ <button class="mini" onclick="refreshNative();views[cur]()">${t('refresh')}</button></div>`+diagnosticsHtml()+updateHtml()+tourHtml()+changelogHtml()},
 report(){M.innerHTML=head('report',t('repSub'))
  +`<div class="card"><select id="rk"><option>${t('bug')}</option><option>${t('suggestion')}</option></select>
  <input id="rt" placeholder="${t('shortTitle')}" size="36"><br>
@@ -1288,10 +1710,10 @@ report(){M.innerHTML=head('report',t('repSub'))
  <input id="e2" value="${esc(r.title)}" size="36"><br><textarea id="e3" rows="4" cols="60">${esc(r.body)}</textarea><br>
  ${saveCancel(`saveReport(${i})`)}</div>`
  :`<div class="card"><b>[${esc(r.kind)}] ${esc(r.title)}</b><p>${esc(r.body)}</p>
- ${edDel('rep-'+i,`delItem('reports',${i})`)}</div>`).join('')},
-about(){M.innerHTML=head('about')
+ ${edDel('rep-'+i,`delItem('reports',${i})`)}</div>`).join('')+diagnosticsHtml()},
+about(){M.innerHTML=head('about')+changelogBannerHtml()
  +`<div class="card hero"><b>${t('protoVer')}</b><br>${t('aboutBody')}<br>
- <span class="sub">${t('aboutNote')}</span></div>`},
+ <span class="sub">${t('aboutNote')}</span><br><span class="sub">${t('noAutoApprove')}</span></div>`+tourHtml()+updateHtml()+diagnosticsHtml()+changelogHtml()},
 rooms(){M.innerHTML=head('rooms',t('roomsSub'))
  +`<div class="card"><input id="rmn" placeholder="${t('roomName')}"><label class="sub">${t('commander')}: <select id="rmc">${accOpts()}</select></label>
  <label class="sub">${t('roundCap')}: <input id="rmcap" type="number" min="1" max="10" value="3" style="width:56px"></label><br>
@@ -1311,12 +1733,12 @@ rooms(){M.innerHTML=head('rooms',t('roomsSub'))
  <span class="badge ${((r.round||0)>=(r.cap||3))?'wait':''}">${t('relayRound')}: ${r.round||0}/${r.cap||3}</span>
  <button class="mini" onclick="S.rooms[${i}].round=0;save();views[cur]()">${t('resetRound')}</button>
  ${edDel('room-'+i,`delItem('rooms',${i})`)}<br>
- <span class="sub">${t('members')}: ${(r.members||[]).map(accName).join(', ')||'-'}</span>${r.disposisi?`<br><span class="sub">📌 ${t('disposisi')}: ${esc(r.disposisi)}</span>`:''}
- ${(r.msgs||[]).map((m,j)=>`<p><b>${esc(m.from)}:</b> ${esc(m.text)} <span class="sub">${fmtTs(m.ts)}</span> <button class="mini" onclick="S.rooms[${i}].msgs.splice(${j},1);save();views[cur]()">${t('del')}</button></p>`).join('')}
+ <span class="sub">${t('members')}: ${(r.members||[]).map(accName).join(', ')||'-'}</span><br>${roomNotifyHtml(r.id)}${r.disposisi?`<br><span class="sub">📌 ${t('disposisi')}: ${esc(r.disposisi)}</span>`:''}
+ ${(r.msgs||[]).map((m,j)=>`<p>${quoteHtml(m)}<b>${esc(m.from)}:</b> ${esc(m.text)} <span class="sub">${fmtTs(m.ts)}</span> <button class="mini" onclick="quoteRoomMsg(${i},${j})">↩ ${t('quoteReply')}</button> <button class="mini" onclick="S.rooms[${i}].msgs.splice(${j},1);save();views[cur]()">${t('del')}</button></p>`).join('')}
  <br>${(r.members||[]).map(id=>`<button class="mini" onclick="document.querySelector('#rmt${i}').value+='@${esc(accName(id))} '">@${esc(accName(id))}</button>`).join('')}
  <button class="mini" onclick="document.querySelector('#rmt${i}').value+='@${t('allWord')} '">@${t('allWord')}</button><br>
  <select id="rmf${i}">${S.accounts.map(a=>`<option>${esc(a.name)}</option>`).join('')}</select>
- <input id="rmt${i}" placeholder="${t('roomMsg')}" size="40">
+ ${scenarioHtml('#rmt'+i)}<br><input id="rmt${i}" placeholder="${t('roomMsg')}" size="40">
  <button class="act" onclick="sendRoom(${i})">${t('sendRoomMsg')}</button>
  <button class="mini" onclick="supaPush(${i})">${t('supaPush')}</button>
  <button class="mini" onclick="supaPull(${i})">${t('supaPull')}</button></div>`).join('')},
@@ -1325,7 +1747,7 @@ projects(){M.innerHTML=head('projects',t('projSub'))
  <button class="act" onclick="addFolder()">${t('addFolder')}</button><br>
  ${S.folders.map((f,i)=>ED=='folder-'+i?`<span><input id="e1" value="${esc(f)}">${saveCancel(`saveFolder(${i})`)}</span>`
   :`<span class="badge">📁 ${esc(f)} (${S.accounts.filter(a=>a.folder==f).length})</span> ${edDel('folder-'+i,`delFolder(${i})`)}`).join(' ')}
- <br>${S.accounts.map(a=>`<div class="qrow"><b>${esc(a.name)}</b> <select onchange="S.accounts.find(x=>x.id==${a.id}).folder=this.value;save();views[cur]()">
+ <br>${S.accounts.map(a=>`<div class="qrow">${radarDot(a)}<b>${esc(a.name)}</b> ${radarBadge(a)} <select onchange="setAccFolder(${a.id},this.value)">
  <option value="">${t('noFolder')}</option>${S.folders.map(f=>`<option ${a.folder==f?'selected':''}>${esc(f)}</option>`).join('')}</select>${weeklyLeftHtml(a)}</div>`).join('')}</div>
  <div class="card"><input id="pjn" placeholder="${t('projName')}"><input id="pjl" placeholder="${t('sideLabel')}">
  <select id="pja">${accOpts()}</select><select id="pjs"><option>Running</option><option>Done</option><option>Stuck</option></select>
@@ -1345,16 +1767,19 @@ settings(){M.innerHTML=head('settings')
  <option value="Terang" ${S.settings.theme=='Terang'?'selected':''}>${t('light')}</option></select>
  ${t('langWord')}: <select onchange="setLang(this.value)"><option value="id" ${S.settings.lang=='id'?'selected':''}>Bahasa Indonesia</option>
  <option value="en" ${S.settings.lang=='en'?'selected':''}>English</option></select></p>
- <label><input type="checkbox" ${S.settings.notify?'checked':''} onchange="S.settings.notify=this.checked;save()"> ${t('notify')}</label></div>
+ <label><input type="checkbox" ${S.settings.notify?'checked':''} onchange="S.settings.notify=this.checked;save();views[cur]()"> ${t('notify')}</label>
+ <button class="mini" onclick="enableNotify()">🔔 ${t('notifyEnable')}</button>
+ <span class="sub">${S.settings.notify?t('notifyOn'):t('notifyOff')}</span><br><span class="sub">${t('noAutoApprove')}</span></div>
  <div class="card"><b>${t('dataSource')}</b><p class="sub">${t('dataSourceSub')}</p>
  <label>${t('impFile')}: <input type="file" accept=".json" onchange="impData(this)"></label></div>
  <div class="card"><b>${t('dataSess')}</b><p class="sub">${t('dataSessSub')}</p>
  <button class="mini" onclick="exportData()">${t('exportJson')}</button>
- <button class="mini" onclick="if(confirm(t('resetQ'))){localStorage.removeItem('museteam');location.reload()}">${t('resetProto')}</button></div>`}
+ <button class="mini" onclick="if(confirm(t('resetQ'))){localStorage.removeItem('museteam');location.reload()}">${t('resetProto')}</button></div>`+tourHtml()+updateHtml()+diagnosticsHtml()+changelogHtml()}
 };
 window.addAcc=()=>{const n=$('#an').value.trim();if(!n)return alert(t('fillName'));
- S.accounts.push({id:Date.now(),name:n,role:$('#ar').value||'Anggota tim',pin:false,sleep:false,status:'Aktif',plan:$('#ap').value,used:+$('#au').value||0});save();renderNav();views[cur]()};
+ S.accounts.push({id:Date.now(),name:n,role:$('#ar').value||'Anggota tim',pin:false,sleep:false,status:'Aktif',plan:$('#ap').value,used:+$('#au').value||0,folder:($('#af')||{}).value||'',radarSeenAt:0});save();renderNav();views[cur]()};
 window.tog=(id,k)=>{const a=S.accounts.find(x=>x.id==id);a[k]=!a[k];if(k=='sleep'){a.status=a.sleep?'Tidur':'Aktif';if(a.sleep){const n=NAT();if(n&&n.releaseSlot)n.releaseSlot(String(id));}}save();renderNav();views[cur]()};
+window.setAccFolder=(id,f)=>{const a=S.accounts.find(x=>x.id==id);if(a){a.folder=f||'';save();views[cur]()}};
 window.delAcc=id=>{if(confirm(t('delAccQ'))){const n=NAT();if(n&&n.releaseSlot)n.releaseSlot(String(id));S.accounts=S.accounts.filter(a=>a.id!=id);save();renderNav();views[cur]()}};
 window.setUsed=(id,v)=>{S.accounts.find(a=>a.id==id).used=Math.max(0,Math.min(100,+v||0));save()};
 window.addTask=()=>{const x=$('#tt').value.trim();if(!x)return;
@@ -1412,10 +1837,13 @@ window.sendChat=()=>{const x=$('#ct').value.trim();if(!x)return;
  const from=$('#cf').value,fromAcc=S.accounts.find(a=>a.name==from),mid=Date.now();
  const targets=chatTargets(x,fromAcc?fromAcc.id:0,room);
  if(!targets.length)return alert(t('chatTargets'));
- const payload=fromAcc?'[Relay balasan dari '+from+']\n'+x:x;
+ const quote=window._quote||null;
+ const payload=(quote?'> '+t('quoteFrom')+' '+quote.from+': '+quote.text+'\n':'')+(fromAcc?'[Relay balasan dari '+from+']\n'+x:x);
  if(relaySend(chatItems(mid,from,payload,targets,room),room)){
-  S.chat.push({from,text:x,ts:mid,mid,roomId:room?room.id:0,targets:targets.map(a=>a.id)});save();views[cur]()}
- else if(!NAT()){S.chat.push({from,text:x,ts:mid,mid,roomId:room?room.id:0,targets:[],local:true});save();views[cur]()}};
+  S.chat.push({from,text:x,ts:mid,mid,roomId:room?room.id:0,targets:targets.map(a=>a.id),quote});window._quote=null;
+  if(fromAcc)notifyRoom(room?room.id:0,'Muse Team · '+from,x.slice(0,120));
+  markRoomRead(room?room.id:0);save();renderNav();views[cur]()}
+ else if(!NAT()){S.chat.push({from,text:x,ts:mid,mid,roomId:room?room.id:0,targets:[],local:true,quote});window._quote=null;markRoomRead(room?room.id:0);save();renderNav();views[cur]()}};
 window.relayReply=()=>sendChat();
 window.bcast=()=>{const x=$('#bt').value.trim();if(!x)return;
  const to=[...document.querySelectorAll('.bacc:checked')].map(y=>+y.value);
@@ -1615,8 +2043,17 @@ window.addRoom=()=>{const n=$('#rmn').value.trim();if(!n)return alert(t('fillReq
 window.saveRoom=i=>{if(!ev('#e1'))return alert(t('fillRequired'));const r=S.rooms[i];
  Object.assign(r,{name:ev('#e1'),commander:+$('#e2').value,cap:Math.max(1,Math.min(10,+$('#e3').value||3)),
  members:[...document.querySelectorAll('.rmemEdit:checked')].map(x=>+x.value)});ED='';save();views[cur]()};
+window.quoteRoomMsg=(i,j)=>{const r=S.rooms[i],m=(r.msgs||[])[j];if(!m)return;
+ window._roomQuote=window._roomQuote||{};window._roomQuote[r.id]={from:m.from,text:String(m.text||'').slice(0,500)};
+ const el=document.querySelector('#rmt'+i);if(el){el.value='> '+t('quoteFrom')+' '+m.from+': '+String(m.text||'').slice(0,200)+'\n'+el.value;el.focus()}};
 window.sendRoom=i=>{const r=S.rooms[i],x=document.querySelector('#rmt'+i).value.trim();if(!x)return;
- r.msgs??=[];r.msgs.push({from:document.querySelector('#rmf'+i).value,text:x,ts:Date.now()});save();
+ const from=document.querySelector('#rmf'+i).value;
+ const quote=(window._roomQuote||{})[r.id]||null;
+ r.msgs??=[];r.msgs.push({from,text:x,ts:Date.now(),quote});
+ S.chat.push({from,text:x,ts:Date.now(),mid:Date.now(),roomId:r.id,targets:[],local:true,quote});
+ if(window._roomQuote)delete window._roomQuote[r.id];
+ if(from!='Nova')notifyRoom(r.id,'Muse Team · '+r.name,from+': '+x.slice(0,100));
+ markRoomRead(r.id);save();renderNav();
  const low=x.toLowerCase();let targets=[];
  if(low.includes('@'+t('allWord').toLowerCase())||low.includes('@semua')||low.includes('@all'))
   targets=S.accounts.filter(a=>(r.members||[]).includes(a.id));
@@ -1636,8 +2073,12 @@ window.supaPush=async i=>{if(!S.supabase.url||!S.supabase.keyEnc)return alert(t(
 window.supaPull=async i=>{if(!S.supabase.url||!S.supabase.keyEnc)return alert(t('supaNote'));
  const r=S.rooms[i];try{const res=await fetch(S.supabase.url+'/rest/v1/rooms_messages?room=eq.'+encodeURIComponent(r.name)+'&order=ts.asc',
   {headers:await supaHeaders()});if(!res.ok)return alert('Supabase '+res.status);
-  const rows=await res.json();r.msgs=rows.map(x=>({from:x.sender,text:x.text,ts:+x.ts||Date.now()}));
-  save();views[cur]()}catch(e){alert('Supabase: '+e.message)}};
+  const rows=await res.json();const before=(r.msgs||[]).length;
+  r.msgs=rows.map(x=>({from:x.sender,text:x.text,ts:+x.ts||Date.now()}));
+  const fresh=r.msgs.slice(before).filter(m=>m.from!='Nova');
+  fresh.forEach(m=>S.chat.push({from:m.from,text:m.text,ts:m.ts,mid:m.ts,roomId:r.id,targets:[],local:true}));
+  if(fresh.length)notifyRoom(r.id,'Muse Team · '+r.name,fresh[fresh.length-1].from+': '+String(fresh[fresh.length-1].text).slice(0,100));
+  save();renderNav();views[cur]()}catch(e){alert('Supabase: '+e.message)}};
 window.addFolder=()=>{const n=$('#fdn').value.trim();if(!n||S.folders.includes(n))return;S.folders.push(n);save();views[cur]()};
 window.saveFolder=i=>{const old=S.folders[i],n=ev('#e1');if(!n)return;S.folders[i]=n;
  S.accounts.forEach(a=>{if(a.folder==old)a.folder=n});ED='';save();views[cur]()};
@@ -1652,7 +2093,7 @@ window.saveProject=i=>{if(!ev('#e1'))return alert(t('fillRequired'));
 
 const ev=id=>document.querySelector(id).value.trim();
 window.saveAcc=id=>{const a=S.accounts.find(x=>x.id==id);if(!ev('#e1'))return alert(t('fillName'));
- Object.assign(a,{name:ev('#e1'),role:ev('#e2')||a.role,plan:ev('#e3'),used:Math.max(0,Math.min(100,+$('#e4').value||0))});
+ Object.assign(a,{name:ev('#e1'),role:ev('#e2')||a.role,plan:ev('#e3'),used:Math.max(0,Math.min(100,+$('#e4').value||0)),folder:($('#e5')||{}).value||''});
  ED='';save();renderNav();views[cur]()};
 window.saveChat=i=>{if(!ev('#e2'))return alert(t('fillRequired'));S.chat[i].from=$('#e1').value;S.chat[i].text=ev('#e2');ED='';save();views[cur]()};
 window.saveDec=i=>{if(!ev('#e1'))return alert(t('fillRequired'));Object.assign(S.decisions[i],{title:ev('#e1'),acc:+$('#e2').value,status:$('#e3').value});ED='';save();views[cur]()};
@@ -1718,16 +2159,16 @@ window.impVpn=async inp=>{const f=inp.files[0];if(!f)return;const txt=await f.te
 window.addVpnPaste=async()=>{const txt=$('#vconf').value;if(!txt.trim())return;
  const meta=parseVpn(txt);if(!meta)return alert(t('vpnUnknown'));
  S.vpn.push({name:$('#vname').value||'Config',...meta,on:false,conf:await enc(txt)});save();views[cur]()};
-function saveExportFile(txt,name){
+function saveExportFile(txt,name,mime='application/json'){
  if(window.AndroidTeam&&AndroidTeam.saveExport){
    const bytes=new TextEncoder().encode(txt);let bin='';
    bytes.forEach(c=>bin+=String.fromCharCode(c));
-   AndroidTeam.saveExport(btoa(bin),name,'application/json');return}
+   AndroidTeam.saveExport(btoa(bin),name,mime);return}
  if(window.webkit&&webkit.messageHandlers&&webkit.messageHandlers.saveExport){
    const bytes=new TextEncoder().encode(txt);let bin='';
    bytes.forEach(c=>bin+=String.fromCharCode(c));
    webkit.messageHandlers.saveExport.postMessage({base64:btoa(bin),fileName:name});return}
- const b=new Blob([txt],{type:'application/json'});
+ const b=new Blob([txt],{type:mime});
  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click();
  setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
 window.exportData=async()=>{saveExportFile(JSON.stringify(S,null,2),'muse-team-data.json')};
@@ -2030,8 +2471,10 @@ window.pairSync=async push=>{const{url,key}=await ownServer('#pairUrl','#pairTok
   window._pairMsg=(push?t('pairPush'):t('pairPull'))+' · HTTP '+r.status+'\n'+txt.slice(0,2000);
   if(!push&&r.ok){try{const j=JSON.parse(txt);const arr=Array.isArray(j)?j:j.chat;
    if(Array.isArray(arr)){const seen=new Set(S.chat.map(c=>c.from+'|'+c.text+'|'+(c.ts||'')));
-    arr.forEach(c=>{const k=c.from+'|'+c.text+'|'+(c.ts||'');
-     if(!seen.has(k)){S.chat.push(c);seen.add(k)}});save()}}catch(e){}}}
+    let fresh=[];arr.forEach(c=>{const k=c.from+'|'+c.text+'|'+(c.ts||'');
+     if(!seen.has(k)){S.chat.push(c);seen.add(k);if(c.from!='Nova')fresh.push(c)}});
+    if(fresh.length)notifyRoom(fresh[fresh.length-1].roomId||0,'Muse Team',fresh[fresh.length-1].from+': '+String(fresh[fresh.length-1].text).slice(0,100));
+    save();renderNav()}}catch(e){}}}
  catch(e){window._pairMsg=t('fetchErr')+e.message}
  views[cur]()};
 refreshNative();applyTheme();applyChrome();renderNav();views[cur]();

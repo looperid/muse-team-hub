@@ -9,6 +9,9 @@ contextBridge.exposeInMainWorld('teamNative',{
  setAccountProxy:(a,p)=>call('proxy',a,p), setGlobalProxy:p=>call('globalProxy',p),
  collectSessions:j=>ipcRenderer.invoke('team:collectSessions',j),
  restoreSessions:j=>ipcRenderer.invoke('team:restoreSessions',j),
+ notify:(title,body)=>call('notify',title,body),
+ diagnostics:()=>call('diagnostics'),
+ downloadUpdate:(url,name,sha)=>ipcRenderer.invoke('team:downloadUpdate',url,name,sha),
  tabsState:()=>call('tabsState'), tabSelect:id=>call('tabSelect',id),
  tabClose:id=>call('tabClose',id)});
 ipcRenderer.on('team:event',(_e,json)=>{if(window.__nativeEvent)window.__nativeEvent(json)});

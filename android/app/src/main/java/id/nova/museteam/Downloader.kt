@@ -53,6 +53,9 @@ object Downloader {
         "image/bmp", "image/x-ms-bmp" -> "bmp"; "image/svg+xml" -> "svg"
         "image/avif" -> "avif"; "image/heic" -> "heic"; "image/heif" -> "heif"
         "application/pdf" -> "pdf"; "application/json" -> "json"
+        "application/vnd.android.package-archive" -> "apk"
+        "application/x-msdownload" -> "exe"
+        "application/x-apple-diskimage" -> "dmg"
         "application/zip" -> "zip"; "application/x-rar-compressed" -> "rar"
         "application/x-7z-compressed" -> "7z"; "application/gzip" -> "gz"
         "application/epub+zip" -> "epub"
@@ -85,6 +88,9 @@ object Downloader {
             "avif" -> "image/avif"; "heic" -> "image/heic"
             "heif" -> "image/heif"
             "pdf" -> "application/pdf"; "json" -> "application/json"
+            "apk" -> "application/vnd.android.package-archive"
+            "exe" -> "application/x-msdownload"
+            "dmg" -> "application/x-apple-diskimage"
             "zip" -> "application/zip"; "rar" -> "application/x-rar-compressed"
             "7z" -> "application/x-7z-compressed"; "gz" -> "application/gzip"
             "tar" -> "application/x-tar"; "epub" -> "application/epub+zip"
@@ -223,7 +229,7 @@ object Downloader {
             declared in listOf("application/zip",
                 "application/x-rar-compressed", "application/x-7z-compressed",
                 "application/gzip") ||
-                extName in listOf("zip", "rar", "7z", "gz") -> "archive"
+                extName in listOf("zip", "rar", "7z", "gz", "apk") -> "archive"
             extName in listOf("doc", "xls", "ppt") -> "application/x-ole-storage"
             extName in listOf("docx", "xlsx", "pptx", "odt", "ods", "odp", "epub") ->
                 "application/zip"
@@ -272,7 +278,7 @@ object Downloader {
             name.substringAfterLast('.', "").lowercase() != ext &&
             sniffed != null && extName !in
                 listOf("docx", "xlsx", "pptx", "odt", "ods", "odp", "epub",
-                    "doc", "xls", "ppt", "jpg", "jpeg", "htm"))
+                    "doc", "xls", "ppt", "jpg", "jpeg", "htm", "apk", "exe", "dmg"))
             name = name.substringBeforeLast('.', name) + "." + ext
         val published = publish(ctx, tmp, name, finalMime)
         tmp.delete()

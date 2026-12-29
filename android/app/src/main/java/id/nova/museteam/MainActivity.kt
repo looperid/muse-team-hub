@@ -12,6 +12,8 @@ package id.nova.museteam
 //   decide(decisionId,choice), startVpn(configText,type), stopVpn(),
 //   checkIp(), setAccountProxy(accountId,proxyUrl),
 //   syncAccountTabs(json) — daftar akun UI untuk strip tab di panel akun
+//   notify(title,body), diagnostics(), downloadUpdate(url,name,sha256)
+//   v0.6.8: radar/hub/room-notify/changelog-tour/diagnostik/update checksum
 //   + kompatibilitas lama: openAccount(accountId), saveExport(b64,name,mime)
 // Event balik: window.__nativeEvent(jsonString)
 import android.Manifest
@@ -340,6 +342,137 @@ class MainActivity : ComponentActivity() {
             // v0.6.0: slot pool 50 tidak pernah dilepas sebelumnya,
             // sehingga akun tidur/terhapus tetap memakan slot selamanya.
             SlotPool.release(this@MainActivity, SlotPool.canonical(accountId))
+        }
+
+
+        /** v0.6.8 notifikasi room/keputusan dari UI (mute/nada di UI). */
+        @JavascriptInterface
+        fun notify(title: String, body: String) {
+            runOnUiThread {
+                ensureNotificationPermission()
+                val open = Intent(this@MainActivity, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                Notify.post(this@MainActivity, Notify.CHANNEL_AKUN,
+                    7000 + (title + body).hashCode().mod(100000),
+                    title.take(120).ifBlank { "Muse Team" },
+                    body.take(300), open)
+            }
+        }
+
+        /** v0.6.8 diagnostik mentah lokal; UI yang meredaksi sebelum tampil/bagikan. */
+        @JavascriptInterface
+        fun diagnostics(): String {
+            val crash = NativeStore.getSingleton(this@MainActivity, "crash")
+            val tail = try {
+                val f = java.io.File(filesDir, "crash-log.txt")
+                if (f.exists()) f.readText().takeLast(12000) else ""
+            } catch (e: Exception) { "" }
+            return (crash?.toString() ?: "{}") + "\n" + tail
+        }
+
+        /** v0.6.8 unduh aset update resmi + verifikasi SHA-256.
+         *  Hanya rilis looperid/muse-team-hub; checksum wajib cocok
+         *  sebelum diterbitkan ke Download. Tidak pasang otomatis. */
+        @JavascriptInterface
+        fun downloadUpdate(url: String, name: String, sha256: String): String {
+            val expected = sha256.lowercase()
+            val first = try { java.net.URL(url) } catch (e: Exception) { null }
+            if (first == null || first.protocol != "https" ||
+                first.host != "github.com" ||
+                !first.path.startsWith("/looperid/muse-team-hub/releases/download/") ||
+                !expected.matches(Regex("[a-f0-9]{64}"))) {
+                return JSONObject().put("ok", false)
+                    .put("detail", "URL/checksum bukan aset rilis resmi").toString()
+            }
+            val safeName = Downloader.sanitizeName(name, null)
+            Thread {
+                var result = JSONObject().put("ok", false)
+                    .put("name", safeName).put("ts", System.currentTimeMillis())
+                var current = url
+                val allowed = setOf("github.com",
+                    "objects.githubusercontent.com",
+                    "release-assets.githubusercontent.com")
+                val tmp = java.io.File(cacheDir, "update-$safeName.part")
+                try {
+                    var done = false
+                    repeat(6) {
+                        if (done) return@repeat
+                        val u = java.net.URL(current)
+                        if (u.protocol != "https" || u.host !in allowed)
+                            throw IllegalStateException("pengalihan ke host tak diizinkan: ${u.host}")
+                        val conn = u.openConnection() as java.net.HttpURLConnection
+                        conn.instanceFollowRedirects = false
+                        conn.connectTimeout = 30_000
+                        conn.readTimeout = 120_000
+                        conn.setRequestProperty("User-Agent", "MuseTeam/0.6.8")
+                        val code = conn.responseCode
+                        if (code in 301..308 && code != 304) {
+                            val loc = conn.getHeaderField("Location")
+                            conn.disconnect()
+                            if (loc.isNullOrBlank())
+                                throw IllegalStateException("pengalihan tanpa tujuan")
+                            current = java.net.URL(u, loc).toString()
+                            return@repeat
+                        }
+                        if (code !in 200..299) {
+                            conn.disconnect()
+                            throw IllegalStateException("HTTP $code")
+                        }
+                        val digest = java.security.MessageDigest.getInstance("SHA-256")
+                        conn.inputStream.use { input ->
+                            tmp.outputStream().use { out ->
+                                val buf = ByteArray(64 * 1024)
+                                while (true) {
+                                    val n = input.read(buf)
+                                    if (n < 0) break
+                                    digest.update(buf, 0, n)
+                                    out.write(buf, 0, n)
+                                }
+                            }
+                        }
+                        val got = digest.digest().joinToString("") {
+                            "%02x".format(it) }
+                        if (got != expected) {
+                            tmp.delete()
+                            throw IllegalStateException("checksum tidak cocok")
+                        }
+                        val mime = Downloader.mimeForName(safeName, null)
+                        val saved = Downloader.saveFile(
+                            this@MainActivity, tmp, safeName, mime)
+                        tmp.delete()
+                        if (!saved.ok)
+                            throw IllegalStateException(saved.detail)
+                        NativeStore.logDownload(this@MainActivity,
+                            saved.name, "", saved.size)
+                        result = JSONObject().put("ok", true)
+                            .put("name", saved.name)
+                            .put("path", "Download/" + saved.name)
+                            .put("sha256", got)
+                            .put("ts", System.currentTimeMillis())
+                        done = true
+                    }
+                    if (!done) throw IllegalStateException("terlalu banyak pengalihan")
+                } catch (e: Exception) {
+                    tmp.delete()
+                    result.put("detail", e.message ?: e.javaClass.simpleName)
+                        .put("ts", System.currentTimeMillis())
+                }
+                NativeStore.putSingleton(this@MainActivity,
+                    "updateDownload", result)
+                runOnUiThread {
+                    Notify.post(this@MainActivity, Notify.CHANNEL_AKUN,
+                        7100, "Pembaruan Muse Team",
+                        if (result.optBoolean("ok"))
+                            "Checksum cocok, berkas di folder Download. Pasang manual."
+                        else "Unduh/verifikasi gagal: " +
+                            result.optString("detail"),
+                        Intent(this@MainActivity, MainActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+                    emitNativeEvent("updateDownload")
+                }
+            }.start()
+            return JSONObject().put("pending", true)
+                .put("name", safeName).toString()
         }
 
         @JavascriptInterface

@@ -3,7 +3,7 @@ import WebKit
 import CryptoKit
 import UserNotifications
 
-// Muse Team Hub iOS v0.6.7 — kerangka orisinal SwiftUI + WKWebView.
+// Muse Team Hub iOS v0.6.8 — kerangka orisinal SwiftUI + WKWebView.
 // Layar utama memuat UI tim penuh dari bundle (web/index.html, sama dengan
 // prototipe web/Android/Windows/macOS). Tombol "buka panel" di UI web
 // memanggil window.open('https://muse.ai/#akun-<id>', 'akun-<id>'):
@@ -14,7 +14,7 @@ import UserNotifications
 // .default()). WKWebView tiap tab dipertahankan hidup selama tabnya ada,
 // jadi pindah tab tidak memuat ulang halaman.
 // Login manual oleh pengguna; tanpa otomasi login/kirim/persetujuan.
-let museTeamVersion = "0.6.7"
+let museTeamVersion = "0.6.8"
 
 /// v0.6.7: domain navigasi tepercaya (muse.ai/meta/facebook/google
 /// + subdomain, termasuk meta.ai/instagram.com/googleapis.com/
@@ -42,7 +42,7 @@ func stableUUID(for accountId: String) -> UUID {
                        bytes[12], bytes[13], bytes[14], bytes[15]))
 }
 
-/// State native iOS v0.6.7 (probe/unduhan/antrean/keputusan) di UserDefaults.
+/// State native iOS v0.6.8 (probe/unduhan/antrean/keputusan) di UserDefaults.
 enum NativeStore {
     static var json: String {
         get { UserDefaults.standard.string(forKey: "nativeState") ??
@@ -354,6 +354,62 @@ class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDe
         state.loadError = "Tersimpan di Documents: \(dest.lastPathComponent) " +
             "/ Saved to Documents"
     }
+    /// v0.6.8 unduh aset update resmi + verifikasi SHA-256 ke Documents.
+    /// Hanya rilis looperid/muse-team-hub; checksum wajib cocok, berkas
+    /// salah checksum dihapus. Tidak pasang otomatis (iOS/TestFlight).
+    func verifyUpdate(url: String, name: String, sha256: String) {
+        let expected = sha256.lowercased()
+        func report(_ ok: Bool, _ detail: String) {
+            let safe = detail.replacingOccurrences(of: "'", with: "")
+                .replacingOccurrences(of: "\\", with: "")
+            DispatchQueue.main.async {
+                self.mainWebView?.evaluateJavaScript(
+                    "window._updateMsg='" +
+                    (ok ? "Checksum cocok ✓ berkas tersimpan: "
+                        : "Unduh/verifikasi gagal: ") + safe +
+                    "';if(window.views&&window.cur)views[cur]()")
+            }
+        }
+        guard let u = URL(string: url), u.scheme == "https",
+              u.host == "github.com",
+              u.path.hasPrefix("/looperid/muse-team-hub/releases/download/"),
+              expected.range(of: "^[a-f0-9]{64}$",
+                             options: .regularExpression) != nil else {
+            report(false, "URL/checksum bukan aset rilis resmi"); return
+        }
+        let safe = (name as NSString).lastPathComponent
+        URLSession.shared.downloadTask(with: u) { tmp, _, error in
+            guard let tmp, error == nil else {
+                report(false, error?.localizedDescription ?? "unduhan gagal")
+                return
+            }
+            do {
+                var hasher = SHA256()
+                let handle = try FileHandle(forReadingFrom: tmp)
+                while true {
+                    let chunk = handle.readData(ofLength: 64 * 1024)
+                    if chunk.isEmpty { break }
+                    hasher.update(data: chunk)
+                }
+                try handle.close()
+                let got = hasher.finalize()
+                    .map { String(format: "%02x", $0) }.joined()
+                guard got == expected else {
+                    try? FileManager.default.removeItem(at: tmp)
+                    report(false, "checksum tidak cocok"); return
+                }
+                let docs = FileManager.default.urls(
+                    for: .documentDirectory, in: .userDomainMask).first!
+                let dest = docs.appendingPathComponent(safe)
+                try? FileManager.default.removeItem(at: dest)
+                try FileManager.default.copyItem(at: tmp, to: dest)
+                report(true, "Documents/" + safe)
+            } catch {
+                report(false, error.localizedDescription)
+            }
+        }.resume()
+    }
+
     // Jembatan ekspor JSON tim dari UI web -> Documents.
     func userContentController(_ userContentController: WKUserContentController,
                                didReceive message: WKScriptMessage) {
@@ -382,6 +438,11 @@ class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDe
                 NativeStore.notify(body["title"] as? String ?? "Muse Team",
                                    body["body"] as? String ?? "",
                                    after: body["after"] as? TimeInterval ?? 1)
+            }
+            if action == "downloadUpdate" {
+                verifyUpdate(url: body["url"] as? String ?? "",
+                             name: body["name"] as? String ?? "",
+                             sha256: body["sha256"] as? String ?? "")
             }
             return
         }
@@ -422,7 +483,11 @@ struct TeamWebView: UIViewRepresentable {
         let cfg = WKWebViewConfiguration()
         cfg.userContentController.add(context.coordinator, name: "saveExport")
         cfg.userContentController.add(context.coordinator, name: "teamNative")
+        let diagJson = (try? JSONSerialization.data(
+            withJSONObject: [UserDefaults.standard.string(forKey: "rendererLog") ?? ""]))
+            .flatMap { String(data: $0, encoding: .utf8) } ?? "[\"\"]"
         let shim = """
+        window.__iosDiag = (\(diagJson))[0] || '';
         window.__iosState = localStorage.getItem('iosNativeState') ||
           JSON.stringify({probes:{},downloads:[],decisions:[],queue:[],
             vpn:{state:'tidak-didukung',detail:'VPN iOS butuh Network Extension entitlement.'},
@@ -450,7 +515,15 @@ struct TeamWebView: UIViewRepresentable {
           checkIp: () => { fetch('https://api.ipify.org?format=json').then(r=>r.json())
             .then(j=>window.__iosMut(s=>{ if(!s.ip.before)s.ip.before=j.ip; else s.ip.after=j.ip; }));
             return 'ok'; },
-          setAccountProxy: (a,p) => window.__iosMut(s => { if(p)s.proxies[a]=p; else delete s.proxies[a]; })
+          setAccountProxy: (a,p) => window.__iosMut(s => { if(p)s.proxies[a]=p; else delete s.proxies[a]; }),
+          notify: (title,body) => window.webkit.messageHandlers.teamNative.postMessage(
+            {action:'notify',title:String(title||'Muse Team'),body:String(body||''),after:1}),
+          diagnostics: () => window.__iosDiag || '',
+          downloadUpdate: (url,name,sha256) => {
+            window.webkit.messageHandlers.teamNative.postMessage(
+              {action:'downloadUpdate',url:String(url||''),name:String(name||''),
+               sha256:String(sha256||'')});
+            return JSON.stringify({pending:true,name:String(name||'')}); }
         };
         """
         cfg.userContentController.addUserScript(WKUserScript(
