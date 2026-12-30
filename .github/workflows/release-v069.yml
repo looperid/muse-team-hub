@@ -14,17 +14,17 @@ jobs:
         with: {ref: main}
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: '17'}
-      - name: Restore signing keystore
-        env: {KS_B64: '${{ secrets.ANDROID_KEYSTORE_BASE64 }}'}
+      - name: Keystore tetap
+        env: {KS: '${{ secrets.MUSETEAM_KEYSTORE_B64 }}'}
         run: |
-          if [ -n "$KS_B64" ]; then
-            echo "$KS_B64" | base64 -d > android/museteam.jks
-            echo "keystore restored: $(stat -c%s android/museteam.jks) bytes"
-          else echo '::warning::ANDROID_KEYSTORE_BASE64 empty - APK will be debug-signed'; fi
+          if [ -z "$KS" ]; then echo '::error::Secret MUSETEAM_KEYSTORE_B64 kosong'; exit 1; fi
+          mkdir -p android/keystore
+          echo "$KS" | base64 -d > android/keystore/debug.keystore
+          keytool -list -keystore android/keystore/debug.keystore -storepass android -alias androiddebugkey > /dev/null
+          echo keystore-ok
       - uses: gradle/actions/setup-gradle@v4
         with: {gradle-version: '8.9'}
-      - run: gradle :app:assembleDebug --stacktrace
-        working-directory: android
+      - run: gradle -p android assembleDebug --stacktrace
       - run: |
           mkdir -p out; ls -lh android/app/build/outputs/apk/debug/
           cp android/app/build/outputs/apk/debug/*.apk out/MuseTeam-v0.6.9.apk
