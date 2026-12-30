@@ -1,0 +1,164 @@
+name: Release v0.6.9
+on:
+  push:
+    paths: ['.github/workflows/release-v069.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main, fetch-depth: 0}
+      - name: Apply staged v0.6.9 files (0ecb0ff) and bump version
+        run: |
+          set -eux
+          if [ -f muse-team-v0.6.9-0ecb0ff.zip ]; then
+            python3 - <<'PY'
+          import zipfile
+          z=zipfile.ZipFile('muse-team-v0.6.9-0ecb0ff.zip')
+          names=[n for n in z.namelist() if not n.endswith('/')]
+          print('\n'.join(names))
+          known={'android','apple','web','windows','.github','README.md','LICENSE','.gitignore','ARSITEKTUR.md'}
+          firsts={n.split('/')[0] for n in names}
+          strip=len(firsts)==1 and list(firsts)[0] not in known and all('/' in n for n in names)
+          for n in names:
+              dest=n.split('/',1)[1] if strip else n
+              if dest and not dest.startswith('..'):
+                  data=z.read(n)
+                  import os; os.makedirs(os.path.dirname(dest) or '.',exist_ok=True)
+                  open(dest,'wb').write(data)
+          PY
+            rm muse-team-v0.6.9-0ecb0ff.zip
+          else
+            echo 'ZIP already applied'
+          fi
+          grep -rl --exclude-dir=.git '0\.6\.8' . | grep -v 'release-v069.yml' | xargs -r sed -i 's/0\.6\.8/0.6.9/g'
+          sed -i 's/versionCode = 45/versionCode = 46/' android/app/build.gradle.kts || true
+          grep -R '0.6.9' windows/package.json android/app/build.gradle.kts || true
+          grep -n versionCode android/app/build.gradle.kts || true
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git status --short
+          if ! git diff --cached --quiet; then
+            git commit -m 'Release v0.6.9 (apply 0ecb0ff)'
+            git push origin HEAD:main || (git pull --rebase origin main && git push origin HEAD:main)
+          fi
+  android:
+    needs: apply
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.7'}
+      - run: gradle :app:assembleRelease --stacktrace
+        working-directory: android
+      - run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/release/app-release.apk out/MuseTeam-v0.6.9.apk
+          ls -lh out
+      - uses: actions/upload-artifact@v4
+        with: {name: rel-android, path: out/*}
+  windows:
+    needs: apply
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main}
+      - uses: actions/setup-node@v4
+        with: {node-version: '20', cache: npm, cache-dependency-path: windows/package-lock.json}
+      - run: npm ci || npm install
+        working-directory: windows
+        shell: bash
+      - run: npm run build:win
+        working-directory: windows
+      - shell: bash
+        run: |
+          mkdir -p out; ls -R windows/dist || true
+          cp windows/dist/*.exe out/MuseTeam-Setup-v0.6.9.exe
+          ls -lh out
+      - uses: actions/upload-artifact@v4
+        with: {name: rel-windows, path: out/*}
+  macos:
+    needs: apply
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main}
+      - uses: actions/setup-node@v4
+        with: {node-version: '20', cache: npm, cache-dependency-path: windows/package-lock.json}
+      - run: npm ci || npm install
+        working-directory: windows
+      - run: npm run build:mac
+        working-directory: windows
+      - run: |
+          mkdir -p out; ls -R windows/dist || true
+          for f in windows/dist/*.dmg; do [ -f "$f" ] && cp "$f" out/MuseTeam-v0.6.9.dmg; done
+          for f in windows/dist/*.zip; do [ -f "$f" ] && cp "$f" out/MuseTeam-v0.6.9-mac.zip; done
+          ls -lh out; test -n "$(ls -A out)"
+      - uses: actions/upload-artifact@v4
+        with: {name: rel-macos, path: out/*}
+  ios:
+    needs: apply
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main}
+      - name: Build unsigned IPA
+        run: |
+          set -eux
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          mkdir -p Payload/MuseTeam.app
+          cp apple/ios/MuseTeam/Info.plist Payload/MuseTeam.app/Info.plist
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleShortVersionString 0.6.9' Payload/MuseTeam.app/Info.plist || true
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleVersion 46' Payload/MuseTeam.app/Info.plist || true
+          xcrun swiftc -sdk "$SDK" -target arm64-apple-ios16.0 -O -o Payload/MuseTeam.app/MuseTeam apple/ios/MuseTeam/*.swift -framework SwiftUI -framework UIKit -framework Foundation -framework WebKit
+          mkdir -p out
+          zip -qry out/MuseTeam-v0.6.9-unsigned.ipa Payload
+          ls -lh out
+      - uses: actions/upload-artifact@v4
+        with: {name: rel-ios, path: out/*}
+  publish:
+    needs: [android, windows, macos, ios]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main}
+      - uses: actions/download-artifact@v4
+        with: {path: dist, merge-multiple: true}
+      - name: Create beta pre-release with all platform assets
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          set -eux; ls -lh dist
+          cat > notes.md <<'EOF'
+          Muse Team Hub v0.6.9 (Beta)
+
+          Nova approved beta. Local commit 0ecb0ff applied to main.
+
+          Assets: Android APK, Windows installer, macOS build, iOS unsigned IPA (sideload / AltStore / SideStore).
+          EOF
+          if gh release view v0.6.9 >/dev/null 2>&1; then
+            gh release upload v0.6.9 dist/* --clobber
+            gh release edit v0.6.9 --title 'Muse Team Hub v0.6.9 (Beta)' --notes-file notes.md --prerelease
+          else
+            gh release create v0.6.9 dist/* --target main --title 'Muse Team Hub v0.6.9 (Beta)' --notes-file notes.md --prerelease
+          fi
+          gh release view v0.6.9 --json tagName,name,isPrerelease,url,assets
+  cleanup:
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main, fetch-depth: 0}
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git rm .github/workflows/release-v069.yml
+          git commit -m 'Remove one-off v0.6.9 release workflow'
+          git push origin HEAD:main || (git pull --rebase origin main && git push origin HEAD:main)
