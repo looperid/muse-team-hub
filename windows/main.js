@@ -1,5 +1,5 @@
-// Muse Team Hub Electron v0.6.8 — orisinal Nova-Winova.
-// v0.6.8: radar/hub/bulk, room notify/skenario/quote, changelog/tour,
+// Muse Team Hub Electron v0.6.9 — orisinal Nova-Winova.
+// v0.6.9: radar/hub/bulk, room notify/skenario/quote, changelog/tour,
 // diagnostik teredaksi, cek update GitHub berchecksum. Auto-approve ditolak.
 // v0.6.7: panel akun (ke-13+) tidak lagi terlempar ke browser luar.
 // Navigasi/window.open domain tepercaya (muse.ai, meta.com, meta.ai,
@@ -184,15 +184,24 @@ function ensureInternalUi(){
   if(u&&!isLocalHomeUrl(u))recoverInternal('main-ui');}}catch(_){}
  try{if(tabBarView&&!isGone(tabBarView)){const u=tabBarView.webContents.getURL();
   if(u&&!isLocalTabBarUrl(u))recoverInternal('tab-bar');}}catch(_){}}
-let ST={probes:{},downloads:[],decisions:[],queue:[],vpn:{state:'mati',detail:'Tunnel sistem tidak dibundel di Electron; pakai VPN sistem/proxy per akun.'},ip:{before:'',after:''},proxies:{},schedules:{},vpnGlobal:{on:false,proxy:''},tokenProbe:{}};
+let ST={probes:{},downloads:[],decisions:[],queue:[],vpn:{state:'mati',detail:'Tunnel sistem tidak dibundel di Electron; pakai VPN sistem/proxy per akun.'},ip:{before:'',after:''},proxies:{},blockedProxies:{},route:{desired:'direct',gen:0,state:'direct',reason:'',verifiedAt:0},schedules:{},vpnGlobal:{on:false,proxy:''},tokenProbe:{}};
+const DEAD_PROXY='socks5://127.0.0.1:9'; /* fail-closed dead-end Tahap 0 */
 const stateFile=()=>path.join(app.getPath('userData'),'native-state.json');
 const validProxy=p=>/^(https?|socks[45]):\/\/[^\s/:@]+(:[^\s/@]+)?@?[^\s/:]+:\d{1,5}$/i.test(p||'')||/^[^\s/:]+:\d{1,5}$/.test(p||'');
 function loadState(){try{Object.assign(ST,JSON.parse(fs.readFileSync(stateFile(),'utf8')))}catch(e){}
- // Status ON lama tanpa proxy valid adalah sisa bug profil .conf desktop:
- // Electron tidak menjalankan tunnel, jadi jangan warisi klaim ON palsu.
- if(!ST.vpnGlobal||!ST.vpnGlobal.proxy||!validProxy(ST.vpnGlobal.proxy)){
-  ST.vpnGlobal={on:false,proxy:(ST.vpnGlobal&&ST.vpnGlobal.proxy)||''};
-  if(ST.vpn&&ST.vpn.state=='menyala')ST.vpn={state:'mati',detail:'Profil .conf/.ovpn impor hanya tersimpan di Windows/macOS; tunnel tidak dibundel di Electron. Aktifkan Proton VPN/WireGuard resmi sebagai VPN sistem, atau isi proxy global.'};}}
+ ST.blockedProxies=ST.blockedProxies||{};
+ ST.route=ST.route||{desired:(ST.vpnGlobal&&ST.vpnGlobal.on)?'vpn':'direct',gen:0,
+  state:(ST.vpnGlobal&&ST.vpnGlobal.on)?'pending':'direct',reason:'',verifiedAt:0};
+ /* Tahap 0: ON lama tidak diwarisi sebagai terbukti. Proxy valid ->
+    pending sampai probe IP membuktikan berubah; proxy tidak valid ->
+    blocked dead-end, bukan jatuh ke direct. */
+ if(ST.route.desired=='vpn'){
+  ST.vpnGlobal={on:true,proxy:(ST.vpnGlobal&&ST.vpnGlobal.proxy)||''};
+  if(!validProxy(ST.vpnGlobal.proxy)){ST.route.state='blocked';
+   ST.route.reason='Proxy global tidak valid/kosong — fail-closed dead-end.'}
+  else if(ST.route.state=='verified'&&Date.now()-(ST.route.verifiedAt||0)>15*60*1000)
+   ST.route.state='pending';
+ }else{ST.route.state='direct';ST.vpnGlobal={on:false,proxy:(ST.vpnGlobal&&ST.vpnGlobal.proxy)||''}}}
 function saveState(){try{fs.writeFileSync(stateFile(),JSON.stringify(ST))}catch(e){}
  if(homeView&&!isGone(homeView))homeView.webContents.send('team:event',JSON.stringify(ST));}
 function chromeUA(){const c=process.versions.chrome||'131.0.0.0';const os=process.platform==='darwin'?'Macintosh; Intel Mac OS X 10_15_7':'Windows NT 10.0; Win64; x64';
@@ -584,11 +593,12 @@ function attachRendererRecovery(target,accountId,fallbackUrl){
   if(isInternal){schedule('did-fail-load code='+code,url);return;}
   // v0.6.0: akun baru (ke-13+) gagal memuat langsung tampil error tanpa
   // kode. Semua kode kini dicoba ulang terbatas; percobaan >=2 bersihkan
-  // cache (bukan cookie/login), >=3 paksa rute langsung (proxy basi
+  // cache (bukan cookie/login); rute tidak dipaksa langsung (proxy basi
   // per akun/global bisa memblokir partition baru).
   const tries=times.length;
   if(tries>=1&&accountId!=='main-ui'&&accountId!=='tab-bar'){try{wc.session.clearCache();}catch(e){}}
-  if(tries>=2&&accountId!=='main-ui'&&accountId!=='tab-bar'){try{wc.session.setProxy({mode:'direct'});}catch(e){}}
+  /* Tahap 0 fail-closed: kegagalan muat TIDAK memaksa rute langsung;
+     rute terpilih (proxy/blocked) tetap berlaku sampai Nova mengubahnya. */
   if(schedule('did-fail-load code='+code,url))return;
   errorPage(target,url||lastUrl,'Kode error / Error code: '+code+' '+desc,accountId);
  });
@@ -610,15 +620,36 @@ function attachRendererRecovery(target,accountId,fallbackUrl){
    if(!schedule('loadURL-rejected code='+lastFail.code,url||lastUrl))
     errorPage(target,url||lastUrl,errDetail(e),accountId);}};
 }
+function routeGenBump(desired,state,reason=''){ST.route.gen=(ST.route.gen||0)+1;
+ ST.route.desired=desired;ST.route.state=state;ST.route.reason=reason;
+ if(state!='verified')ST.route.verifiedAt=0;
+ ST.vpnGlobal.on=(desired=='vpn');return ST.route.gen}
 function applyRoute(ses,id){const g=ST.vpnGlobal||{};
- if(g.on&&validProxy(g.proxy))ses.setProxy({proxyRules:g.proxy}).catch(()=>{});
- else if(id&&ST.proxies[id])ses.setProxy({proxyRules:ST.proxies[id]}).catch(()=>{});
+ /* Fail-closed: rute terpilih yang tidak terbukti/tidak valid diarahkan
+    ke dead-end, tidak pernah diam-diam ke direct. Direct hanya bila
+    Nova memilihnya (desired direct) dan akun itu tanpa proxy. */
+ if(ST.route.desired=='vpn'){
+  if(ST.route.state=='blocked'||!validProxy(g.proxy))
+   ses.setProxy({proxyRules:DEAD_PROXY}).catch(()=>{});
+  else ses.setProxy({proxyRules:g.proxy}).catch(()=>{});}
+ else if(id&&ST.blockedProxies&&ST.blockedProxies[id])
+  ses.setProxy({proxyRules:DEAD_PROXY}).catch(()=>{});
+ else if(id&&ST.proxies[id]){
+  if(validProxy(ST.proxies[id]))ses.setProxy({proxyRules:ST.proxies[id]}).catch(()=>{});
+  else ses.setProxy({proxyRules:DEAD_PROXY}).catch(()=>{});}
  else ses.setProxy({mode:'direct'}).catch(()=>{});}
 function applyGlobalProxy(){applyRoute(session.defaultSession);
- const ids=new Set([...Object.keys(ST.proxies||{}),...accountTabs.keys()]);
+ const ids=new Set([...Object.keys(ST.proxies||{}),
+  ...Object.keys(ST.blockedProxies||{}),...accountTabs.keys()]);
  ids.forEach(id=>applyRoute(session.fromPartition('persist:'+id),id));
- ST.vpn=(ST.vpnGlobal.on&&validProxy(ST.vpnGlobal.proxy))?{state:'menyala',detail:'Proxy global seluruh aplikasi: '+ST.vpnGlobal.proxy}
-  :{state:'mati',detail:'Rute langsung (proxy per akun tetap berlaku bila diisi).'};saveState();}
+ if(ST.route.desired!='vpn')
+  ST.vpn={state:'mati',detail:'Rute langsung pilihan Nova (proxy per akun tetap berlaku bila diisi).',gen:ST.route.gen};
+ else if(ST.route.state=='blocked'||!validProxy(ST.vpnGlobal.proxy))
+  ST.vpn={state:'blocked',detail:ST.route.reason||'Rute terpilih tidak terbukti — fail-closed dead-end, tidak jatuh ke langsung.',gen:ST.route.gen};
+ else if(ST.route.state=='verified')
+  ST.vpn={state:'menyala',detail:'Proxy global terverifikasi IP berubah.',gen:ST.route.gen};
+ else ST.vpn={state:'menyiapkan',detail:'Proxy global diterapkan, menunggu bukti IP berubah (belum ON).',gen:ST.route.gen};
+ saveState();}
 // Buka/aktifkan tab akun di jendela utama (tab lazy v0.6.5, tanpa batas
 // jumlah: akun ke-13/20/50 sama saja). probeOnly membangunkan view
 // tanpa mengaktifkan agar probe tidak mengganggu tab yang dilihat.
@@ -705,10 +736,21 @@ async function processQueue(item){item.status='mengirim';saveState();
   item.status=seen?'terkirim-terverifikasi':'gagal: tidak terverifikasi ('+r+')';
  }catch(e){item.status='gagal: '+e.message;} item.ts=Date.now();saveState();probe(item.accountId,view);}
 function notify(title,body){if(Notification.isSupported())new Notification({title,body}).show();}
-async function checkIp(){try{const r=await session.defaultSession.fetch('https://api.ipify.org?format=json');
+async function checkIp(){const gen=ST.route.gen;
+ try{const r=await session.defaultSession.fetch('https://api.ipify.org?format=json');
   const ip=(await r.json()).ip;if(!ip)return;
-  if(ST.vpnGlobal&&ST.vpnGlobal.on&&validProxy(ST.vpnGlobal.proxy))ST.ip.after=ip;else ST.ip.before=ip;
-  ST.ip.ts=Date.now();saveState();}catch(e){}}
+  if(gen!==ST.route.gen)return; /* hasil generasi basi dibuang */
+  if(ST.route.desired=='vpn'){ST.ip.after=ip;
+   if(ST.ip.before&&ip!==ST.ip.before){ST.route.state='verified';
+    ST.route.verifiedAt=Date.now();ST.route.reason='';applyGlobalProxy();return}
+   if(ST.ip.before&&ip===ST.ip.before){ST.route.state='blocked';
+    ST.route.reason='IP sama sebelum/sesudah — rute tidak terbukti, fail-closed.';
+    applyGlobalProxy();return}}
+  else ST.ip.before=ip;
+  ST.ip.ts=Date.now();saveState();}catch(e){
+  if(gen===ST.route.gen&&ST.route.desired=='vpn'&&ST.route.state!='blocked'){
+   /* probe gagal lewat rute terpilih: belum terbukti, bukan ON */
+   ST.route.state='pending';saveState()}}}
 const timers={};
 function armSchedule(id){const s=ST.schedules[id];if(!s)return;clearTimeout(timers[id]);
  timers[id]=setTimeout(()=>{ST.queue.unshift({id,accountId:s.accountId,text:s.text,kind:'schedule',status:'menunggu-konfirmasi',ts:Date.now()});
@@ -796,13 +838,33 @@ async function restoreSessions(sessions){
  return{restored};}
 
 
-// v0.6.8: cek update berchecksum + diagnostik lokal + notifikasi room.
+// v0.6.9: cek update berchecksum + diagnostik lokal + notifikasi room.
 // Unduh update hanya dari rilis resmi repo kita, hash SHA-256 wajib
 // cocok sebelum berkas dinyatakan tersimpan; tidak pasang otomatis.
+function redactText(raw){let s=String(raw??'');
+ s=s.replace(/-----BEGIN [^-]+-----[\s\S]*?-----END [^-]+-----/g,'[REDACTED-KEY]');
+ s=s.replace(/\b(PrivateKey|PresharedKey|PublicKey)\s*=\s*\S+/gi,'$1=[redacted]');
+ s=s.replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g,'[jwt]');
+ s=s.replace(/\b(?:AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{20,}|gh[opsur]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{12,}|xox[baprs]-[A-Za-z0-9-]{10,})\b/g,'[token]');
+ s=s.replace(/\b(cookie|set-cookie)\s*:\s*[^\r\n]+/gi,'$1: [redacted]');
+ s=s.replace(/([a-z][a-z0-9+.-]*:\/\/)[^\s/@:]+(?::[^\s/@]*)?@/gi,'$1[redacted]@');
+ s=s.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,'[email]');
+ s=s.replace(/https?:\/\/[^\s"']+/gi,u=>{try{const x=new URL(u);
+  return x.origin+x.pathname+(x.search?'?[query]':'')}catch(e){return'[url]'}});
+ s=s.replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+\/-]+=*/gi,'$1 [token]');
+ s=s.replace(/\b(password|passwd|pwd|token|secret|api[_-]?key|cookie|authorization|private[_-]?key|session)\b\s*[:=]\s*[^\s,;]+/gi,'$1=[redacted]');
+ s=s.replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g,'[ip]');
+ s=s.replace(/\b(?:[A-Fa-f0-9]{1,4}:){2,7}[A-Fa-f0-9]{1,4}\b/g,'[ip6]');
+ s=s.replace(/\b(?:\+?62|0)8\d{7,12}\b/g,'[phone]');
+ s=s.replace(/\b[A-Fa-f0-9]{32,}\b/g,'[hex]');
+ s=s.replace(/\b[A-Za-z0-9+\/]{48,}={0,2}\b/g,'[base64]');
+ s=s.replace(/\bakun-[A-Za-z0-9_-]+\b/g,'akun-[id]');
+ return s}
 function diagnosticsText(){
  let log='';try{log=fs.readFileSync(path.join(app.getPath('userData'),
   'renderer-log.txt'),'utf8').slice(-12000)}catch(e){}
- return JSON.stringify({crash:ST.crash||null})+'\n'+log;}
+ return redactText(JSON.stringify({crash:ST.crash||null,
+  route:{desired:ST.route.desired,state:ST.route.state,gen:ST.route.gen}})+'\n'+log);}
 function downloadUpdate(url,name,sha256){
  return new Promise(resolve=>{
   const expected=String(sha256||'').toLowerCase();
@@ -872,20 +934,33 @@ function ipc(){const h=(ch,fn)=>ipcMain.on('team:'+ch,(e,...a)=>{e.returnValue=f
   d.status=choice;saveState();const view=openAccount(d.accountId);
   setTimeout(()=>{if(!isGone(view))view.webContents.executeJavaScript(`(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.innerText.trim()===${'JSON.stringify(d.text)'});if(b)b.click();})()`).catch(()=>{});},2000);
   return 'ok';});
- h('startVpn',()=>{if(ST.vpnGlobal&&validProxy(ST.vpnGlobal.proxy)){ST.vpnGlobal.on=true;applyGlobalProxy();return ST.vpn.state;}
-  // Berkas .conf/.ovpn (mis. Proton VPN Windows) hanya tersimpan terenkripsi
-  // di UI; tanpa tunnel native ia tidak mengubah rute/IP sama sekali.
-  ST.vpnGlobal={on:false,proxy:(ST.vpnGlobal&&ST.vpnGlobal.proxy)||''};
-  applyGlobalProxy(); // rute langsung untuk semua session
-  ST.vpn={state:'tidak-didukung',detail:'Profil WireGuard/OpenVPN impor tidak dijalankan di Windows/macOS (tunnel tidak dibundel di Electron) sehingga IP tidak berubah. Aktifkan aplikasi Proton VPN/WireGuard resmi sebagai VPN sistem, atau isi proxy global yang berjalan. Android mendukung WireGuard.'};saveState();return ST.vpn.state;});
+ h('startVpn',()=>{if(ST.vpnGlobal&&validProxy(ST.vpnGlobal.proxy)){
+   routeGenBump('vpn','pending');applyGlobalProxy();checkIp();return ST.vpn.state;}
+  /* Profil .conf/.ovpn tidak dijalankan di desktop: rute terpilih
+     dinyatakan blocked fail-closed, bukan ON palsu/direct diam-diam. */
+  routeGenBump('vpn','blocked','Profil WireGuard/OpenVPN impor tidak dijalankan di Windows/macOS (tunnel tidak dibundel di Electron) sehingga IP tidak berubah. Aktifkan aplikasi Proton VPN/WireGuard resmi sebagai VPN sistem, isi proxy global yang berjalan, atau matikan VPN untuk rute langsung pilihan Nova. Android mendukung WireGuard.');
+  applyGlobalProxy();return ST.vpn.state;});
  h('globalProxy',p=>{p=String(p||'').trim();
-  if(p&&!validProxy(p)){ST.vpnGlobal={on:false,proxy:p};
-   ST.vpn={state:'gagal',detail:'Format proxy global tidak valid. Contoh: http://host:port atau socks5://host:port.'};
-   applyGlobalProxy();ST.vpn={state:'gagal',detail:'Format proxy global tidak valid. Contoh: http://host:port atau socks5://host:port.'};saveState();return ST.vpn.state;}
-  ST.vpnGlobal={on:!!p,proxy:p};applyGlobalProxy();return ST.vpn.state;});
- h('stopVpn',()=>{ST.vpnGlobal={on:false,proxy:(ST.vpnGlobal||{}).proxy||''};applyGlobalProxy();return 'ok';});
- h('checkIp',()=>{checkIp();return 'ok';});
- h('proxy',(a,p)=>{p=String(p||'').trim();if(p&&!validProxy(p))return 'gagal';if(p)ST.proxies[a]=p;else delete ST.proxies[a];saveState();
+  if(!p){routeGenBump('direct','direct');ST.vpnGlobal={on:false,proxy:''};
+   applyGlobalProxy();return ST.vpn.state}
+  if(!validProxy(p)){ST.vpnGlobal={on:true,proxy:p};
+   routeGenBump('vpn','blocked','Format proxy global tidak valid. Contoh: http://host:port atau socks5://host:port. Fail-closed dead-end.');
+   applyGlobalProxy();return ST.vpn.state}
+  ST.vpnGlobal={on:true,proxy:p};routeGenBump('vpn','pending');
+  applyGlobalProxy();checkIp();return ST.vpn.state;});
+ h('blockRoute',()=>{if(ST.route.desired=='vpn'){
+   ST.route.state='blocked';ST.route.verifiedAt=0;
+   if(!ST.route.reason)ST.route.reason='Verifikasi IP gagal — fail-closed dead-end.';
+   applyGlobalProxy()}return ST.vpn.state});
+ h('stopVpn',()=>{routeGenBump('direct','direct');
+  ST.vpnGlobal={on:false,proxy:(ST.vpnGlobal||{}).proxy||''};
+  applyGlobalProxy();return 'ok';});
+ h('checkIp',b=>{if(b)ST.ip.before=String(b);checkIp();return 'ok';});
+ h('proxy',(a,p)=>{p=String(p||'').trim();a=String(a);
+  if(p&&!validProxy(p)){ST.proxies[a]=p;ST.blockedProxies[a]=true;saveState();
+   applyRoute(session.fromPartition('persist:'+a),a);return 'blocked'}
+  delete ST.blockedProxies[a];
+  if(p)ST.proxies[a]=p;else delete ST.proxies[a];saveState();
   applyRoute(session.fromPartition('persist:'+a),a);return 'ok';});
 }
 // Menu Edit/View TIDAK memakai role bawaan: role itu menargetkan
@@ -927,7 +1002,7 @@ function menu(){const mac=process.platform==='darwin';
    click:()=>{if(activeTabId!=='home')closeTab(activeTabId);}},
   ...(mac?[]:[{type:'separator'},closeWin])]},
  {label:'Help',submenu:[{label:'GitHub',click:()=>shell.openExternal('https://github.com/looperid/muse-team-hub')},
- {label:'Tentang / About v0.6.8',enabled:false}]}]));}
+ {label:'Tentang / About v0.6.9',enabled:false}]}]));}
 // Jendela utama: tab bar (44px) di atas, view aktif di bawahnya.
 // webContents bawaan jendela tidak dipakai (tertutup view).
 function createMain(){
@@ -951,7 +1026,7 @@ function createMain(){
   .forEach(ev=>mainWin.on(ev,relayout));
  mainWin.on('closed',()=>{mainWin=null;homeView=null;tabBarView=null;
   accountTabs.clear();activeTabId='home';});}
-app.whenReady().then(()=>{loadState();configureSession(session.defaultSession);if(ST.vpnGlobal&&ST.vpnGlobal.on)applyGlobalProxy();ipc();menu();createMain();
+app.whenReady().then(()=>{loadState();configureSession(session.defaultSession);applyGlobalProxy();ipc();menu();createMain();
  Object.keys(ST.schedules).forEach(armSchedule);
  app.on('activate',()=>{if(!mainWin||mainWin.isDestroyed())createMain();
   else{mainWin.show();mainWin.focus();}});});

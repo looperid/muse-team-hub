@@ -13,7 +13,7 @@ package id.nova.museteam
 //   checkIp(), setAccountProxy(accountId,proxyUrl),
 //   syncAccountTabs(json) — daftar akun UI untuk strip tab di panel akun
 //   notify(title,body), diagnostics(), downloadUpdate(url,name,sha256)
-//   v0.6.8: radar/hub/room-notify/changelog-tour/diagnostik/update checksum
+//   v0.6.9: radar/hub/room-notify/changelog-tour/diagnostik/update checksum
 //   + kompatibilitas lama: openAccount(accountId), saveExport(b64,name,mime)
 // Event balik: window.__nativeEvent(jsonString)
 import android.Manifest
@@ -345,7 +345,7 @@ class MainActivity : ComponentActivity() {
         }
 
 
-        /** v0.6.8 notifikasi room/keputusan dari UI (mute/nada di UI). */
+        /** v0.6.9 notifikasi room/keputusan dari UI (mute/nada di UI). */
         @JavascriptInterface
         fun notify(title: String, body: String) {
             runOnUiThread {
@@ -359,7 +359,7 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        /** v0.6.8 diagnostik mentah lokal; UI yang meredaksi sebelum tampil/bagikan. */
+        /** v0.6.9 diagnostik mentah lokal; UI yang meredaksi sebelum tampil/bagikan. */
         @JavascriptInterface
         fun diagnostics(): String {
             val crash = NativeStore.getSingleton(this@MainActivity, "crash")
@@ -370,7 +370,7 @@ class MainActivity : ComponentActivity() {
             return (crash?.toString() ?: "{}") + "\n" + tail
         }
 
-        /** v0.6.8 unduh aset update resmi + verifikasi SHA-256.
+        /** v0.6.9 unduh aset update resmi + verifikasi SHA-256.
          *  Hanya rilis looperid/muse-team-hub; checksum wajib cocok
          *  sebelum diterbitkan ke Download. Tidak pasang otomatis. */
         @JavascriptInterface
@@ -404,7 +404,7 @@ class MainActivity : ComponentActivity() {
                         conn.instanceFollowRedirects = false
                         conn.connectTimeout = 30_000
                         conn.readTimeout = 120_000
-                        conn.setRequestProperty("User-Agent", "MuseTeam/0.6.8")
+                        conn.setRequestProperty("User-Agent", "MuseTeam/0.6.9")
                         val code = conn.responseCode
                         if (code in 301..308 && code != 304) {
                             val loc = conn.getHeaderField("Location")

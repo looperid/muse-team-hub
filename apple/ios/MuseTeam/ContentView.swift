@@ -3,7 +3,7 @@ import WebKit
 import CryptoKit
 import UserNotifications
 
-// Muse Team Hub iOS v0.6.8 — kerangka orisinal SwiftUI + WKWebView.
+// Muse Team Hub iOS v0.6.9 — kerangka orisinal SwiftUI + WKWebView.
 // Layar utama memuat UI tim penuh dari bundle (web/index.html, sama dengan
 // prototipe web/Android/Windows/macOS). Tombol "buka panel" di UI web
 // memanggil window.open('https://muse.ai/#akun-<id>', 'akun-<id>'):
@@ -14,7 +14,7 @@ import UserNotifications
 // .default()). WKWebView tiap tab dipertahankan hidup selama tabnya ada,
 // jadi pindah tab tidak memuat ulang halaman.
 // Login manual oleh pengguna; tanpa otomasi login/kirim/persetujuan.
-let museTeamVersion = "0.6.8"
+let museTeamVersion = "0.6.9"
 
 /// v0.6.7: domain navigasi tepercaya (muse.ai/meta/facebook/google
 /// + subdomain, termasuk meta.ai/instagram.com/googleapis.com/
@@ -42,7 +42,7 @@ func stableUUID(for accountId: String) -> UUID {
                        bytes[12], bytes[13], bytes[14], bytes[15]))
 }
 
-/// State native iOS v0.6.8 (probe/unduhan/antrean/keputusan) di UserDefaults.
+/// State native iOS v0.6.9 (probe/unduhan/antrean/keputusan) di UserDefaults.
 enum NativeStore {
     static var json: String {
         get { UserDefaults.standard.string(forKey: "nativeState") ??
@@ -354,7 +354,7 @@ class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDe
         state.loadError = "Tersimpan di Documents: \(dest.lastPathComponent) " +
             "/ Saved to Documents"
     }
-    /// v0.6.8 unduh aset update resmi + verifikasi SHA-256 ke Documents.
+    /// v0.6.9 unduh aset update resmi + verifikasi SHA-256 ke Documents.
     /// Hanya rilis looperid/muse-team-hub; checksum wajib cocok, berkas
     /// salah checksum dihapus. Tidak pasang otomatis (iOS/TestFlight).
     func verifyUpdate(url: String, name: String, sha256: String) {

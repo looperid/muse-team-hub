@@ -125,7 +125,7 @@ body.sheetOpen{overflow:hidden}.sheetOverlay{position:fixed;inset:0;z-index:80;b
 </header>
 <div id="scrim" onclick="document.body.classList.remove('open')"></div>
 <div class="layout">
- <nav id="drawer"><div class="dhead"><div class="dbrand"><div class="brandmark">🤝</div><div><div class="dtitle">Muse Team</div><div class="dsub">Nova–Winova · v0.6.8</div></div></div><input id="mq" oninput="renderNav()"></div><div id="nav"></div><div class="dfoot">Nova–Winova · v0.6.8</div></nav>
+ <nav id="drawer"><div class="dhead"><div class="dbrand"><div class="brandmark">🤝</div><div><div class="dtitle">Muse Team</div><div class="dsub">Nova–Winova · v0.6.9</div></div></div><input id="mq" oninput="renderNav()"></div><div id="nav"></div><div class="dfoot">Nova–Winova · v0.6.9</div></nav>
  <main id="main"></main>
 </div>
 <footer>Aplikasi ini dibuat oleh Nova Teddy C (087741406981) &amp; Winova (AI agent/assistant)</footer>
@@ -232,7 +232,9 @@ const builtinPkg=()=>({id:1,builtin:true,name:'Paket Tim Nova–Winova',nameId:'
  nameEn:'Nova–Winova Team Package',limit:0,features:[...PKG_FEATS]});
 if(!Array.isArray(S.packages))S.packages=[builtinPkg()];
 else if(!S.packages.some(p=>p.builtin))S.packages.unshift(builtinPkg());
-S.tokenReports??={};S.proxy??={};S.vpnGlobal??={on:false,proxy:''};S.leak??={};S.aiLog??=[];S.relayRound??=0;S.chatCfg??={commander:0,cap:3};S.chatCfg.cap=Math.max(1,Math.min(10,S.chatCfg.cap||3));S.settings??={theme:'Terang',lang:'id',notify:false};if(!S.uiV3){S.settings.theme='Terang';S.uiV3=1}
+S.tokenReports??={};S.proxy??={};S.vpnGlobal??={on:false,proxy:''};S.leak??={};
+S.route??={desired:S.vpnGlobal.on?'vpn':'direct',gen:0,state:S.vpnGlobal.on?'pending':'direct',baseline:'',verifiedIp:'',verifiedAt:0,reason:''};
+S.route.gen??=0;S.route.state??=(S.route.desired=='vpn'?'pending':'direct');S.aiLog??=[];S.relayRound??=0;S.chatCfg??={commander:0,cap:3};S.chatCfg.cap=Math.max(1,Math.min(10,S.chatCfg.cap||3));S.settings??={theme:'Terang',lang:'id',notify:false};if(!S.uiV3){S.settings.theme='Terang';S.uiV3=1}
 /* Strip tab akun Android: panel akun berjalan di proses slot sendiri dan
    tidak bisa membaca localStorage UI ini, jadi daftar akun (id/nama/tidur)
    disinkronkan ke penyimpanan native bersama tiap save + sekali saat muat.
@@ -560,8 +562,8 @@ mcpPairName:'Nama profil pasangan (mis. editor-karakter)',mcpPairCodePh:'Kode pa
 mcpPairBad:'Kode salah/kedaluwarsa. Buat kode baru.',mcpPairOk:'Pairing berhasil. Kode lama hangus.',mcpCheckpoint:'Buat checkpoint',mcpUndo:'↩ Undo checkpoint terakhir',mcpUndoQ:'Pulihkan tugas/workflow/room/proyek dari checkpoint terakhir?',
 mcpUndoNone:'Belum ada checkpoint.',mcpUndoDone:'Checkpoint dipulihkan.',mcpLog:'Log pairing/izin/undo',mcpNeedInspect:'MCP lokal aktif tanpa izin inspect — ambil papan ditolak.',mcpNeedControl:'MCP lokal aktif tanpa izin control — kirim papan ditolak. Nyalakan izin control dulu bila memang dikehendaki.',
 mcpCkptAuto:'otomatis sebelum papan ditimpa dari server',mcpCkptManual:'manual'});
-Object.assign(L.id,{protoVer:'Muse Team v0.6.8',
-hsub:'Tim produksi Muse · multi-akun tanpa batas · semua fitur terbuka · data lokal · v0.6.8',
+Object.assign(L.id,{protoVer:'Muse Team v0.6.9',
+hsub:'Tim produksi Muse · multi-akun tanpa batas · semua fitur terbuka · data lokal · v0.6.9',
 monSub:'Status nyata dari probe native (login, kuota, avatar) + laporan token semua akun: sisa mingguan gratis, sisa redeem/tambahan, dan tanggal reset bila terbaca. Tanpa bridge native / belum terbaca dinyatakan jujur; % manual hanya cadangan.',
 bcSub:'Satu pesan ke akun terpilih. Dengan bridge native: kirim terverifikasi lewat antrean, selalu dialog konfirmasi Nova dulu. Tanpa native: salin-tempel manual (dinyatakan jujur).',
 chatSub:'Satu window chat bersama: Nova dan semua akun dalam satu timeline. Kirim sekali diterima semua tercentang (@semua bawaan) lewat antrean native aman satu-satu setelah konfirmasi Nova; balasan akun masuk timeline dan di-relay ke akun lain dengan batas ronde; commander mengoordinasikan.',
@@ -620,8 +622,8 @@ mcpPairName:'Pairing profile name (e.g. character-editor)',mcpPairCodePh:'Pairin
 mcpPairBad:'Wrong/expired code. Create a new code.',mcpPairOk:'Pairing succeeded. The old code is void.',mcpCheckpoint:'Create checkpoint',mcpUndo:'↩ Undo last checkpoint',mcpUndoQ:'Restore tasks/workflows/rooms/projects from the last checkpoint?',
 mcpUndoNone:'No checkpoint yet.',mcpUndoDone:'Checkpoint restored.',mcpLog:'Pairing/permission/undo log',mcpNeedInspect:'Local MCP is enabled without inspect permission — board fetch refused.',mcpNeedControl:'Local MCP is enabled without control permission — board push refused. Enable control first if intended.',
 mcpCkptAuto:'automatic before board overwritten from server',mcpCkptManual:'manual'});
-Object.assign(L.en,{protoVer:'Muse Team v0.6.8',
-hsub:'Muse production team · unlimited accounts · all features open · local data · v0.6.8',
+Object.assign(L.en,{protoVer:'Muse Team v0.6.9',
+hsub:'Muse production team · unlimited accounts · all features open · local data · v0.6.9',
 monSub:'Real status from the native probe (sign-in, quota, avatar) + token report for all accounts: free weekly left, redeem/extra left, and reset date when readable. Without the native bridge / not yet read is stated honestly; manual % is only a fallback.',
 bcSub:'One message to selected accounts. With the native bridge: verified send via the queue, always after Nova\u2019s confirmation dialog. Without native: manual copy-paste (stated honestly).',
 chatSub:'One shared chat window: Nova and every account on one timeline. Send once and everyone checked receives it (@all by default) via the safe one-at-a-time native queue after Nova\u2019s confirmation; account replies join the timeline and relay to the others within the round cap; the commander coordinates.',
@@ -671,6 +673,8 @@ sysVer:'Version',sysQueue:'Send queue',sysDl:'Download log',sysProbe:'Probes rea
 aiLogClear:'Clear transcript',relayTo:'Relay to',manualFiles:'Manual file records',chatTargets:'Recipients (@all by default — everyone checked)',sendAll:'Send to all checked…',delivery:'Delivery status per account',relayReply:'Relay replies between accounts',relayFrom:'Reply from',relayAllOthers:'Relay to all other accounts…',coordCmd:'You are this round\u2019s commander: coordinate the team and summarise decisions for Nova.',coordMem:'Coordinate with the team; state your result/questions so they can be relayed to the commander.',queuedSt:'queued',localOnly:'local note',chatWindow:'One shared chat window',participants:'Participants',chatEmpty:'No messages yet. Write the first message to all accounts below.',chatAs:'Send as',chatAsNova:'Nova (to everyone checked)',chatAsAcc:'Account reply (relay to the others)',chatHint:'Pick Nova to send to everyone; pick an account name to put its reply on the timeline and relay it to the others. Account replies are not captured automatically — paste the reply here.',online:'active',offline:'sleeping'});
 Object.assign(L.id,{radar:'Radar status',radarDecision:'Perlu keputusan',radarWorking:'Bekerja',radarDone:'Selesai belum dilihat',radarSilent:'Senyap lama / belum terbaca',radarSleep:'Tidur',radarReady:'Siaga',radarFailed:'Kiriman terakhir gagal',markSeen:'Tandai dilihat',hubTitle:'Account Hub',hubSearch:'Cari nama/peran/folder…',hubFilter:'Saring',hubSort:'Urutan',hubAll:'Semua',hubActive:'Aktif',hubSleep:'Tidur',hubPinned:'Terpin',hubFolder:'Folder',hubNoFolder:'Tanpa folder',hubSortPin:'Pin di atas',hubSortName:'Nama',hubSortRole:'Peran',hubSortRadar:'Radar',hubSortToken:'Token mingguan sisa',bulkSleep:'Tidurkan yang terlihat',bulkWake:'Bangunkan yang terlihat',bulkSleepFolder:'Tidurkan folder',bulkWakeFolder:'Bangunkan folder',visibleN:'terlihat',folderAgg:'ringkasan folder',collapse:'Lipat',expand:'Buka',addFolderHere:'Folder baru…',noHubMatch:'Tidak ada akun cocok dengan saringan hub.',decisionBell:'Keputusan menunggu',unread:'belum dibaca',roomMute:'Bisukan room',roomUnmute:'Bunyikan room',roomTone:'Nada room',toneDing:'Ding',toneChime:'Lonceng lembut',tonePop:'Pop',toneSilent:'Senyap',tonePreview:'▶ Pratinjau nada',roomNotifyNote:'Unread dihitung dari balasan agen/pesan masuk room ini. Mute tetap menghitung unread; nada adalah nada dalam aplikasi, notifikasi sistem mengikuti platform.',scenario:'Skenario',scBrainstorm:'Brainstorm',scReview:'Review',scPlan:'Rencana',scDecide:'Putuskan',scHandover:'Serah terima',quoteReply:'Balas mengutip',quoteFrom:'Mengutip',quoteCancel:'Batal kutip',changelog:'Pengumuman versi & changelog',whatsNew:'Baru di versi ini',dismissNew:'Sudah kubaca',tour:'Panduan / tour',tourReplay:'Putar tour',tourTopic:'Topik tour',tourNext:'Berikutnya',tourBack:'Kembali',tourClose:'Tutup tour',tourGo:'Buka menu ini',tourDone:'Selesai',diagTitle:'Diagnostik teredaksi untuk dibagikan',diagSub:'Laporan lokal tanpa nama akun, email, kunci, kata sandi, cookie, token, IP, atau isi pesan. Periksa dulu sebelum membagikan; tidak dikirim otomatis ke mana pun.',diagMake:'Buat laporan diagnostik',diagCopy:'Salin laporan',diagDownload:'Unduh .txt',diagClear:'Bersihkan log klien',diagCopied:'Laporan diagnostik tersalin.',updateTitle:'Cek pembaruan GitHub',updateSub:'Membaca rilis resmi looperid/muse-team-hub. Unduh hanya atas klik Nova; checksum SHA-256 resmi diverifikasi bila GitHub menerbitkannya. Tidak ada pasang otomatis dan tidak ada persetujuan otomatis.',updateCheck:'Cek pembaruan',updateChecking:'Memeriksa GitHub…',updateLatest:'Sudah versi terbaru',updateAvail:'Pembaruan tersedia',updateSkip:'Lewati versi ini',updateSkipped:'Versi ini dilewati',updateOpen:'Buka halaman rilis',updateDownloadVerify:'Unduh & verifikasi checksum',updateNoChecksum:'GitHub tidak menerbitkan checksum untuk aset ini — unduh manual dari halaman rilis dan periksa sendiri.',updateVerified:'Checksum cocok ✓ berkas tersimpan',updateMismatch:'Checksum TIDAK cocok — berkas ditolak/dihapus. Jangan pasang.',updateFailed:'Cek/unduh pembaruan gagal: ',updateManual:'Pasang manual berkas terverifikasi dari folder Download / lokasi yang ditampilkan. Update menimpa versi lama; data/sesi terbawa.',updateCheckedAt:'Terakhir dicek',assetsWord:'Aset rilis',noAutoApprove:'Auto-approve tetap DITOLAK: semua kiriman dan kartu keputusan hanya atas klik Nova.',notifyEnable:'Aktifkan notifikasi',notifyOn:'Notifikasi aktif',notifyOff:'Notifikasi belum aktif / ditolak platform'});
 Object.assign(L.en,{radar:'Status radar',radarDecision:'Needs decision',radarWorking:'Working',radarDone:'Done, unseen',radarSilent:'Long silent / unread',radarSleep:'Sleeping',radarReady:'Ready',radarFailed:'Last send failed',markSeen:'Mark seen',hubTitle:'Account Hub',hubSearch:'Search name/role/folder…',hubFilter:'Filter',hubSort:'Sort',hubAll:'All',hubActive:'Active',hubSleep:'Sleeping',hubPinned:'Pinned',hubFolder:'Folder',hubNoFolder:'No folder',hubSortPin:'Pinned first',hubSortName:'Name',hubSortRole:'Role',hubSortRadar:'Radar',hubSortToken:'Weekly tokens left',bulkSleep:'Sleep visible',bulkWake:'Wake visible',bulkSleepFolder:'Sleep folder',bulkWakeFolder:'Wake folder',visibleN:'visible',folderAgg:'folder summary',collapse:'Collapse',expand:'Expand',addFolderHere:'New folder…',noHubMatch:'No accounts match the hub filter.',decisionBell:'Decisions waiting',unread:'unread',roomMute:'Mute room',roomUnmute:'Unmute room',roomTone:'Room tone',toneDing:'Ding',toneChime:'Soft chime',tonePop:'Pop',toneSilent:'Silent',tonePreview:'▶ Preview tone',roomNotifyNote:'Unread counts agent replies/incoming messages in this room. Mute still counts unread; the tone is in-app, system notifications follow the platform.',scenario:'Scenario',scBrainstorm:'Brainstorm',scReview:'Review',scPlan:'Plan',scDecide:'Decide',scHandover:'Handover',quoteReply:'Quote reply',quoteFrom:'Quoting',quoteCancel:'Cancel quote',changelog:'Version announcement & changelog',whatsNew:'New in this version',dismissNew:'Mark read',tour:'Guide / tour',tourReplay:'Replay tour',tourTopic:'Tour topic',tourNext:'Next',tourBack:'Back',tourClose:'Close tour',tourGo:'Open this menu',tourDone:'Done',diagTitle:'Redacted diagnostics to share',diagSub:'Local report without account names, email, keys, passwords, cookies, tokens, IPs, or message contents. Review before sharing; never sent anywhere automatically.',diagMake:'Build diagnostics report',diagCopy:'Copy report',diagDownload:'Download .txt',diagClear:'Clear client log',diagCopied:'Diagnostics report copied.',updateTitle:'GitHub update check',updateSub:'Reads the official looperid/muse-team-hub releases. Downloads only on Nova’s click; the official SHA-256 checksum is verified when GitHub publishes it. No automatic install and no automatic approval.',updateCheck:'Check for updates',updateChecking:'Checking GitHub…',updateLatest:'Already up to date',updateAvail:'Update available',updateSkip:'Skip this version',updateSkipped:'This version is skipped',updateOpen:'Open release page',updateDownloadVerify:'Download & verify checksum',updateNoChecksum:'GitHub publishes no checksum for this asset — download manually from the release page and check it yourself.',updateVerified:'Checksum matches ✓ file saved',updateMismatch:'Checksum does NOT match — file refused/deleted. Do not install.',updateFailed:'Update check/download failed: ',updateManual:'Manually install the verified file from Downloads / the shown location. Installing over the old version keeps data/sessions.',updateCheckedAt:'Last checked',assetsWord:'Release assets',noAutoApprove:'Auto-approve stays REFUSED: every send and decision card acts only on Nova’s click.',notifyEnable:'Enable notifications',notifyOn:'Notifications on',notifyOff:'Notifications not on / refused by platform'});
+Object.assign(L.id,{routeBlocked:'⛔ Terblokir (fail-closed) — rute yang dipilih tidak terbukti, trafik aplikasi tidak diam-diam jatuh ke langsung',routeVerified:'Lewat VPN/proxy — IP terbukti berubah',routeUnverified:'Rute dipilih, belum terverifikasi IP',vpnConfRejected:'Konfigurasi ditolak demi keamanan: ',routeGen:'Generasi rute'});
+Object.assign(L.en,{routeBlocked:'⛔ Blocked (fail-closed) — chosen route not proven, app traffic does not silently fall back direct',routeVerified:'Via VPN/proxy — IP proven changed',routeUnverified:'Route chosen, IP not yet verified',vpnConfRejected:'Configuration rejected for safety: ',routeGen:'Route generation'});
 const t=k=>L[S.settings.lang]?.[k]??L.id[k]??k;
 const stMap=s=>({'Antre':t('stAntre'),'Berjalan':t('stJalan'),'Menunggu persetujuan Nova':t('stTunggu'),
  'Selesai':t('stSelesai'),'Menunggu':t('waiting'),'Disetujui Nova':t('approved'),'Ditolak Nova':t('rejected'),
@@ -690,7 +694,7 @@ function applyChrome(){document.documentElement.lang=S.settings.lang;
  $('#hsub').textContent=t('hsub');$('#mq').placeholder=t('search');
  $('#themeBtn').textContent='◐ '+t('theme');$('#infoOk').textContent=t('ok');
  $('#langId').classList.toggle('on',S.settings.lang=='id');
- $('#langEn').classList.toggle('on',S.settings.lang=='en');const vb=$('#vpnBtn');if(vb){const vs=(NS&&NS.vpn&&NS.vpn.state)||'';const on=vs=='menyala';vb.textContent='🛡️ VPN '+(on?'ON':vs=='menyiapkan'?'…':'OFF');vb.classList.toggle('on',on);vb.title=t('vpnRoute')+': '+(on?t('routeVpn'):vs=='menyiapkan'?t('routePending'):t('routeDirect'));}const bb=$('#bellBadge');if(bb){const n=decWaitCount();bb.hidden=!n;bb.textContent=n;$('#bellBtn').title=t('decisionBell')+': '+n}}
+ $('#langEn').classList.toggle('on',S.settings.lang=='en');const vb=$('#vpnBtn');if(vb){const rv=routeView();vb.textContent='🛡️ VPN '+(rv.state=='verified'?'ON':rv.state=='blocked'?'⛔':rv.state=='pending'?'…':'OFF');vb.classList.toggle('on',rv.state=='verified');vb.title=t('vpnRoute')+': '+rv.label;}const bb=$('#bellBadge');if(bb){const n=decWaitCount();bb.hidden=!n;bb.textContent=n;$('#bellBtn').title=t('decisionBell')+': '+n}}
 window.info=m=>{$('#infoT').textContent=t(m);$('#infoB').textContent=t('info')[m]||'';infoDlg.showModal()};
 const head=(m,sub='')=>`<h2>${t(m)} ${t('info')[m]?`<button class="mini" onclick="info('${m}')">ℹ️ ${t('infoBtn')}</button>`:''}</h2>${sub?`<p class="sub">${sub}</p>`:''}`;
 const M=$('#main');
@@ -702,7 +706,7 @@ const accCard=a=>{const p=probeOf(a);const used=(p&&p.used!=null)?p.used:(a.used
  <button class="mini" onclick="openAccPanel(${a.id})">${t('openPanel')}</button>${radarOf(a)=='done'?`<button class="mini" onclick="markRadarSeen(${a.id})">✓ ${t('markSeen')}</button>`:''}
  <button class="mini" onclick="go('accounts')">${t('manage')}</button></div>`};
 /* ---------- v0.2.0 native bridge (AndroidTeam / teamNative) ---------- */
-const APP_VER='0.6.8';
+const APP_VER='0.6.9';
 const NAT=()=>window.AndroidTeam||window.teamNative||null;
 let NS={probes:{},downloads:[],decisions:[],queue:[],vpn:{},ip:{},tokenProbe:{},updateDownload:{}};
 function refreshNative(){const n=NAT();if(!n||!n.getNativeState)return false;
@@ -714,9 +718,29 @@ function refreshNative(){const n=NAT();if(!n||!n.getNativeState)return false;
    window._updateMsg=NS.updateDownload.ok?t('updateVerified')+': '+(NS.updateDownload.path||NS.updateDownload.name||'')+'\n'+t('updateManual')
     :t('updateFailed')+(NS.updateDownload.detail||'unknown')}
   syncTokenReports();syncAvatars();syncVpnFromNative();return true}catch(e){return false}}
+/* Tahap 0: status rute jujur. Hijau/ON hanya bila probe IP membuktikan
+   IP keluar berubah dari baseline; selain itu pending/blocked/direct.
+   Generation counter: hasil async basi tidak boleh membalik rute baru. */
+function routeBump(desired,state,reason=''){S.route.gen=(S.route.gen||0)+1;
+ S.route.desired=desired;S.route.state=state;S.route.reason=reason;
+ if(state!='verified'){S.route.verifiedIp='';S.route.verifiedAt=0}
+ S.vpnGlobal.on=(desired=='vpn');save();return S.route.gen}
+function routeView(){const st=(NS.vpn&&NS.vpn.state)||'';
+ let state=S.route.state||'direct';
+ if(S.route.desired!='vpn')state='direct';
+ else if(st=='blocked'||st=='gagal'||st=='tidak-didukung')state='blocked';
+ else if(state=='verified'&&st!='menyala')state='pending';
+ else if(state=='verified'&&Date.now()-(S.route.verifiedAt||0)>15*60*1000)state='pending';
+ const label=state=='verified'?t('routeVerified'):state=='blocked'?t('routeBlocked')
+  :state=='pending'?t('routeUnverified'):t('routeDirect');
+ return{state,label}}
 function syncVpnFromNative(){const st=(NS.vpn&&NS.vpn.state)||'';if(!st)return;
- if(st=='menyala'||st=='menyiapkan'){if(!S.vpnGlobal.on){S.vpnGlobal.on=true;save()}}
- else if(S.vpnGlobal.on){S.vpnGlobal.on=false;S.vpn.forEach(x=>x.on=false);save()}
+ if(st=='menyala'||st=='menyiapkan'){
+  if(S.route.desired!='vpn'){S.route.desired='vpn';S.route.state='pending';S.vpnGlobal.on=true;save()}
+  else if(S.route.state=='direct'){S.route.state='pending';save()}}
+ else if(S.route.desired=='vpn'&&(st=='blocked'||st=='gagal'||st=='tidak-didukung'||st=='mati')){
+  if(S.route.state!='blocked'){S.route.state='blocked';
+   S.route.reason=(NS.vpn&&NS.vpn.detail)||st;save()}}
  if(typeof applyChrome=='function')applyChrome()}
 const isDesktopNative=()=>!!(window.teamNative&&window.teamNative.setGlobalProxy);
 const validProxy=p=>/^(https?|socks[45]):\/\/[^\s/:@]+(:[^\s/@]+)?@?[^\s/:]+:\d{1,5}$/i.test(p||'')||/^[^\s/:]+:\d{1,5}$/.test(p||'');
@@ -878,7 +902,7 @@ window.decideNative=(id,choice)=>{const n=NAT();if(!n||!n.decide)return alert(t(
  if(choice=='always'&&!confirm(t('confirmAlways')))return;
  n.decide(String(id),choice);refreshNative();renderNav();views[cur]()};
 
-/* ---------- v0.6.8 adaptasi Muse Deck 0.5.3 (orisinal Nova-Winova) ----------
+/* ---------- v0.6.9 adaptasi Muse Deck 0.5.3 (orisinal Nova-Winova) ----------
    Radar status, Account Hub pin/filter/folder, bulk sleep/wake yang
    terlihat, changelog+tour, diagnostik teredaksi, notifikasi room
    mute/nada/unread, tombol skenario + balas-mengutip, cek update
@@ -1068,7 +1092,9 @@ window.clearQuote=()=>{window._quote=null;views[cur]()};
 const quoteHtml=c=>c&&c.quote?`<div class="quoteBox"><b>${t('quoteFrom')} ${esc(c.quote.from)}:</b> ${esc(c.quote.text)}</div>`:'';
 /* Changelog + tour per topik (dwibahasa, orisinal). */
 const CHANGELOG=[
- {v:'0.6.8',id:['Radar status agen + chip/lonceng Perlu keputusan','Account Hub: pin di atas, filter, urutan, folder beragregat radar, bulk sleep/wake yang terlihat','Notifikasi room mute/nada/unread, tombol skenario, balas-mengutip','Papan changelog + tour per topik, diagnostik teredaksi, cek update GitHub berchecksum','Auto-approve tetap ditolak; semua atas klik Nova'],
+ {v:'0.6.9',id:['Tahap 0 kejujuran status: VPN/proxy hanya ON bila IP terbukti berubah, selain itu pending/blocked fail-closed','Generation counter anti-balapan rute, parser .conf whitelist (tolak PostUp/Table/dll), redaksi secret diperkuat + teruji','Auto-approve tetap ditolak; semua atas klik Nova'],
+  en:['Stage 0 honest status: VPN/proxy is ON only when the IP is proven changed, otherwise pending/blocked fail-closed','Route generation counter, .conf whitelist parser (rejects PostUp/Table etc), stronger tested secret redaction','Auto-approve still refused; everything on Nova’s click']},
+ {v:'0.6.9',id:['Radar status agen + chip/lonceng Perlu keputusan','Account Hub: pin di atas, filter, urutan, folder beragregat radar, bulk sleep/wake yang terlihat','Notifikasi room mute/nada/unread, tombol skenario, balas-mengutip','Papan changelog + tour per topik, diagnostik teredaksi, cek update GitHub berchecksum','Auto-approve tetap ditolak; semua atas klik Nova'],
   en:['Agent status radar + Needs-decision chip/bell','Account Hub: pinned first, filter, sort, folders with radar aggregates, bulk sleep/wake visible','Room notifications mute/tone/unread, scenario buttons, quote replies','Changelog board + per-topic tour, redacted diagnostics, checksum GitHub update check','Auto-approve still refused; everything on Nova’s click']},
  {v:'0.6.7',id:['Panel akun ke-13+ tetap internal di semua platform'],en:['Account 13+ panels stay internal on every platform']},
  {v:'0.6.6',id:['Unduh Android semua tipe berkas dari percakapan agen'],en:['Android downloads for all file types from agent chats']},
@@ -1125,6 +1151,12 @@ const tourHtml=()=>`<div class="card"><b>🧭 ${t('tour')}</b><br>
 /* Diagnostik teredaksi: hanya hitungan + log yang disaring. */
 function redactText(raw){let s=String(raw??'');
  s=s.replace(/-----BEGIN [^-]+-----[\s\S]*?-----END [^-]+-----/g,'[REDACTED-KEY]');
+ s=s.replace(/\b(PrivateKey|PresharedKey|PublicKey)\s*=\s*\S+/gi,'$1=[redacted]');
+ s=s.replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g,'[jwt]');
+ s=s.replace(/\b(?:AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{20,}|gh[opsur]_[A-Za-z0-9]{20,})\b/g,'[token]');
+ s=s.replace(/\b(cookie|set-cookie)\s*:\s*[^\r\n]+/gi,'$1: [redacted]');
+ s=s.replace(/([a-z][a-z0-9+.-]*:\/\/)[^\s/@:]+(?::[^\s/@]*)?@/gi,'$1[redacted]@');
+ s=s.replace(/\b(?:[A-Fa-f0-9]{1,4}:){2,7}[A-Fa-f0-9]{1,4}\b/g,'[ip6]');
  s=s.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,'[email]');
  s=s.replace(/https?:\/\/[^\s"']+/gi,u=>{try{const x=new URL(u);
   return x.origin+x.pathname+(x.search?'?[query]':'')}catch(e){return'[url]'}});
@@ -1171,6 +1203,7 @@ function buildDiagnostics(){const qBy={},rBy=radarCounts();
  'tasks: '+S.tasks.length+' · workflows: '+S.workflows.length
   +' · workflowJobs: '+S.workflowJobs.length+' · skills: '+S.skills.length,
  'vpnState: '+redactText(NS.vpn.state||'-')+' · vpnProfiles: '+S.vpn.length,
+ 'route: desired='+S.route.desired+' state='+routeView().state+' gen='+(S.route.gen||0)+' verifiedAt='+(S.route.verifiedAt?new Date(S.route.verifiedAt).toISOString():'-'),
  'update: checkedAt='+(S.update.checkedAt?new Date(S.update.checkedAt).toISOString():'-')
   +' latest='+(S.update.latest||'-'),
  '',
@@ -1564,7 +1597,7 @@ ai(){const srcOpts=()=>S.ai.map((a,i)=>`<option value="ai:${i}">${esc(a.name)} (
 vpn(){M.innerHTML=head('vpn',t('vpnSub'))
  +`<div class="warn">${t('vpnWarn')}</div><br>
  <div class="card"><b>🛡️ ${t('vpnGlobal')}</b><br>
- <span class="sub">${t('vpnRoute')}: <b>${NS.vpn.state=='menyala'?t('routeVpn'):NS.vpn.state=='menyiapkan'?t('routePending'):t('routeDirect')}</b></span><br>${isDesktopNative()?`<span class="sub">${t('vpnDesktopProfile')}</span><br>`:''}
+ <span class="sub">${t('vpnRoute')}: <b>${routeView().label}</b> · ${t('routeGen')} ${S.route.gen||0}${S.route.reason?'<br>'+esc(S.route.reason):''}</span><br>${isDesktopNative()?`<span class="sub">${t('vpnDesktopProfile')}</span><br>`:''}
  <button class="act" onclick="vpnToggle()">${S.vpnGlobal.on?t('vpnOff'):t('vpnOn')}</button>
  <button class="mini" onclick="leakTest()">${t('leakRun')}</button><br>
  <span class="sub">${t('ipBefore')}: ${esc(S.leak.before||NS.ip.before||'-')} · ${t('ipAfter')}: ${esc(S.leak.after||NS.ip.after||'-')}</span>
@@ -2137,27 +2170,62 @@ window.addAI=async()=>{if(!$('#ain').value.trim())return;
 window.addKey=async()=>{if(!$('#kl').value.trim()||!$('#kv').value)return;
  S.keys.push({label:$('#kl').value,value:await enc($('#kv').value)});save();views[cur]()};
 function parseVpn(txt,fname=''){const ext=(fname.split('.').pop()||'').toLowerCase();
- const lines=txt.split(/\r?\n/).map(l=>l.trim()).filter(l=>l&&!l.startsWith('#')&&!l.startsWith(';'));
+ /* Tahap 0 parser whitelist: berkas tak tepercaya tidak boleh
+    menyelundupkan perintah (PostUp/Table/up/script-security/dll).
+    Pesan galat hanya menyebut nama kunci, tidak pernah nilainya. */
+ if(new Blob([txt]).size>65536)return{error:'berkas >64KB'};
+ const rawLines=txt.split(/\r?\n/);
+ const lines=rawLines.map(l=>l.trim()).filter(l=>l&&!l.startsWith('#')&&!l.startsWith(';'));
  const get=k=>{const l=lines.find(x=>x.toLowerCase().startsWith(k+' ')||x.toLowerCase()==k);return l?l.slice(k.length).trim():''};
  const isOvpn=ext=='ovpn'||(/^client$/m.test(txt)&&/^remote\s+/m.test(txt));
  const isWg=ext=='conf'||/\[Interface\]/i.test(txt);
- if(isOvpn){const remotes=lines.filter(l=>/^remote\s+/i.test(l)).map(l=>l.replace(/^remote\s+/i,''));
+ if(isOvpn){
+  const bad=['up','down','route-up','route-pre-down','ipchange','script-security','plugin','management','auth-user-pass-verify','client-connect','client-disconnect','learn-address','tls-verify','verify-x509-name'];
+  for(const l of lines){const k=l.split(/[\s=]/)[0].toLowerCase().replace(/^--/,'');
+   if(bad.includes(k))return{error:'directive OpenVPN ditolak: '+k}}
+  const remotes=lines.filter(l=>/^remote\s+/i.test(l)).map(l=>l.replace(/^remote\s+/i,''));
+  if(!remotes.length)return{error:'remote OpenVPN tidak ada'};
+  for(const r of remotes){const parts=r.split(/\s+/);const port=parts[1]?+parts[1]:1194;
+   if(!/^[A-Za-z0-9._-]+$/.test(parts[0])||!(port>=1&&port<=65535))return{error:'remote OpenVPN tidak valid'}}
   const proto=get('proto')||'udp',cipher=get('data-ciphers')||get('cipher'),auth=get('auth');
   const parts=[t('vpnProto')+': '+proto.toUpperCase()];if(cipher)parts.push(t('vpnCipher')+': '+cipher);
   if(auth)parts.push(t('vpnAuth')+': '+auth);
   if(/^auth-user-pass/m.test(txt))parts.push(t('vpnAuth')+': '+t('vpnLogin'));
   if(/<(ca|cert|key|tls-auth|tls-crypt)>/i.test(txt))parts.push(t('vpnCert'));
   return{type:'OpenVPN',endpoint:remotes.join(', '),summary:parts.join(' · ')}}
- if(isWg){const ep=(txt.match(/Endpoint\s*=\s*(.+)/i)||[])[1]||'';
-  const dns=(txt.match(/DNS\s*=\s*(.+)/i)||[])[1]||'',allow=(txt.match(/AllowedIPs\s*=\s*(.+)/i)||[])[1]||'';
-  const parts=[t('vpnProto')+': UDP'];if(dns)parts.push('DNS: '+dns.trim());if(allow)parts.push('AllowedIPs: '+allow.trim());
-  return{type:'WireGuard',endpoint:ep.trim(),summary:parts.join(' · ')}}
+ if(isWg){
+  const allow={interface:['privatekey','address','dns','listenport','mtu'],
+   peer:['publickey','presharedkey','allowedips','endpoint','persistentkeepalive']};
+  let section='',kv={};
+  for(const l of lines){
+   const m=l.match(/^\[([A-Za-z]+)\]$/);
+   if(m){section=m[1].toLowerCase();
+    if(!allow[section])return{error:'bagian WireGuard ditolak: '+m[1]};continue}
+   const eq=l.indexOf('=');if(eq<0)return{error:'baris WireGuard tanpa = ditolak'};
+   const key=l.slice(0,eq).trim(),val=l.slice(eq+1).trim();
+   if(!section||!allow[section].includes(key.toLowerCase()))
+    return{error:'kunci WireGuard ditolak: '+key};
+   kv[section+'.'+key.toLowerCase()]=val}
+  const keyOk=v=>{try{return /^[A-Za-z0-9+/]{43}=$/.test(v)&&atob(v).length==32}catch(e){return false}};
+  if(!keyOk(kv['interface.privatekey']||''))return{error:'PrivateKey WireGuard tidak valid'};
+  if(!keyOk(kv['peer.publickey']||''))return{error:'PublicKey WireGuard tidak valid'};
+  if(kv['peer.presharedkey']&&!keyOk(kv['peer.presharedkey']))return{error:'PresharedKey WireGuard tidak valid'};
+  const ep=kv['peer.endpoint']||'';
+  const epm=ep.match(/^(\[[0-9A-Fa-f:]+\]|[A-Za-z0-9._-]+):(\d{1,5})$/);
+  if(!epm||!(+epm[2]>=1&&+epm[2]<=65535))return{error:'Endpoint WireGuard tidak valid'};
+  const cidrOk=v=>v.split(',').every(c=>{const m=c.trim().match(/^([0-9]{1,3}(?:\.[0-9]{1,3}){3}|[0-9A-Fa-f:]+)\/(\d{1,3})$/);
+   return m&&+m[2]<=(m[1].includes(':')?128:32)});
+  if(!kv['peer.allowedips']||!cidrOk(kv['peer.allowedips']))return{error:'AllowedIPs WireGuard tidak valid'};
+  if(kv['interface.address']&&!cidrOk(kv['interface.address']))return{error:'Address WireGuard tidak valid'};
+  const dns=kv['interface.dns']||'',allowIps=kv['peer.allowedips'];
+  const parts=[t('vpnProto')+': UDP'];if(dns)parts.push('DNS: '+dns);parts.push('AllowedIPs: '+allowIps);
+  return{type:'WireGuard',endpoint:ep,summary:parts.join(' · ')}}
  return null}
 window.impVpn=async inp=>{const f=inp.files[0];if(!f)return;const txt=await f.text();
- const meta=parseVpn(txt,f.name);if(!meta)return alert(t('vpnUnknown'));
+ const meta=parseVpn(txt,f.name);if(!meta)return alert(t('vpnUnknown'));if(meta.error)return alert(t('vpnConfRejected')+meta.error);
  S.vpn.push({name:f.name,...meta,on:false,conf:await enc(txt)});save();views[cur]()};
 window.addVpnPaste=async()=>{const txt=$('#vconf').value;if(!txt.trim())return;
- const meta=parseVpn(txt);if(!meta)return alert(t('vpnUnknown'));
+ const meta=parseVpn(txt);if(!meta)return alert(t('vpnUnknown'));if(meta.error)return alert(t('vpnConfRejected')+meta.error);
  S.vpn.push({name:$('#vname').value||'Config',...meta,on:false,conf:await enc(txt)});save();views[cur]()};
 function saveExportFile(txt,name,mime='application/json'){
  if(window.AndroidTeam&&AndroidTeam.saveExport){
@@ -2272,66 +2340,91 @@ async function dec(txt){if(!txt)return'';const k=localStorage.getItem('museteam-
  return new TextDecoder().decode(pt)}
 async function waitVpnUp(ms=15000){const t0=Date.now();
  while(Date.now()-t0<ms){refreshNative();const st=(NS.vpn&&NS.vpn.state)||'';
-  if(st=='menyala')return true;
-  if(st=='tidak-didukung'||st=='gagal'||st=='mati')return false;
+  if(st=='menyala'||st=='menyiapkan')return true;
+  if(st=='tidak-didukung'||st=='gagal'||st=='blocked'||st=='mati')return false;
   await new Promise(r=>setTimeout(r,500))}
- refreshNative();return (NS.vpn&&NS.vpn.state)=='menyala'}
+ refreshNative();return['menyala','menyiapkan'].includes((NS.vpn&&NS.vpn.state)||'')}
 function vpnRejected(ret){refreshNative();const st=String(ret||(NS.vpn&&NS.vpn.state)||'');
- return st=='tidak-didukung'||st=='gagal'}
-function vpnFailAlert(){S.vpnGlobal.on=false;S.vpn.forEach(x=>x.on=false);save();
- applyChrome();views[cur]();
- alert(t('vpnNotActive')+((NS.vpn&&NS.vpn.detail)?': '+NS.vpn.detail:'')+'\n'+t('leakUnsupported'))}
+ return st=='tidak-didukung'||st=='gagal'||st=='blocked'}
+function routeBlocked(gen,reason){if(gen!=null&&gen!==S.route.gen)return;
+ S.route.state='blocked';S.route.reason=reason||'';S.route.verifiedIp='';S.route.verifiedAt=0;save();
+ const n=NAT();if(n&&n.blockRoute)try{n.blockRoute()}catch(e){}
+ refreshNative();applyChrome();if(views[cur])views[cur]()}
+async function verifyRoute(gen,baseline){
+ /* Hijau hanya bila IP sesudah terbukti beda dari baseline. Hasil
+    generasi basi dibuang. IP sama/gagal baca = blocked, bukan ON. */
+ const up=await waitVpnUp(isDesktopNative()?6000:20000);
+ if(gen!==S.route.gen)return false;
+ if(!up){routeBlocked(gen,(NS.vpn&&NS.vpn.detail)||t('vpnNotActive'));return false}
+ await new Promise(r=>setTimeout(r,1200));
+ const after=await fetchIp();
+ if(gen!==S.route.gen)return false;
+ S.leak={before:baseline||'',after,ts:Date.now(),
+  verdict:(!baseline||!after)?'leakFail':(baseline===after?'leakBad':'leakOk')};
+ if(S.leak.verdict=='leakOk'){const n=NAT();
+  if(window.teamNative&&n&&n.checkIp){try{n.checkIp(baseline)}catch(e){}
+   await new Promise(r=>setTimeout(r,900));refreshNative()}
+  S.route.state='verified';S.route.baseline=baseline;
+  S.route.verifiedIp=after;S.route.verifiedAt=Date.now();S.route.reason='';save();
+  refreshNative();applyChrome();views[cur]();return true}
+ routeBlocked(gen,t(S.leak.verdict));return false}
+function vpnFailAlert(){alert(t('routeBlocked')+((NS.vpn&&NS.vpn.detail)?'\n'+NS.vpn.detail:'')+'\n'+t('leakUnsupported'))}
 window.vpnStart=async i=>{const n=NAT();if(!n||!n.startVpn)return alert(t('nativeOff'));
  if(isDesktopNative()&&!S.vpnGlobal.proxy)return alert(t('vpnDesktopProfile')+'\n'+t('leakUnsupported'));
  const v=S.vpn[i];const conf=v.conf?await dec(v.conf):'';
  if(!conf)return alert(t('vpnUnknown'));
+ const baseline=(NS.vpn.state=='menyala')?(S.route.baseline||S.leak.before||''):await fetchIp();
+ const gen=routeBump('vpn','pending');
  const ret=n.startVpn(conf,v.type||'WireGuard');
- if(vpnRejected(ret))return vpnFailAlert();
- S.vpn.forEach(x=>x.on=false);v.on=true;S.vpnGlobal.on=true;save();
- refreshNative();applyChrome();views[cur]()};
-window.vpnStop=()=>{const n=NAT();if(!n||!n.stopVpn)return alert(t('nativeOff'));
- n.stopVpn();if(n.setGlobalProxy)n.setGlobalProxy('');
- S.vpnGlobal.on=false;S.vpn.forEach(x=>x.on=false);save();refreshNative();applyChrome();views[cur]()};
+ if(vpnRejected(ret)){routeBlocked(gen,(NS.vpn&&NS.vpn.detail)||'');vpnFailAlert();return}
+ S.vpn.forEach(x=>x.on=false);v.on=true;save();
+ refreshNative();applyChrome();views[cur]();
+ await verifyRoute(gen,baseline)};
+window.vpnStop=()=>{const n=NAT();routeBump('direct','direct');
+ if(n&&n.stopVpn)n.stopVpn();if(n&&n.setGlobalProxy)n.setGlobalProxy('');
+ S.vpn.forEach(x=>x.on=false);save();refreshNative();applyChrome();views[cur]()};
 window.checkIpNative=()=>{const n=NAT();if(!n||!n.checkIp)return alert(t('nativeOff'));
  n.checkIp();setTimeout(()=>{refreshNative();views[cur]()},1200);views[cur]()};
-async function fetchIp(){try{const r=await fetch('https://api.ipify.org?format=json',{cache:'no-store'});return (await r.json()).ip||''}catch(e){return ''}}
+async function fetchIp(){try{const c=new AbortController();setTimeout(()=>c.abort(),6000);
+ const r=await fetch('https://api.ipify.org?format=json',{cache:'no-store',signal:c.signal});
+ return (await r.json()).ip||''}catch(e){return ''}}
 window.vpnToggle=async reapply=>{const n=NAT();refreshNative();
- const nativeUp=(NS.vpn&&NS.vpn.state)=='menyala';
- if((S.vpnGlobal.on||nativeUp)&&!reapply){if(n&&n.stopVpn)n.stopVpn();if(n&&n.setGlobalProxy)n.setGlobalProxy('');
-  S.vpnGlobal.on=false;S.vpn.forEach(x=>x.on=false);save();applyChrome();refreshNative();views[cur]();return false}
+ if((S.route.desired=='vpn')&&!reapply){window.vpnStop();return false}
  const v=S.vpn.find(x=>x.on)||S.vpn.find(x=>/wireguard/i.test(x.type||''));
- let ret='';
- if(n&&n.setGlobalProxy&&S.vpnGlobal.proxy){
-  if(!validProxy(S.vpnGlobal.proxy)){S.vpnGlobal.on=false;save();applyChrome();views[cur]();alert(t('proxyInvalid'));return false}
-  ret=n.setGlobalProxy(S.vpnGlobal.proxy)}
- else if(isDesktopNative()){
-  // Windows/macOS: .conf/.ovpn impor hanya tersimpan; Electron tanpa tunnel.
-  // Jangan pernah menampilkan ON untuk profil yang tidak dijalankan.
-  S.vpnGlobal.on=false;save();applyChrome();views[cur]();
+ if(isDesktopNative()&&!S.vpnGlobal.proxy){
   alert(t('vpnDesktopProfile')+'\n'+t('leakUnsupported'));return false}
- else if(v&&n&&n.startVpn){const conf=v.conf?await dec(v.conf):'';if(!conf){alert(t('vpnUnknown'));return false}
+ if(n&&n.setGlobalProxy&&S.vpnGlobal.proxy&&!validProxy(S.vpnGlobal.proxy)){
+  const gen=routeBump('vpn','blocked',t('proxyInvalid'));
+  n.setGlobalProxy(S.vpnGlobal.proxy);routeBlocked(gen,t('proxyInvalid'));
+  alert(t('proxyInvalid')+'\n'+t('routeBlocked'));return false}
+ const baseline=await fetchIp();
+ const gen=routeBump('vpn','pending');
+ let ret='';
+ if(n&&n.setGlobalProxy&&S.vpnGlobal.proxy)ret=n.setGlobalProxy(S.vpnGlobal.proxy);
+ else if(v&&n&&n.startVpn){const conf=v.conf?await dec(v.conf):'';
+  if(!conf){routeBlocked(gen,t('vpnUnknown'));alert(t('vpnUnknown'));return false}
   ret=n.startVpn(conf,v.type||'WireGuard');
-  if(!vpnRejected(ret)){S.vpn.forEach(x=>x.on=false);v.on=true}}
- else{alert(n?t('needProfile'):t('nativeOff'));return false}
- if(vpnRejected(ret)){vpnFailAlert();return false}
- S.vpnGlobal.on=true;save();refreshNative();applyChrome();views[cur]();
- return true};
+  if(!vpnRejected(ret)){S.vpn.forEach(x=>x.on=false);v.on=true;save()}}
+ else{routeBump('direct','direct');alert(n?t('needProfile'):t('nativeOff'));return false}
+ if(vpnRejected(ret)){routeBlocked(gen,(NS.vpn&&NS.vpn.detail)||'');vpnFailAlert();return false}
+ refreshNative();applyChrome();views[cur]();
+ return await verifyRoute(gen,baseline)};
 window.leakTest=async()=>{refreshNative();
- const wasUp=(NS.vpn&&NS.vpn.state)=='menyala';let before='',after='';
- if(wasUp){before=S.leak.before||NS.ip.before||'';after=await fetchIp()}
- else{before=await fetchIp();
-  const started=await vpnToggle();
-  const up=started&&await waitVpnUp(isDesktopNative()?4000:20000);
-  if(!up){S.leak={before,after:'',ts:Date.now(),verdict:'leakUnsupported'};
-   save();refreshNative();applyChrome();views[cur]();
-   alert(t('leakUnsupported')+'\n'+t('ipBefore')+': '+(before||'-'));return}
-  await new Promise(r=>setTimeout(r,1200));after=await fetchIp()}
- const n=NAT();if(n&&n.checkIp)n.checkIp();
- S.leak={before,after,ts:Date.now(),verdict:(!before||!after)?'leakFail':(before===after?'leakBad':'leakOk')};
- save();refreshNative();views[cur]();alert(t(S.leak.verdict)+'\n'+t('ipBefore')+': '+(before||'-')+'\n'+t('ipAfter')+': '+(after||'-'))};
-window.setProxy=(id,val)=>{val=(val||'').trim();if(val&&!validProxy(val))return alert(t('proxyInvalid'));
+ if(S.route.desired!='vpn'){
+  const before=await fetchIp();
+  const ok=await vpnToggle();
+  if(!ok&&S.route.state=='blocked'){alert(t('routeBlocked')+'\n'+t('ipBefore')+': '+(before||'-'));return}
+  alert(t(S.leak.verdict||'leakFail')+'\n'+t('ipBefore')+': '+(S.leak.before||before||'-')+'\n'+t('ipAfter')+': '+(S.leak.after||'-'));return}
+ const gen=S.route.gen;
+ const ok=await verifyRoute(gen,S.route.baseline||S.leak.before||'');
+ alert(t(S.leak.verdict||'leakFail')+'\n'+t('ipBefore')+': '+(S.leak.before||'-')+'\n'+t('ipAfter')+': '+(S.leak.after||'-'))};
+window.setProxy=(id,val)=>{val=(val||'').trim();
+ const n=NAT();
+ if(val&&!validProxy(val)){S.proxy[id]=val;save();
+  if(n&&n.setAccountProxy)n.setAccountProxy(String(id),val);
+  views[cur]();return alert(t('proxyInvalid')+'\n'+t('routeBlocked'))}
  if(val)S.proxy[id]=val;else delete S.proxy[id];save();
- const n=NAT();if(n&&n.setAccountProxy)n.setAccountProxy(String(id),val);
+ if(n&&n.setAccountProxy)n.setAccountProxy(String(id),val);
  views[cur]();alert(val?(n?t('proxyNative'):t('proxyLocal')):t('clearProxy'))};
 /* --- AI Lain: chat API nyata, key milik Nova --- */
 window.aiLogHtml=()=>S.aiLog.length?S.aiLog.slice(-40).map(m=>

@@ -115,7 +115,17 @@ Indonesian–English, full-height side menu.*
   meta/facebook/google di popup internal sesi akun yang sama.
   Subframe/embed tidak dilempar keluar; hanya domain tak tepercaya
   yang dibuka di browser luar. Izin perangkat/bridge tetap sempit.
-  v0.6.8: adaptasi orisinal Muse Deck 0.5.3 — radar status agen
+  v0.6.9: Tahap 0 kejujuran status (prinsip RJ Musmul, adaptasi
+  orisinal) — VPN/proxy hanya ON/hijau bila probe IP membuktikan IP
+  keluar berubah dari baseline; selain itu pending/blocked
+  fail-closed (desktop dead-end socks5://127.0.0.1:9, kegagalan muat
+  tidak memaksa direct, proxy per akun tidak valid terblokir),
+  generation counter anti-balapan rute, parser .conf whitelist
+  (tolak PostUp/Table/SaveConfig/up/script-security, batas 64KB,
+  galat tanpa nilai secret), redaksi secret kanonis diperkuat dan
+  diuji secret palsu (tests/tahap0.test.js). Belum dipublish —
+  menunggu uji perangkat Nova.
+  v0.6.9: adaptasi orisinal Muse Deck 0.5.3 — radar status agen
   (merah perlu keputusan, biru bekerja, hijau selesai belum dilihat,
   oranye senyap lama, abu tidur, teal siaga) + chip/lonceng Perlu
   keputusan; Account Hub pin-di-atas/filter/urutan/folder beragregat

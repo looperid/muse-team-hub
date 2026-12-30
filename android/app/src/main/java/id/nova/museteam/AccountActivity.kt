@@ -1373,12 +1373,24 @@ document.addEventListener('click',function(e){
         val proxyUrl = NativeStore.getItem(this, "proxies", accountId)
             ?.optString("proxyUrl", "") ?: ""
         val load = Runnable { main.loadUrl("https://muse.ai") }
-        if (proxyUrl.isBlank() ||
-            !WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
-            load.run(); return
+        if (proxyUrl.isBlank()) { load.run(); return }
+        /* Tahap 0 fail-closed: proxy terpilih yang tidak bisa diterapkan
+           tidak boleh jatuh ke koneksi langsung. */
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
+            Toast.makeText(this,
+                "Proxy akun terpilih tetapi WebView tidak mendukung override — terblokir fail-closed, tidak dimuat langsung",
+                Toast.LENGTH_LONG).show()
+            main.loadUrl("about:blank"); return
         }
         try {
-            val config = ProxyConfig.Builder().addProxyRule(proxyUrl).build()
+            val valid = Regex("""^(https?|socks[45])://[^\s/:@]+(:[^\s/@]+)?@?[^\s/:]+:\d{1,5}$""",
+                RegexOption.IGNORE_CASE).matches(proxyUrl) ||
+                Regex("""^[^\s/:]+:\d{1,5}$""").matches(proxyUrl)
+            val rule = if (valid) proxyUrl else "socks5://127.0.0.1:9"
+            if (!valid) Toast.makeText(this,
+                "Proxy akun tidak valid — terblokir fail-closed (dead-end)",
+                Toast.LENGTH_LONG).show()
+            val config = ProxyConfig.Builder().addProxyRule(rule).build()
             var loaded = false
             val once = Runnable { if (!loaded) { loaded = true; load.run() } }
             ProxyController.getInstance().setProxyOverride(
@@ -1387,9 +1399,19 @@ document.addEventListener('click',function(e){
             }
             handler.postDelayed(once, 3000) // jangan gantung bila callback hilang
         } catch (e: Exception) {
-            Toast.makeText(this, "Proxy akun tidak valid: $proxyUrl",
+            /* Tanpa menampilkan proxyUrl (bisa berisi kredensial) dan
+               tanpa memuat langsung: dead-end fail-closed. */
+            Toast.makeText(this,
+                "Proxy akun gagal diterapkan — terblokir fail-closed, tidak dimuat langsung",
                 Toast.LENGTH_LONG).show()
-            load.run()
+            try {
+                val dead = ProxyConfig.Builder()
+                    .addProxyRule("socks5://127.0.0.1:9").build()
+                ProxyController.getInstance().setProxyOverride(
+                    dead, Executors.newSingleThreadExecutor()) {
+                    handler.post { load.run() }
+                }
+            } catch (_: Exception) { main.loadUrl("about:blank") }
         }
     }
 
