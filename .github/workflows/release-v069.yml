@@ -68,7 +68,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: {name: rel-macos, path: out/*}
   ios:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
