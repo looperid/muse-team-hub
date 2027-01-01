@@ -15,7 +15,7 @@ import UserNotifications
 // .default()). WKWebView tiap tab dipertahankan hidup selama tabnya ada,
 // jadi pindah tab tidak memuat ulang halaman.
 // Login manual oleh pengguna; tanpa otomasi login/kirim/persetujuan.
-let museTeamVersion = "0.7.1"
+let museTeamVersion = "0.7.2"
 
 /// v0.6.7: domain navigasi tepercaya (muse.ai/meta/facebook/google
 /// + subdomain, termasuk meta.ai/instagram.com/googleapis.com/
@@ -30,21 +30,23 @@ func isTrustedNavURL(_ url: URL?) -> Bool {
         .contains { h == $0 || h.hasSuffix("." + $0) }
 }
 
-/// v0.7.1 seleksi teks percakapan agen di WKWebView: sebagian UI chat
+/// v0.7.2 seleksi teks percakapan agen di WKWebView: sebagian UI chat
 /// memasang user-select/touch-callout none sehingga tekan-lama tidak
 /// memunculkan handle + Salin. Paksa isi teks bisa diseleksi; kontrol
 /// tetap tidak. Copy/paste sendiri native iOS (callout sistem).
 func addSelectionScript(_ cfg: WKWebViewConfiguration) {
     let js = """
-    (function(){if(document.getElementById('mt-selection'))return;
-     var st=document.createElement('style');st.id='mt-selection';
-     st.textContent='body,main,article,p,li,pre,code,blockquote,td,th,'+
-      '[class*="message"],[class*="markdown"],[contenteditable]{'+
-      '-webkit-user-select:text!important;user-select:text!important;'+
-      '-webkit-touch-callout:default!important}'+
-      'button,[role="button"],nav,header,footer{'+
-      '-webkit-user-select:none;user-select:none}';
-     (document.head||document.documentElement).appendChild(st);})();
+(function(){if(window.__mtSelWatch)return;window.__mtSelWatch=1;
+var st=document.createElement('style');st.id='mt-selection';
+st.textContent='body,main,article,p,li,pre,code,blockquote,td,th,[class*="message"],[class*="markdown"],[contenteditable]{-webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default!important}button,[role="button"],nav,header,footer{-webkit-user-select:none;user-select:none}html.mt-selecting [role="menu"],html.mt-selecting [role="dialog"],html.mt-selecting [data-radix-popper-content-wrapper]{visibility:hidden!important;pointer-events:none!important}';
+(document.head||document.documentElement).appendChild(st);
+function isPopup(el){try{if(!el||el.id==='mt-bar')return false;var t=(el.innerText||'').slice(0,400);if(!(/Reply/.test(t)&&/Copy/.test(t)))return false;var r=el.getBoundingClientRect();if(r.width<80||r.height<40||r.width>window.innerWidth*0.98)return false;var p=getComputedStyle(el).position;return p==='fixed'||p==='absolute';}catch(e){return false}}
+function hide(){document.querySelectorAll('div,section').forEach(function(el){if(isPopup(el)&&el.dataset.mtHidden===undefined){el.dataset.mtHidden=el.style.visibility||'';el.style.setProperty('visibility','hidden','important');el.style.setProperty('pointer-events','none','important');}});}
+function show(){document.querySelectorAll('[data-mt-hidden]').forEach(function(el){el.style.visibility=el.dataset.mtHidden;el.style.pointerEvents='';delete el.dataset.mtHidden;});}
+function sync(){var s=window.getSelection();var a=!!(s&&!s.isCollapsed&&String(s).trim());document.documentElement.classList.toggle('mt-selecting',a);if(a)hide();else show();}
+document.addEventListener('selectionchange',sync);
+try{new MutationObserver(function(){if(document.documentElement.classList.contains('mt-selecting'))hide();}).observe(document.documentElement,{childList:true,subtree:true});}catch(e){}
+})()
     """
     cfg.userContentController.addUserScript(WKUserScript(
         source: js, injectionTime: .atDocumentEnd, forMainFrameOnly: false))

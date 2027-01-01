@@ -339,7 +339,7 @@ class MainActivity : ComponentActivity() {
     }
 
     inner class Bridge {
-        /** v0.7.1 clipboard native UI lokal: file:// WebView sering
+        /** v0.7.2 clipboard native UI lokal: file:// WebView sering
          *  menolak navigator.clipboard, jadi tombol Salin/Tempel UI
          *  memakai ClipboardManager sistem. Hanya UI utama lokal yang
          *  punya bridge ini; panel muse.ai memakai seleksi native. */
@@ -356,13 +356,13 @@ class MainActivity : ComponentActivity() {
                 ?.getItemAt(0)?.coerceToText(this@MainActivity)?.toString() ?: ""
         } catch (_: Exception) { "" }
 
-        /** v0.7.1 keep-alive opt-in (mati bawaan, tanpa auto-approve). */
+        /** v0.7.2 keep-alive opt-in (mati bawaan, tanpa auto-approve). */
         @JavascriptInterface
         fun setKeepAlive(on: Boolean) {
             KeepAliveService.set(this@MainActivity, on)
         }
 
-        /** v0.7.1 gerbang unduhan fail-closed: UI menulis status rute;
+        /** v0.7.2 gerbang unduhan fail-closed: UI menulis status rute;
          *  unduhan panel ditahan bila VPN dipilih tapi belum terbukti. */
         @JavascriptInterface
         fun setRouteGate(desired: String, state: String) {

@@ -286,7 +286,7 @@ open class AccountActivity : ComponentActivity() {
             setAcceptCookie(true)
             setAcceptThirdPartyCookies(view, true)
         }
-        // v0.7.1: JANGAN registerForContextMenu global. Itu penyebab
+        // v0.7.2: JANGAN registerForContextMenu global. Itu penyebab
         // tekan-lama teks chat selalu membuka menu "Unduh" dan seleksi
         // teks/copy tidak pernah muncul. Menu unduhan kini hanya untuk
         // gambar/tautan berkas; teks/edit dikembalikan ke seleksi
@@ -354,7 +354,7 @@ open class AccountActivity : ComponentActivity() {
         safeEvaluate(view, js)
     }
 
-    /** v0.7.1 unduhan fail-closed: bila Nova memilih rute VPN tetapi
+    /** v0.7.0 unduhan fail-closed: bila Nova memilih rute VPN tetapi
      *  IP belum terbukti berubah, unduhan ditahan (bukan jatuh direct). */
     private fun downloadBlockedByRoute(): Boolean {
         val g = NativeStore.getSingleton(this, "route-gate") ?: return false
@@ -669,19 +669,27 @@ document.addEventListener('click',function(e){
         safeEvaluate(view, downloadHooksJs())
     }
 
-    /** v0.7.1 seleksi teks percakapan agen: sebagian UI chat memasang
+    /** v0.7.2 seleksi teks percakapan agen: sebagian UI chat memasang
      *  user-select:none/touch-callout none. Paksa teks isi bisa
      *  diseleksi; tombol/kontrol tetap tidak ikut terseleksi. */
+    /** v0.7.2 seleksi teks + popup reaksi muse.ai disembunyikan
+     *  selama seleksi aktif agar tidak menutupi teks yang mau disalin;
+     *  popup kembali saat seleksi dilepas. Chat tidak diubah. */
     private fun installSelectionCss(view: WebView) {
-        safeEvaluate(view, """(function(){
-          if(document.getElementById('mt-selection'))return;
-          var st=document.createElement('style');st.id='mt-selection';
-          st.textContent='body,main,article,p,li,pre,code,blockquote,td,th,[class*="message"],[class*="markdown"],[contenteditable]{-webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default!important}button,[role="button"],nav,header,footer{-webkit-user-select:none;user-select:none}';
-          (document.head||document.documentElement).appendChild(st);
-        })()""")
+        safeEvaluate(view, """(function(){if(window.__mtSelWatch)return;window.__mtSelWatch=1;
+var st=document.createElement('style');st.id='mt-selection';
+st.textContent='body,main,article,p,li,pre,code,blockquote,td,th,[class*="message"],[class*="markdown"],[contenteditable]{-webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default!important}button,[role="button"],nav,header,footer{-webkit-user-select:none;user-select:none}html.mt-selecting [role="menu"],html.mt-selecting [role="dialog"],html.mt-selecting [data-radix-popper-content-wrapper]{visibility:hidden!important;pointer-events:none!important}';
+(document.head||document.documentElement).appendChild(st);
+function isPopup(el){try{if(!el||el.id==='mt-bar')return false;var t=(el.innerText||'').slice(0,400);if(!(/Reply/.test(t)&&/Copy/.test(t)))return false;var r=el.getBoundingClientRect();if(r.width<80||r.height<40||r.width>window.innerWidth*0.98)return false;var p=getComputedStyle(el).position;return p==='fixed'||p==='absolute';}catch(e){return false}}
+function hide(){document.querySelectorAll('div,section').forEach(function(el){if(isPopup(el)&&el.dataset.mtHidden===undefined){el.dataset.mtHidden=el.style.visibility||'';el.style.setProperty('visibility','hidden','important');el.style.setProperty('pointer-events','none','important');}});}
+function show(){document.querySelectorAll('[data-mt-hidden]').forEach(function(el){el.style.visibility=el.dataset.mtHidden;el.style.pointerEvents='';delete el.dataset.mtHidden;});}
+function sync(){var s=window.getSelection();var a=!!(s&&!s.isCollapsed&&String(s).trim());document.documentElement.classList.toggle('mt-selecting',a);if(a)hide();else show();}
+document.addEventListener('selectionchange',sync);
+try{new MutationObserver(function(){if(document.documentElement.classList.contains('mt-selecting'))hide();}).observe(document.documentElement,{childList:true,subtree:true});}catch(e){}
+})()""")
     }
 
-    /** Menu unduhan tekan-lama HANYA media/tautan berkas (v0.7.1).
+    /** Menu unduhan tekan-lama HANYA media/tautan berkas (v0.7.2).
      *  Teks chat tidak masuk sini: seleksi native WebView yang jalan. */
     private fun showDownloadMenu(wv: WebView) {
         val extra = wv.hitTestResult.extra

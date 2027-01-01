@@ -94,7 +94,7 @@ function enforceLiveBudget(keepId){
    .sort((a,b)=>a[1].lastUsed-b[1].lastUsed)[0];
   if(!cand||!hibernateTab(cand[0]))break;
   live=[...accountTabs].filter(([,e])=>e.view&&!isGone(e.view));}}
-/* v0.7.1 menu klik-kanan copy-paste: Electron tidak menyediakan menu
+/* v0.7.2 menu klik-kanan copy-paste: Electron tidak menyediakan menu
    konteks bawaan, jadi seleksi teks chat agen sebelumnya tidak punya
    jalur Copy/Paste selain shortcut keyboard. Menu mengikuti konteks:
    teks terseleksi, kolom edit, tautan, dan media. */
@@ -148,7 +148,17 @@ function ensureView(id,url){const e=accountTabs.get(id);if(!e)return null;
   e.title=prettyTabTitle(id,title);renderTabs();});
  view.webContents.on('did-finish-load',()=>{try{const u=view.webContents.getURL();
    if(u&&OK_ORIGIN.test(u))e.url=u;}catch(_){}
-  view.webContents.executeJavaScript(`(()=>{if(document.getElementById('mt-bar'))return;const b=document.createElement('div');b.id='mt-bar';b.style.cssText='position:fixed;top:6px;right:6px;z-index:99999;display:flex;gap:6px';b.innerHTML='<button title="Beranda Muse Team" style="width:34px;height:34px;border-radius:50%;border:1px solid #ccc;background:#fff;cursor:pointer">⌂</button><button title="Refresh" style="width:34px;height:34px;border-radius:50%;border:1px solid #ccc;background:#fff;cursor:pointer">⟳</button>';b.children[0].onclick=()=>window.open('https://muse.ai/#mt-beranda','mt-beranda');b.children[1].onclick=()=>location.reload();document.body.appendChild(b);if(!document.getElementById('mt-selection')){const st=document.createElement('style');st.id='mt-selection';st.textContent='body,main,article,p,li,pre,code,blockquote,td,th,[class*=\"message\"],[class*=\"markdown\"],[contenteditable]{-webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default!important}button,[role=\"button\"],nav,header,footer{-webkit-user-select:none;user-select:none}';(document.head||document.documentElement).appendChild(st)}})()`).catch(()=>{});setTimeout(()=>probe(id,view),1500);});
+  view.webContents.executeJavaScript(`(()=>{if(document.getElementById('mt-bar'))return;const b=document.createElement('div');b.id='mt-bar';b.style.cssText='position:fixed;top:6px;right:6px;z-index:99999;display:flex;gap:6px';b.innerHTML='<button title="Beranda Muse Team" style="width:34px;height:34px;border-radius:50%;border:1px solid #ccc;background:#fff;cursor:pointer">⌂</button><button title="Refresh" style="width:34px;height:34px;border-radius:50%;border:1px solid #ccc;background:#fff;cursor:pointer">⟳</button>';b.children[0].onclick=()=>window.open('https://muse.ai/#mt-beranda','mt-beranda');b.children[1].onclick=()=>location.reload();document.body.appendChild(b);if(!document.getElementById('mt-selection')){const st=document.createElement('style');st.id='mt-selection';st.textContent='body,main,article,p,li,pre,code,blockquote,td,th,[class*=\"message\"],[class*=\"markdown\"],[contenteditable]{-webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default!important}button,[role=\"button\"],nav,header,footer{-webkit-user-select:none;user-select:none}';(document.head||document.documentElement).appendChild(st)}})()`).catch(()=>{});view.webContents.executeJavaScript(`(function(){if(window.__mtSelWatch)return;window.__mtSelWatch=1;
+var st=document.createElement('style');st.id='mt-selection';
+st.textContent='body,main,article,p,li,pre,code,blockquote,td,th,[class*="message"],[class*="markdown"],[contenteditable]{-webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default!important}button,[role="button"],nav,header,footer{-webkit-user-select:none;user-select:none}html.mt-selecting [role="menu"],html.mt-selecting [role="dialog"],html.mt-selecting [data-radix-popper-content-wrapper]{visibility:hidden!important;pointer-events:none!important}';
+(document.head||document.documentElement).appendChild(st);
+function isPopup(el){try{if(!el||el.id==='mt-bar')return false;var t=(el.innerText||'').slice(0,400);if(!(/Reply/.test(t)&&/Copy/.test(t)))return false;var r=el.getBoundingClientRect();if(r.width<80||r.height<40||r.width>window.innerWidth*0.98)return false;var p=getComputedStyle(el).position;return p==='fixed'||p==='absolute';}catch(e){return false}}
+function hide(){document.querySelectorAll('div,section').forEach(function(el){if(isPopup(el)&&el.dataset.mtHidden===undefined){el.dataset.mtHidden=el.style.visibility||'';el.style.setProperty('visibility','hidden','important');el.style.setProperty('pointer-events','none','important');}});}
+function show(){document.querySelectorAll('[data-mt-hidden]').forEach(function(el){el.style.visibility=el.dataset.mtHidden;el.style.pointerEvents='';delete el.dataset.mtHidden;});}
+function sync(){var s=window.getSelection();var a=!!(s&&!s.isCollapsed&&String(s).trim());document.documentElement.classList.toggle('mt-selecting',a);if(a)hide();else show();}
+document.addEventListener('selectionchange',sync);
+try{new MutationObserver(function(){if(document.documentElement.classList.contains('mt-selecting'))hide();}).observe(document.documentElement,{childList:true,subtree:true});}catch(e){}
+})()`).catch(()=>{});setTimeout(()=>probe(id,view),1500);});
  e.recovery=attachRendererRecovery(view,id,dest);
  attachContextMenu(view);attachOpen(view,id);
  view.webContents.loadURL(dest).catch(err=>e.recovery.fail(err,dest));
@@ -255,7 +265,7 @@ function configureSession(ses,accountId){
  const clipPerms=['notifications','media','geolocation','clipboard-sanitized-write','clipboard-read'];
  ses.setPermissionRequestHandler((wc,permission,cb)=>{const url=wc.getURL();
   cb(OK_ORIGIN.test(url)&&clipPerms.includes(permission));});
- /* v0.7.1 copy-paste dua arah: Clipboard API muse.ai butuh izin
+ /* v0.7.2 copy-paste dua arah: Clipboard API muse.ai butuh izin
     baca+tulis; hanya origin tepercaya, situs lain tetap ditolak. */
  if(ses.setPermissionCheckHandler)ses.setPermissionCheckHandler((wc,permission,origin)=>
   OK_ORIGIN.test(origin||'')&&clipPerms.includes(permission));
@@ -1039,7 +1049,7 @@ function menu(){const mac=process.platform==='darwin';
    click:()=>{if(activeTabId!=='home')closeTab(activeTabId);}},
   ...(mac?[]:[{type:'separator'},closeWin])]},
  {label:'Help',submenu:[{label:'GitHub',click:()=>shell.openExternal('https://github.com/looperid/muse-team-hub')},
- {label:'Tentang / About v0.7.1',enabled:false}]}]));}
+ {label:'Tentang / About v0.7.2',enabled:false}]}]));}
 // Jendela utama: tab bar (44px) di atas, view aktif di bawahnya.
 // webContents bawaan jendela tidak dipakai (tertutup view).
 function createMain(){

@@ -115,14 +115,17 @@ Indonesian–English, full-height side menu.*
   meta/facebook/google di popup internal sesi akun yang sama.
   Subframe/embed tidak dilempar keluar; hanya domain tak tepercaya
   yang dibuka di browser luar. Izin perangkat/bridge tetap sempit.
-  v0.7.1 (lokal, belum publish): copy-paste dua arah semua platform —
+  v0.7.2 (lokal, belum publish): popup reaksi muse.ai disembunyikan
+  selama seleksi teks aktif (Android/iOS/Windows/macOS) agar tidak
+  menutupi teks yang mau disalin; kembali saat seleksi dilepas.
+  v0.7.2: copy-paste dua arah semua platform —
   seleksi teks percakapan/chat agen lalu salin, tempel ke kotak pesan;
   Android tekan-lama teks tidak lagi tertimpa menu unduhan (menu hanya
   gambar/tautan berkas, tombol ⬇ header untuk media disentuh),
   Windows/macOS menu klik-kanan Cut/Copy/Paste/Select All + izin
   clipboard origin tepercaya, iOS seleksi WKWebView + UIPasteboard,
   UI bersama tombol Salin per bubble + Tempel di composer.
-  v0.7.1: prinsip Muse Deck 0.5.5 — keep-alive
+  v0.7.0: prinsip Muse Deck 0.5.5 — keep-alive
   opt-in tanpa auto-approve, status menunggu dibuktikan ulang (tombol
   nonaktif bukan prompt hidup), unduhan fail-closed saat rute VPN belum
   terbukti, tour di samping target, rollback impor; katalog +24

@@ -1,4 +1,4 @@
-// v0.7.1 copy-paste dua arah + seleksi teks chat agen semua platform.
+// v0.7.2 copy-paste dua arah + seleksi teks chat agen semua platform.
 // Run: node tests/copypaste.test.js
 const fs=require('fs'),path=require('path'),assert=require('assert');
 const R=path.join(__dirname,'..');
@@ -8,7 +8,7 @@ const copies=['web/index.html','android/app/src/main/assets/web/index.html',
  'apple/ios/MuseTeam/web/index.html'];
 const html=read(copies[0]);
 copies.forEach(c=>assert.strictEqual(read(c),html,c+' out of sync'));
-assert(html.includes("APP_VER='0.7.1'"));
+assert(html.includes("APP_VER='0.7.2'"));
 // UI bersama: seleksi isi/chat + helper clipboard + tombol salin/tempel
 assert(html.includes('-webkit-user-select:text')&&html.includes('.bub{cursor:text}'));
 assert(html.includes('window.copyText=')&&html.includes('window.copyChat='));
@@ -36,7 +36,7 @@ const ios=read('apple/ios/MuseTeam/ContentView.swift');
 assert(ios.includes('addSelectionScript(cfg)')&&ios.includes('UIPasteboard.general'));
 assert(ios.includes('action == "copyText"')&&ios.includes('action == "pasteText"'));
 // versi platform
-assert(read('android/app/build.gradle').includes("versionCode 48;versionName '0.7.1'"));
-assert(read('windows/package.json').includes('"version": "0.7.1"'));
-assert(read('apple/macos/package.json').includes('"version": "0.7.1"'));
-console.log('copy-paste v0.7.1: all tests passed');
+assert(read('android/app/build.gradle').includes("versionCode 49;versionName '0.7.2'"));
+assert(read('windows/package.json').includes('"version": "0.7.2"'));
+assert(read('apple/macos/package.json').includes('"version": "0.7.2"'));
+console.log('copy-paste v0.7.2: all tests passed');
