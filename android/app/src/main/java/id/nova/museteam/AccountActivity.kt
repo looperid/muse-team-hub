@@ -342,8 +342,22 @@ open class AccountActivity : ComponentActivity() {
         safeEvaluate(view, js)
     }
 
+    /** v0.7.0 unduhan fail-closed: bila Nova memilih rute VPN tetapi
+     *  IP belum terbukti berubah, unduhan ditahan (bukan jatuh direct). */
+    private fun downloadBlockedByRoute(): Boolean {
+        val g = NativeStore.getSingleton(this, "route-gate") ?: return false
+        return g.optString("desired") == "vpn" && g.optString("state") != "verified"
+    }
+
     private fun handleDownloadRequest(view: WebView, url: String,
                                       rawName: String, mime: String?) {
+        if (downloadBlockedByRoute()) {
+            Toast.makeText(this,
+                "Unduhan ditahan: rute VPN belum terbukti (IP belum berubah). " +
+                    "Periksa menu VPN & Proxy. / Download held: VPN route not proven.",
+                Toast.LENGTH_LONG).show()
+            return
+        }
         val name = Downloader.sanitizeName(rawName.ifBlank {
             URLUtil.guessFileName(url, null, mime) }, mime)
         when {

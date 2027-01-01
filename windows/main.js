@@ -1,5 +1,5 @@
-// Muse Team Hub Electron v0.6.9 — orisinal Nova-Winova.
-// v0.6.9: radar/hub/bulk, room notify/skenario/quote, changelog/tour,
+// Muse Team Hub Electron v0.6.8 — orisinal Nova-Winova.
+// v0.6.8: radar/hub/bulk, room notify/skenario/quote, changelog/tour,
 // diagnostik teredaksi, cek update GitHub berchecksum. Auto-approve ditolak.
 // v0.6.7: panel akun (ke-13+) tidak lagi terlempar ke browser luar.
 // Navigasi/window.open domain tepercaya (muse.ai, meta.com, meta.ai,
@@ -405,7 +405,7 @@ const probeJs=deep=>`(async function(){
     var composer=document.querySelector('textarea,[contenteditable="true"],div[role="textbox"]');
     var onLogin=/login|sign-?in|auth/i.test(url);
     var loginBtn=false;
-    var btns=Array.prototype.slice.call(document.querySelectorAll('button,a'));
+    var btns=Array.prototype.slice.call(document.querySelectorAll('button,a')).filter(function(b){return !b.disabled&&b.getAttribute('aria-disabled')!=='true'});
     btns.forEach(function(b){var t=(b.innerText||b.getAttribute('aria-label')||'').trim().toLowerCase();
       if(t==='sign in'||t==='log in'||t==='masuk'||t==='login')loginBtn=true;});
     var loggedIn=null;
@@ -838,7 +838,7 @@ async function restoreSessions(sessions){
  return{restored};}
 
 
-// v0.6.9: cek update berchecksum + diagnostik lokal + notifikasi room.
+// v0.6.8: cek update berchecksum + diagnostik lokal + notifikasi room.
 // Unduh update hanya dari rilis resmi repo kita, hash SHA-256 wajib
 // cocok sebelum berkas dinyatakan tersimpan; tidak pasang otomatis.
 function redactText(raw){let s=String(raw??'');
@@ -1002,7 +1002,7 @@ function menu(){const mac=process.platform==='darwin';
    click:()=>{if(activeTabId!=='home')closeTab(activeTabId);}},
   ...(mac?[]:[{type:'separator'},closeWin])]},
  {label:'Help',submenu:[{label:'GitHub',click:()=>shell.openExternal('https://github.com/looperid/muse-team-hub')},
- {label:'Tentang / About v0.6.9',enabled:false}]}]));}
+ {label:'Tentang / About v0.6.8',enabled:false}]}]));}
 // Jendela utama: tab bar (44px) di atas, view aktif di bawahnya.
 // webContents bawaan jendela tidak dipakai (tertutup view).
 function createMain(){

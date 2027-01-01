@@ -354,7 +354,7 @@ object PageScripts {
     var composer=document.querySelector('textarea,[contenteditable="true"],div[role="textbox"]');
     var onLogin=/login|sign-?in|auth/i.test(url);
     var loginBtn=false;
-    var btns=Array.prototype.slice.call(document.querySelectorAll('button,a'));
+    var btns=Array.prototype.slice.call(document.querySelectorAll('button,a')).filter(function(b){return !b.disabled&&b.getAttribute('aria-disabled')!=='true'});
     btns.forEach(function(b){var t=(b.innerText||b.getAttribute('aria-label')||'').trim().toLowerCase();
       if(t==='sign in'||t==='log in'||t==='masuk'||t==='login')loginBtn=true;});
     var loggedIn=null;
