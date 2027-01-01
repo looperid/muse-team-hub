@@ -786,7 +786,7 @@ const accCard=a=>{const p=probeOf(a);const used=(p&&p.used!=null)?p.used:(a.used
  <button class="mini" onclick="openAccPanel(${a.id})">${t('openPanel')}</button>${radarOf(a)=='done'?`<button class="mini" onclick="markRadarSeen(${a.id})">✓ ${t('markSeen')}</button>`:''}
  <button class="mini" onclick="go('accounts')">${t('manage')}</button></div>`};
 /* ---------- v0.2.0 native bridge (AndroidTeam / teamNative) ---------- */
-const APP_VER='0.7.3';
+const APP_VER='0.7.4';
 const NAT=()=>window.AndroidTeam||window.teamNative||null;
 let NS={probes:{},downloads:[],decisions:[],queue:[],vpn:{},ip:{},tokenProbe:{},updateDownload:{}};
 function refreshNative(){const n=NAT();if(!n||!n.getNativeState)return false;
@@ -1178,8 +1178,9 @@ window.clearQuote=()=>{window._quote=null;views[cur]()};
 const quoteHtml=c=>c&&c.quote?`<div class="quoteBox"><b>${t('quoteFrom')} ${esc(c.quote.from)}:</b> ${esc(c.quote.text)}</div>`:'';
 /* Changelog + tour per topik (dwibahasa, orisinal). */
 const CHANGELOG=[
- {v:'0.7.3',id:['Tab semua agen terdaftar tampil di Windows/macOS sejak aplikasi dibuka (tidur/lazy), bukan hanya Beranda'],en:['Tabs for all registered agents show on Windows/macOS from app start (sleeping/lazy), not just Beranda']},
- {v:'0.7.3',id:['Popup reaksi muse.ai disembunyikan selama seleksi teks aktif agar tidak menutupi teks yang mau disalin; kembali saat seleksi dilepas'],en:['The muse.ai reaction popup hides while text selection is active so it no longer covers the text being copied; it returns when selection clears']},
+ {v:'0.7.4',id:['Strip tab akun agen bisa digeser/slide kiri-kanan di Windows, Android, macOS, iOS: pilih tab agen atau geser ke Beranda','Desktop: seret strip, roda mouse, tombol ‹ ›; posisi geser tidak lagi tereset'],en:['Agent account tab strip slides left-right on Windows, Android, macOS, iOS: pick an agent tab or slide back to Beranda','Desktop: drag the strip, mouse wheel, ‹ › buttons; scroll position no longer resets']},
+ {v:'0.7.4',id:['Tab semua agen terdaftar tampil di Windows/macOS sejak aplikasi dibuka (tidur/lazy), bukan hanya Beranda'],en:['Tabs for all registered agents show on Windows/macOS from app start (sleeping/lazy), not just Beranda']},
+ {v:'0.7.2',id:['Popup reaksi muse.ai disembunyikan selama seleksi teks aktif agar tidak menutupi teks yang mau disalin; kembali saat seleksi dilepas'],en:['The muse.ai reaction popup hides while text selection is active so it no longer covers the text being copied; it returns when selection clears']},
  {v:'0.7.1',id:['Copy-paste dua arah semua platform: seleksi teks percakapan agen lalu salin, tempel ke kotak pesan','Android tekan-lama teks tidak lagi tertimpa menu unduhan; unduhan media tetap ada','Windows/macOS menu klik-kanan Cut/Copy/Paste/Select All; iOS seleksi teks native diperkuat'],
   en:['Two-way copy-paste on every platform: select agent chat text and copy it, paste into the message box','Android long-press on text is no longer overridden by the download menu; media downloads remain','Windows/macOS right-click Cut/Copy/Paste/Select All; iOS native text selection reinforced']},
  {v:'0.7.0',id:['Prinsip Muse Deck 0.5.5: keep-alive opt-in tanpa auto-approve, status menunggu dibuktikan ulang, unduhan fail-closed, probe murah-dulu, tour di samping target, rollback impor','Katalog +24 skill/repo baru Winova (metadata saja) versi 2027-01-01','Penanda versi skill per agen: ⬆️ update belum terpasang terlihat per skill dan per agen, filter + pilih sekaligus','Favorit/kategori akun + bulk setup profil aman (Aurelia) ikut versi ini','Auto-approve tetap ditolak; semua atas klik Nova'],

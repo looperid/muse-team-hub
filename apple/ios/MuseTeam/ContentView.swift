@@ -15,7 +15,7 @@ import UserNotifications
 // .default()). WKWebView tiap tab dipertahankan hidup selama tabnya ada,
 // jadi pindah tab tidak memuat ulang halaman.
 // Login manual oleh pengguna; tanpa otomasi login/kirim/persetujuan.
-let museTeamVersion = "0.7.3"
+let museTeamVersion = "0.7.4"
 
 /// v0.6.7: domain navigasi tepercaya (muse.ai/meta/facebook/google
 /// + subdomain, termasuk meta.ai/instagram.com/googleapis.com/
@@ -47,7 +47,7 @@ function sync(){var s=window.getSelection();var a=!!(s&&!s.isCollapsed&&String(s
 document.addEventListener('selectionchange',sync);
 try{new MutationObserver(function(){if(document.documentElement.classList.contains('mt-selecting'))hide();}).observe(document.documentElement,{childList:true,subtree:true});}catch(e){}
 })()
-"""
+    """
     cfg.userContentController.addUserScript(WKUserScript(
         source: js, injectionTime: .atDocumentEnd, forMainFrameOnly: false))
 }
@@ -888,6 +888,7 @@ struct AccountTabsView: View {
     }
 
     private var tabStrip: some View {
+        ScrollViewReader { proxy in
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 Button { model.isPresented = false } label: {
@@ -895,16 +896,33 @@ struct AccountTabsView: View {
                         .font(.subheadline.weight(.semibold))
                 }
                 .buttonStyle(.bordered)
+                .fixedSize()
+                .id("beranda")
                 .accessibilityLabel("Kembali ke Beranda")
                 ForEach(model.tabs) { tab in
                     AccountTabChip(tab: tab,
                                    isActive: tab.id == model.activeId,
                                    onSelect: { model.activate(tab) },
                                    onClose: { model.close(tab) })
+                        .fixedSize()
+                        .id(tab.id)
                 }
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
+        }
+        // Geser strip ke tab aktif saat berpindah; Beranda di ujung kiri
+        // tercapai dengan menggeser strip ke kiri (v0.7.4).
+        .onAppear {
+            if let id = model.activeId {
+                withAnimation { proxy.scrollTo(id, anchor: .center) }
+            }
+        }
+        .onChange(of: model.activeId) { id in
+            if let id {
+                withAnimation { proxy.scrollTo(id, anchor: .center) }
+            }
+        }
         }
     }
 }

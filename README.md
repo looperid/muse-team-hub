@@ -115,11 +115,15 @@ Indonesian–English, full-height side menu.*
   meta/facebook/google di popup internal sesi akun yang sama.
   Subframe/embed tidak dilempar keluar; hanya domain tak tepercaya
   yang dibuka di browser luar. Izin perangkat/bridge tetap sempit.
-  v0.7.3 (lokal, belum publish): tab semua agen terdaftar tampil di
+  v0.7.4 (lokal, belum publish): strip tab akun agen bisa digeser/
+  slide kiri-kanan semua platform (Windows/macOS seret+roda+tombol
+  ‹ › dan posisi geser dipertahankan, Android chip Beranda di ujung
+  kiri strip, iOS strip mengikuti tab aktif).
+  v0.7.4: tab semua agen terdaftar tampil di
   Windows/macOS sejak aplikasi dibuka (lazy/tidur, nama agen), registry
   tab dipersist; sebelumnya strip desktop hanya Beranda sampai panel
   dibuka sesi itu.
-  v0.7.3: popup reaksi muse.ai disembunyikan
+  v0.7.2: popup reaksi muse.ai disembunyikan
   selama seleksi teks aktif (Android/iOS/Windows/macOS) agar tidak
   menutupi teks yang mau disalin; kembali saat seleksi dilepas.
   v0.7.1: copy-paste dua arah semua platform —

@@ -56,6 +56,7 @@ open class AccountActivity : ComponentActivity() {
     // tabBar popup OAuth di bawahnya (tombol persegi, hanya bila >1 tab).
     private lateinit var accountStrip: LinearLayout
     private lateinit var accountStripScroll: HorizontalScrollView
+    private var stripScrolledOnce = false
     private lateinit var tabBar: LinearLayout
     private lateinit var contentBox: FrameLayout
     private lateinit var progressBar: ProgressBar
@@ -286,7 +287,7 @@ open class AccountActivity : ComponentActivity() {
             setAcceptCookie(true)
             setAcceptThirdPartyCookies(view, true)
         }
-        // v0.7.3: JANGAN registerForContextMenu global. Itu penyebab
+        // v0.7.1: JANGAN registerForContextMenu global. Itu penyebab
         // tekan-lama teks chat selalu membuka menu "Unduh" dan seleksi
         // teks/copy tidak pernah muncul. Menu unduhan kini hanya untuk
         // gambar/tautan berkas; teks/edit dikembalikan ke seleksi
@@ -669,10 +670,10 @@ document.addEventListener('click',function(e){
         safeEvaluate(view, downloadHooksJs())
     }
 
-    /** v0.7.3 seleksi teks percakapan agen: sebagian UI chat memasang
+    /** v0.7.1 seleksi teks percakapan agen: sebagian UI chat memasang
      *  user-select:none/touch-callout none. Paksa teks isi bisa
      *  diseleksi; tombol/kontrol tetap tidak ikut terseleksi. */
-    /** v0.7.3 seleksi teks + popup reaksi muse.ai disembunyikan
+    /** v0.7.2 seleksi teks + popup reaksi muse.ai disembunyikan
      *  selama seleksi aktif agar tidak menutupi teks yang mau disalin;
      *  popup kembali saat seleksi dilepas. Chat tidak diubah. */
     private fun installSelectionCss(view: WebView) {
@@ -689,7 +690,7 @@ try{new MutationObserver(function(){if(document.documentElement.classList.contai
 })()""")
     }
 
-    /** Menu unduhan tekan-lama HANYA media/tautan berkas (v0.7.3).
+    /** Menu unduhan tekan-lama HANYA media/tautan berkas (v0.7.1).
      *  Teks chat tidak masuk sini: seleksi native WebView yang jalan. */
     private fun showDownloadMenu(wv: WebView) {
         val extra = wv.hitTestResult.extra
@@ -1037,7 +1038,27 @@ try{new MutationObserver(function(){if(document.documentElement.classList.contai
         if (!::accountStrip.isInitialized) return
         val dp = resources.displayMetrics.density
         fun px(v: Int) = (v * dp).toInt()
+        val keepScrollX = accountStripScroll.scrollX
         accountStrip.removeAllViews()
+        // Chip Beranda di ujung kiri strip: geser kiri untuk kembali ke
+        // menu Beranda, geser kanan memilih tab agen lain (v0.7.4).
+        accountStrip.addView(TextView(this).apply {
+            text = "⌂ Beranda"; textSize = 13f; maxLines = 1
+            gravity = Gravity.CENTER
+            setPadding(px(12), px(6), px(12), px(6))
+            setTextColor(Color.rgb(13, 148, 136))
+            background = GradientDrawable().apply {
+                cornerRadius = px(16).toFloat()
+                setColor(Color.rgb(204, 251, 241))
+            }
+            contentDescription = "Tab Beranda Muse Team"
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                marginEnd = px(6)
+            }
+            setOnClickListener { goHome() }
+        })
         accountStrip.addView(TextView(this).apply {
             text = "Akun:"; textSize = 11f
             setTextColor(Color.rgb(107, 114, 128))
@@ -1083,11 +1104,17 @@ try{new MutationObserver(function(){if(document.documentElement.classList.contai
             if (active) activeChip = chip
             accountStrip.addView(chip)
         }
-        // Gulir chip aktif ke tampilan (daftar panjang tetap terbaca).
+        // Gulir chip aktif ke tampilan hanya pada refresh pertama;
+        // sesudah itu posisi geser pengguna dipertahankan (v0.7.4).
         val chip = activeChip
-        if (chip != null) accountStripScroll.post {
-            accountStripScroll.smoothScrollTo(
-                (chip.left - px(48)).coerceAtLeast(0), 0)
+        accountStripScroll.post {
+            if (!stripScrolledOnce && chip != null) {
+                stripScrolledOnce = true
+                accountStripScroll.smoothScrollTo(
+                    (chip.left - px(48)).coerceAtLeast(0), 0)
+            } else {
+                accountStripScroll.scrollTo(keepScrollX, 0)
+            }
         }
     }
 
@@ -1548,6 +1575,9 @@ try{new MutationObserver(function(){if(document.documentElement.classList.contai
             setBackgroundColor(Color.WHITE); setPadding(px(6), px(4), px(6), px(4)) }
         accountStripScroll = HorizontalScrollView(this).apply {
             setBackgroundColor(Color.WHITE); isHorizontalScrollBarEnabled = false
+            isHorizontalFadingEdgeEnabled = true
+            setFadingEdgeLength(px(24))
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
             addView(accountStrip) }
         progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100; visibility = View.GONE }

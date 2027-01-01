@@ -45,7 +45,7 @@ function tabsList(){const list=[{id:'home',title:'Beranda',active:activeTabId===
  return list;}
 function renderTabs(){if(tabBarView&&!isGone(tabBarView))
  tabBarView.webContents.send('team:tabs',JSON.stringify(tabsList()));}
-/* v0.7.3: daftar akun terdaftar disinkronkan UI Beranda (localStorage)
+/* v0.7.4: daftar akun terdaftar disinkronkan UI Beranda (localStorage)
    ke main. Sebelumnya syncAccountTabs hanya bridge Android, desktop
    tidak punya handler, jadi accountTabs kosong tiap aplikasi dibuka
    dan strip hanya Beranda; tab akun baru muncul sesudah panel dibuka
@@ -191,21 +191,44 @@ function cycleTab(dir){const ids=['home',...accountTabs.keys()];if(ids.length<2)
  activateTab(ids[(i+dir+ids.length)%ids.length]);}
 const TAB_BAR_HTML=`<!doctype html><html><head><meta charset="utf-8"><style>
 html,body{margin:0;height:44px;overflow:hidden;font-family:system-ui,'Segoe UI',Roboto,sans-serif;background:#dff2ea}
-#bar{display:flex;gap:4px;padding:6px 8px 0;height:44px;box-sizing:border-box;background:#dff2ea;border-bottom:1px solid #cfe7dc;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+#wrap{display:flex;align-items:stretch;height:44px;background:#dff2ea;border-bottom:1px solid #cfe7dc}
+.nav{flex:none;width:26px;border:none;background:transparent;color:#0d9488;font-size:18px;cursor:pointer;padding:0}
+.nav:disabled{opacity:.25;cursor:default}
+#bar{flex:1;display:flex;gap:4px;padding:6px 8px 0;height:44px;box-sizing:border-box;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;touch-action:pan-x;cursor:grab}
+#bar.dragging{cursor:grabbing}
 #bar::-webkit-scrollbar{display:none}
-.tab{display:flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid #cfe7dc;border-bottom:none;border-radius:10px 10px 0 0;background:#eef8f3;color:#5b7a72;cursor:pointer;font-size:13px;max-width:210px;white-space:nowrap;user-select:none}
+.tab{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid #cfe7dc;border-bottom:none;border-radius:10px 10px 0 0;background:#eef8f3;color:#5b7a72;cursor:pointer;font-size:13px;max-width:210px;white-space:nowrap;user-select:none}
 .tab:hover{border-color:#0d9488}
 .tab.active{background:#fff;color:#12312b;font-weight:700;box-shadow:inset 0 -3px 0 #0d9488}
 .lab{overflow:hidden;text-overflow:ellipsis}
 .x{border-radius:50%;width:18px;height:18px;line-height:16px;text-align:center;flex:none;font-weight:400}
 .x:hover{background:#facc15;color:#422006}
 @media (prefers-color-scheme:dark){html,body{background:#0e1a2e}
-#bar{background:#0e1a2e;border-color:#1e3350}
+#wrap{background:#0e1a2e;border-color:#1e3350}
 .tab{background:#12233c;border-color:#1e3350;color:#9db4c8}
 .tab.active{background:#16283f;color:#e6f4ee}}
-</style></head><body><div id="bar"></div><script>
-var bar=document.getElementById('bar');
-function render(json){var tabs;try{tabs=JSON.parse(json);}catch(e){return;}
+</style></head><body><div id="wrap"><button class="nav" id="prev" title="Geser tab ke kiri / Scroll tabs left">&#8249;</button><div id="bar"></div><button class="nav" id="next" title="Geser tab ke kanan / Scroll tabs right">&#8250;</button></div><script>
+var bar=document.getElementById('bar'),prev=document.getElementById('prev'),next=document.getElementById('next');
+var lastJson='',lastActive=null;
+function navState(){var max=bar.scrollWidth-bar.clientWidth;
+ prev.disabled=bar.scrollLeft<=2;next.disabled=bar.scrollLeft>=max-2;
+ var show=max>4?'':'none';prev.style.display=show;next.style.display=show;}
+prev.onclick=function(){bar.scrollBy({left:-260,behavior:'smooth'});};
+next.onclick=function(){bar.scrollBy({left:260,behavior:'smooth'});};
+bar.addEventListener('scroll',navState);
+bar.addEventListener('wheel',function(e){if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){bar.scrollLeft+=e.deltaY;e.preventDefault();}},{passive:false});
+var drag=null,suppressClick=false;
+bar.addEventListener('pointerdown',function(e){drag={x:e.clientX,left:bar.scrollLeft,moved:false};});
+bar.addEventListener('pointermove',function(e){if(!drag)return;var dx=e.clientX-drag.x;
+ if(Math.abs(dx)>6){drag.moved=true;bar.classList.add('dragging');bar.scrollLeft=drag.left-dx;}});
+function endDrag(){if(drag&&drag.moved)suppressClick=true;drag=null;bar.classList.remove('dragging');
+ setTimeout(function(){suppressClick=false;},0);}
+bar.addEventListener('pointerup',endDrag);bar.addEventListener('pointercancel',endDrag);
+bar.addEventListener('click',function(e){if(suppressClick){e.stopPropagation();e.preventDefault();}},true);
+function render(json){if(json===lastJson)return;lastJson=json;
+ var tabs;try{tabs=JSON.parse(json);}catch(e){return;}
+ var keepLeft=bar.scrollLeft,activeId=null;
+ tabs.forEach(function(t){if(t.active)activeId=t.id;});
  bar.innerHTML='';
  tabs.forEach(function(t){var el=document.createElement('div');
   el.className='tab'+(t.active?' active':'');el.title=t.title;
@@ -218,7 +241,9 @@ function render(json){var tabs;try{tabs=JSON.parse(json);}catch(e){return;}
    el.appendChild(x);}
   el.onclick=function(){if(window.teamNative)teamNative.tabSelect(t.id);};
   bar.appendChild(el);
-  if(t.active)el.scrollIntoView({block:'nearest',inline:'nearest'});});}
+  if(t.active&&activeId!==lastActive)el.scrollIntoView({block:'nearest',inline:'nearest'});});
+ if(activeId===lastActive)bar.scrollLeft=keepLeft;
+ lastActive=activeId;navState();}
 window.__tabsEvent=render;
 if(window.teamNative&&teamNative.tabsState){render(teamNative.tabsState());setInterval(function(){try{render(teamNative.tabsState())}catch(e){}},800);}
 </script></body></html>`;

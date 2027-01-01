@@ -1,4 +1,4 @@
-// v0.7.3: Muse Deck 0.5.5 principles + catalog 2027-01-01 + per-agent
+// v0.7.4: Muse Deck 0.5.5 principles + catalog 2027-01-01 + per-agent
 // skill version markers. No auto-approve, no cookie import.
 // Run: node tests/v070.test.js
 const fs=require('fs'),path=require('path'),assert=require('assert');
@@ -36,4 +36,4 @@ assert(acc.includes('downloadBlockedByRoute')&&acc.includes('route-gate'));
 // import rollback + tour side card
 assert(html.includes('museteam-backup-preimport')&&html.includes('importRollback'));
 assert(html.includes('justify-content:flex-end')&&html.includes('pointer-events:none'));
-console.log('v0.7.3: all tests passed');
+console.log('v0.7.4: all tests passed');
