@@ -115,10 +115,14 @@ Indonesian–English, full-height side menu.*
   meta/facebook/google di popup internal sesi akun yang sama.
   Subframe/embed tidak dilempar keluar; hanya domain tak tepercaya
   yang dibuka di browser luar. Izin perangkat/bridge tetap sempit.
-  v0.7.2 (lokal, belum publish): popup reaksi muse.ai disembunyikan
+  v0.7.3 (lokal, belum publish): tab semua agen terdaftar tampil di
+  Windows/macOS sejak aplikasi dibuka (lazy/tidur, nama agen), registry
+  tab dipersist; sebelumnya strip desktop hanya Beranda sampai panel
+  dibuka sesi itu.
+  v0.7.3: popup reaksi muse.ai disembunyikan
   selama seleksi teks aktif (Android/iOS/Windows/macOS) agar tidak
   menutupi teks yang mau disalin; kembali saat seleksi dilepas.
-  v0.7.2: copy-paste dua arah semua platform —
+  v0.7.1: copy-paste dua arah semua platform —
   seleksi teks percakapan/chat agen lalu salin, tempel ke kotak pesan;
   Android tekan-lama teks tidak lagi tertimpa menu unduhan (menu hanya
   gambar/tautan berkas, tombol ⬇ header untuk media disentuh),

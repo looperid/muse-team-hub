@@ -286,7 +286,7 @@ open class AccountActivity : ComponentActivity() {
             setAcceptCookie(true)
             setAcceptThirdPartyCookies(view, true)
         }
-        // v0.7.2: JANGAN registerForContextMenu global. Itu penyebab
+        // v0.7.3: JANGAN registerForContextMenu global. Itu penyebab
         // tekan-lama teks chat selalu membuka menu "Unduh" dan seleksi
         // teks/copy tidak pernah muncul. Menu unduhan kini hanya untuk
         // gambar/tautan berkas; teks/edit dikembalikan ke seleksi
@@ -669,10 +669,10 @@ document.addEventListener('click',function(e){
         safeEvaluate(view, downloadHooksJs())
     }
 
-    /** v0.7.2 seleksi teks percakapan agen: sebagian UI chat memasang
+    /** v0.7.3 seleksi teks percakapan agen: sebagian UI chat memasang
      *  user-select:none/touch-callout none. Paksa teks isi bisa
      *  diseleksi; tombol/kontrol tetap tidak ikut terseleksi. */
-    /** v0.7.2 seleksi teks + popup reaksi muse.ai disembunyikan
+    /** v0.7.3 seleksi teks + popup reaksi muse.ai disembunyikan
      *  selama seleksi aktif agar tidak menutupi teks yang mau disalin;
      *  popup kembali saat seleksi dilepas. Chat tidak diubah. */
     private fun installSelectionCss(view: WebView) {
@@ -689,7 +689,7 @@ try{new MutationObserver(function(){if(document.documentElement.classList.contai
 })()""")
     }
 
-    /** Menu unduhan tekan-lama HANYA media/tautan berkas (v0.7.2).
+    /** Menu unduhan tekan-lama HANYA media/tautan berkas (v0.7.3).
      *  Teks chat tidak masuk sini: seleksi native WebView yang jalan. */
     private fun showDownloadMenu(wv: WebView) {
         val extra = wv.hitTestResult.extra

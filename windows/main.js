@@ -40,11 +40,32 @@ function prettyTabTitle(id,title){const num=String(id).replace(/^akun-/,'');
  return t.length>42?t.slice(0,41)+'…':t;}
 function tabsList(){const list=[{id:'home',title:'Beranda',active:activeTabId==='home',closable:false}];
  for(const [id,e] of accountTabs){const live=e.view&&!isGone(e.view);
-  list.push({id,title:(e.title||prettyTabTitle(id))+(live?'':' 💤'),
+  list.push({id,title:(e.name||e.title||prettyTabTitle(id))+(live?'':' 💤'),
    active:activeTabId===id,closable:true,sleeping:!live});}
  return list;}
 function renderTabs(){if(tabBarView&&!isGone(tabBarView))
  tabBarView.webContents.send('team:tabs',JSON.stringify(tabsList()));}
+/* v0.7.3: daftar akun terdaftar disinkronkan UI Beranda (localStorage)
+   ke main. Sebelumnya syncAccountTabs hanya bridge Android, desktop
+   tidak punya handler, jadi accountTabs kosong tiap aplikasi dibuka
+   dan strip hanya Beranda; tab akun baru muncul sesudah panel dibuka
+   sesi itu, dan render yang terlewat membuat Beranda tampak aktif
+   padahal panel akun (mis. Arthur) yang terlihat. Sekarang semua akun
+   terdaftar langsung jadi tab lazy/tidur bernama agen, registry
+   dipersist di native-state, tab yang ditutup manual dihormati sampai
+   panelnya dibuka lagi. */
+function persistTabs(){ST.accountTabs=[...accountTabs].map(([id,e])=>({id,title:e.name||e.title||'',url:e.url||'https://muse.ai'}));saveState();}
+function registerAccountTabs(list){const seen=new Set();
+ for(const a of (Array.isArray(list)?list:[])){
+  let id=String(a&&a.id||'').replace(/[^A-Za-z0-9_-]/g,'-');if(!id)continue;
+  if(!id.startsWith('akun-'))id='akun-'+id;seen.add(id);
+  if((ST.closedTabs||[]).includes(id)&&!accountTabs.has(id))continue;
+  let e=accountTabs.get(id);
+  if(!e){e={view:null,title:'',lastUsed:0,url:'https://muse.ai',recovery:null};accountTabs.set(id,e);}
+  const name=String(a.name||'').trim();if(name){e.name=name;e.title=name;}}
+ for(const id of [...accountTabs.keys()])
+  if(!seen.has(id)&&id!==activeTabId){const e=accountTabs.get(id);accountTabs.delete(id);destroyView(e&&e.view);}
+ persistTabs();renderTabs();return accountTabs.size;}
 function layoutViews(){if(!mainWin||mainWin.isDestroyed())return;
  const b=mainWin.getContentBounds(),w=Math.max(0,b.width),h=Math.max(0,b.height);
  if(tabBarView)tabBarView.setBounds({x:0,y:0,width:w,height:Math.min(TAB_H,h)});
@@ -76,7 +97,8 @@ function destroyView(view){if(!view)return;
 // Tutup tab: view dihancurkan, session partition persist tetap tersimpan
 // (cookie/login tidak dihapus), tab dibuka lagi memakai sesi yang sama.
 function closeTab(id){const e=accountTabs.get(id);if(!e)return 'tidak-ada';
- accountTabs.delete(id);destroyView(e.view);
+ ST.closedTabs=[...new Set([...(ST.closedTabs||[]),id])];
+ accountTabs.delete(id);destroyView(e.view);persistTabs();
  if(activeTabId===id)activateTab('home');else renderTabs();
  return 'ok';}
 // Tab tidur: view renderer dihancurkan (memori bebas), tab + URL +
@@ -94,7 +116,7 @@ function enforceLiveBudget(keepId){
    .sort((a,b)=>a[1].lastUsed-b[1].lastUsed)[0];
   if(!cand||!hibernateTab(cand[0]))break;
   live=[...accountTabs].filter(([,e])=>e.view&&!isGone(e.view));}}
-/* v0.7.2 menu klik-kanan copy-paste: Electron tidak menyediakan menu
+/* v0.7.1 menu klik-kanan copy-paste: Electron tidak menyediakan menu
    konteks bawaan, jadi seleksi teks chat agen sebelumnya tidak punya
    jalur Copy/Paste selain shortcut keyboard. Menu mengikuti konteks:
    teks terseleksi, kolom edit, tautan, dan media. */
@@ -198,7 +220,7 @@ function render(json){var tabs;try{tabs=JSON.parse(json);}catch(e){return;}
   bar.appendChild(el);
   if(t.active)el.scrollIntoView({block:'nearest',inline:'nearest'});});}
 window.__tabsEvent=render;
-if(window.teamNative&&teamNative.tabsState)render(teamNative.tabsState());
+if(window.teamNative&&teamNative.tabsState){render(teamNative.tabsState());setInterval(function(){try{render(teamNative.tabsState())}catch(e){}},800);}
 </script></body></html>`;
 const tabBarUrl=()=>'data:text/html;charset=utf-8,'+encodeURIComponent(TAB_BAR_HTML);
 // Tab bar dimuat dari berkas lokal (bukan data URL) agar preload pasti
@@ -224,7 +246,7 @@ function ensureInternalUi(){
   if(u&&!isLocalHomeUrl(u))recoverInternal('main-ui');}}catch(_){}
  try{if(tabBarView&&!isGone(tabBarView)){const u=tabBarView.webContents.getURL();
   if(u&&!isLocalTabBarUrl(u))recoverInternal('tab-bar');}}catch(_){}}
-let ST={probes:{},downloads:[],decisions:[],queue:[],vpn:{state:'mati',detail:'Tunnel sistem tidak dibundel di Electron; pakai VPN sistem/proxy per akun.'},ip:{before:'',after:''},proxies:{},blockedProxies:{},route:{desired:'direct',gen:0,state:'direct',reason:'',verifiedAt:0},schedules:{},vpnGlobal:{on:false,proxy:''},tokenProbe:{}};
+let ST={probes:{},downloads:[],decisions:[],queue:[],vpn:{state:'mati',detail:'Tunnel sistem tidak dibundel di Electron; pakai VPN sistem/proxy per akun.'},ip:{before:'',after:''},proxies:{},blockedProxies:{},route:{desired:'direct',gen:0,state:'direct',reason:'',verifiedAt:0},schedules:{},vpnGlobal:{on:false,proxy:''},tokenProbe:{},accountTabs:[],closedTabs:[]};
 const DEAD_PROXY='socks5://127.0.0.1:9'; /* fail-closed dead-end Tahap 0 */
 const stateFile=()=>path.join(app.getPath('userData'),'native-state.json');
 const validProxy=p=>/^(https?|socks[45]):\/\/[^\s/:@]+(:[^\s/@]+)?@?[^\s/:]+:\d{1,5}$/i.test(p||'')||/^[^\s/:]+:\d{1,5}$/.test(p||'');
@@ -265,7 +287,7 @@ function configureSession(ses,accountId){
  const clipPerms=['notifications','media','geolocation','clipboard-sanitized-write','clipboard-read'];
  ses.setPermissionRequestHandler((wc,permission,cb)=>{const url=wc.getURL();
   cb(OK_ORIGIN.test(url)&&clipPerms.includes(permission));});
- /* v0.7.2 copy-paste dua arah: Clipboard API muse.ai butuh izin
+ /* v0.7.1 copy-paste dua arah: Clipboard API muse.ai butuh izin
     baca+tulis; hanya origin tepercaya, situs lain tetap ditolak. */
  if(ses.setPermissionCheckHandler)ses.setPermissionCheckHandler((wc,permission,origin)=>
   OK_ORIGIN.test(origin||'')&&clipPerms.includes(permission));
@@ -705,7 +727,7 @@ function openAccount(accountId,url,opts={}){
  if(!e){e={view:null,title:prettyTabTitle(id),lastUsed:Date.now(),
    url:url||'https://muse.ai',recovery:null};
   accountTabs.set(id,e);} // tab terdaftar lazy; jumlah tab tak dibatasi
- e.lastUsed=Date.now();
+ e.lastUsed=Date.now();ST.closedTabs=(ST.closedTabs||[]).filter(x=>x!==id);persistTabs();
  if(opts.probeOnly){const view=ensureView(id,url);renderTabs();
   probe(id,view);return view;}
  activateTab(id); // ensureView di dalam: tab tidur dibangunkan
@@ -963,6 +985,7 @@ function ipc(){const h=(ch,fn)=>ipcMain.on('team:'+ch,(e,...a)=>{e.returnValue=f
  h('pasteText',()=>{try{return clipboard.readText()}catch(e){return ''}});
  h('state',()=>JSON.stringify(ST));
  h('tabsState',()=>JSON.stringify(tabsList()));
+ h('syncAccountTabs',j=>{let v=[];try{v=JSON.parse(j)}catch(e){}return registerAccountTabs(v)});
  h('tabSelect',id=>{activateTab(String(id||'home'));return 'ok';});
  h('tabClose',id=>closeTab(String(id||'')));
  ipcMain.handle('team:collectSessions',async(_e,j)=>{let ids=[];try{ids=JSON.parse(j)}catch(e){}return collectSessions(ids);});
@@ -1049,7 +1072,7 @@ function menu(){const mac=process.platform==='darwin';
    click:()=>{if(activeTabId!=='home')closeTab(activeTabId);}},
   ...(mac?[]:[{type:'separator'},closeWin])]},
  {label:'Help',submenu:[{label:'GitHub',click:()=>shell.openExternal('https://github.com/looperid/muse-team-hub')},
- {label:'Tentang / About v0.7.2',enabled:false}]}]));}
+ {label:'Tentang / About v0.7.1',enabled:false}]}]));}
 // Jendela utama: tab bar (44px) di atas, view aktif di bawahnya.
 // webContents bawaan jendela tidak dipakai (tertutup view).
 function createMain(){
@@ -1073,7 +1096,7 @@ function createMain(){
   .forEach(ev=>mainWin.on(ev,relayout));
  mainWin.on('closed',()=>{mainWin=null;homeView=null;tabBarView=null;
   accountTabs.clear();activeTabId='home';});}
-app.whenReady().then(()=>{loadState();configureSession(session.defaultSession);applyGlobalProxy();ipc();menu();createMain();
+app.whenReady().then(()=>{loadState();for(const t of (ST.accountTabs||[])){if(t&&t.id&&!(ST.closedTabs||[]).includes(t.id))accountTabs.set(t.id,{view:null,title:t.title||'',lastUsed:0,url:t.url||'https://muse.ai',recovery:null});}configureSession(session.defaultSession);applyGlobalProxy();ipc();menu();createMain();
  Object.keys(ST.schedules).forEach(armSchedule);
  app.on('activate',()=>{if(!mainWin||mainWin.isDestroyed())createMain();
   else{mainWin.show();mainWin.focus();}});});

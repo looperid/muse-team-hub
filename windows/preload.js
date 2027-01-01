@@ -13,7 +13,7 @@ contextBridge.exposeInMainWorld('teamNative',{
  notify:(title,body)=>call('notify',title,body),
  diagnostics:()=>call('diagnostics'),
  downloadUpdate:(url,name,sha)=>ipcRenderer.invoke('team:downloadUpdate',url,name,sha),
- tabsState:()=>call('tabsState'), tabSelect:id=>call('tabSelect',id),
+ tabsState:()=>call('tabsState'), syncAccountTabs:j=>call('syncAccountTabs',j), tabSelect:id=>call('tabSelect',id),
  tabClose:id=>call('tabClose',id)});
 ipcRenderer.on('team:event',(_e,json)=>{if(window.__nativeEvent)window.__nativeEvent(json)});
 ipcRenderer.on('team:tabs',(_e,json)=>{if(window.__tabsEvent)window.__tabsEvent(json)});

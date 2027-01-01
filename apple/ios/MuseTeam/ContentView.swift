@@ -15,7 +15,7 @@ import UserNotifications
 // .default()). WKWebView tiap tab dipertahankan hidup selama tabnya ada,
 // jadi pindah tab tidak memuat ulang halaman.
 // Login manual oleh pengguna; tanpa otomasi login/kirim/persetujuan.
-let museTeamVersion = "0.7.2"
+let museTeamVersion = "0.7.3"
 
 /// v0.6.7: domain navigasi tepercaya (muse.ai/meta/facebook/google
 /// + subdomain, termasuk meta.ai/instagram.com/googleapis.com/
@@ -30,7 +30,7 @@ func isTrustedNavURL(_ url: URL?) -> Bool {
         .contains { h == $0 || h.hasSuffix("." + $0) }
 }
 
-/// v0.7.2 seleksi teks percakapan agen di WKWebView: sebagian UI chat
+/// v0.7.1 seleksi teks percakapan agen di WKWebView: sebagian UI chat
 /// memasang user-select/touch-callout none sehingga tekan-lama tidak
 /// memunculkan handle + Salin. Paksa isi teks bisa diseleksi; kontrol
 /// tetap tidak. Copy/paste sendiri native iOS (callout sistem).
@@ -47,7 +47,7 @@ function sync(){var s=window.getSelection();var a=!!(s&&!s.isCollapsed&&String(s
 document.addEventListener('selectionchange',sync);
 try{new MutationObserver(function(){if(document.documentElement.classList.contains('mt-selecting'))hide();}).observe(document.documentElement,{childList:true,subtree:true});}catch(e){}
 })()
-"""
+    """
     cfg.userContentController.addUserScript(WKUserScript(
         source: js, injectionTime: .atDocumentEnd, forMainFrameOnly: false))
 }

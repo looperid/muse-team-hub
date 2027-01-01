@@ -1,4 +1,4 @@
-// v0.7.2 popup reaksi muse.ai tidak menutupi seleksi teks.
+// v0.7.3 popup reaksi muse.ai tidak menutupi seleksi teks.
 // Run: node tests/copywindow.test.js
 const fs=require('fs'),path=require('path'),assert=require('assert');
 const R=path.join(__dirname,'..');
@@ -16,7 +16,7 @@ for(const [name,src] of [['android',acc],['ios',ios],['desktop',win]]){
   // popup dikenali dari isi Reply+Copy, bukan menghapus elemen chat
   assert(src.includes('/Reply/')&&src.includes('/Copy/'),name+' popup heuristic');
   assert(!src.includes('.remove()'),name+' must not remove chat nodes');
-  // seleksi teks v0.7.2 tetap
+  // seleksi teks v0.7.1 tetap
   assert(src.includes('-webkit-user-select:text'),name+' selection css kept');
 }
 // UI 5 salinan sinkron + versi
@@ -25,6 +25,6 @@ const copies=['web/index.html','android/app/src/main/assets/web/index.html',
  'apple/ios/MuseTeam/web/index.html'];
 const html=read(copies[0]);
 copies.forEach(c=>assert.strictEqual(read(c),html,c+' out of sync'));
-assert(html.includes("APP_VER='0.7.2'"));
-assert(read('android/app/build.gradle').includes("versionCode 49;versionName '0.7.2'"));
-console.log('copy-window v0.7.2: all tests passed');
+assert(html.includes("APP_VER='0.7.3'"));
+assert(read('android/app/build.gradle').includes("versionCode 50;versionName '0.7.3'"));
+console.log('copy-window v0.7.3: all tests passed');
