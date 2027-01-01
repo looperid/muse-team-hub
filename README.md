@@ -115,11 +115,29 @@ Indonesian–English, full-height side menu.*
   meta/facebook/google di popup internal sesi akun yang sama.
   Subframe/embed tidak dilempar keluar; hanya domain tak tepercaya
   yang dibuka di browser luar. Izin perangkat/bridge tetap sempit.
-  v0.7.4 (lokal, belum publish): strip tab akun agen bisa digeser/
+  v0.7.5 (lokal, belum publish): unduh video >50 MB Windows/Android/
+  macOS — tidak ada batas 50 MB eksplisit; penyebabnya blob dimuat/
+  diserahkan utuh (chunk reader Android + string base64 tanpa
+  backpressure, salinan berkas berulang; blob-download Chromium
+  desktop + dialog simpan menahan aliran). Perbaikan: slice
+  192-256 KB dengan ack tiap potongan, registry blob dibatasi total
+  byte, cek ruang Android di awal, publish tanpa salinan kedua,
+  desktop preload unduhan khusus + .part + validasi sebelum rename.
+  Jeda klik->Save As: dialog hanya bisa muncul sesudah muse.ai
+  selesai mengambil/membuat blob utuh di renderer (makin besar video
+  makin lama, tanpa progres dari situs); indikator Menyiapkan
+  unduhan kini muncul seketika saat tombol unduh diklik.
+  Upload >50 MB (semua platform): batas unggah muse.ai ±50 MB
+  tidak bisa dilewati dari aplikasi; berkas besar yang dipilih di
+  panel agen otomatis dipecah File.slice (lazy, tanpa base64/
+  memuat utuh) menjadi bagian <45 MiB + manifest gabung, lalu
+  diunggah sebagai beberapa lampiran dengan indikator progres.
+  Agen menggabungkan part001.. berurutan menjadi berkas asli.
+  v0.7.5 (lokal, belum publish): strip tab akun agen bisa digeser/
   slide kiri-kanan semua platform (Windows/macOS seret+roda+tombol
   ‹ › dan posisi geser dipertahankan, Android chip Beranda di ujung
   kiri strip, iOS strip mengikuti tab aktif).
-  v0.7.4: tab semua agen terdaftar tampil di
+  v0.7.3: tab semua agen terdaftar tampil di
   Windows/macOS sejak aplikasi dibuka (lazy/tidur, nama agen), registry
   tab dipersist; sebelumnya strip desktop hanya Beranda sampai panel
   dibuka sesi itu.

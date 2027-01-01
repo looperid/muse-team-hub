@@ -200,13 +200,21 @@ object Downloader {
             tmp.delete()
             return Result(false, rawName, size, "koneksi terputus: ${e.message}")
         }
+        return finalize(ctx, tmp, rawName, mime, size, head, headLen,
+            deleteAfter = true, expectedSize = expectedSize)
+    }
+
+    private fun finalize(ctx: Context, tmp: File, rawName: String,
+                         mime: String?, size: Long, head: ByteArray,
+                         headLen: Int, deleteAfter: Boolean,
+                         expectedSize: Long = -1): Result {
         if (expectedSize > 0 && size != expectedSize) {
-            tmp.delete()
+            if (deleteAfter) tmp.delete()
             return Result(false, rawName, size,
                 "unduhan terputus ($size/$expectedSize byte) — coba lagi")
         }
         if (size == 0L) {
-            tmp.delete()
+            if (deleteAfter) tmp.delete()
             return Result(false, rawName, 0, "berkas kosong dari server")
         }
         val sniffed = sniff(head.copyOf(headLen))
@@ -238,7 +246,7 @@ object Downloader {
         val wantsMedia = declaredFamily != null
         if (sniffed == null && looksLikeErrorPage(head.copyOf(headLen)) &&
             declared != "text/html" && declared != "application/xhtml+xml") {
-            tmp.delete()
+            if (deleteAfter) tmp.delete()
             return Result(false, rawName, size,
                 "server mengembalikan halaman error, bukan berkas " +
                     "(sesi/URL kedaluwarsa) — muat ulang chat lalu unduh lagi")
@@ -255,7 +263,7 @@ object Downloader {
                 sniffed == declaredFamily
         }
         if (wantsMedia && !familyOk) {
-            tmp.delete()
+            if (deleteAfter) tmp.delete()
             return Result(false, rawName, size,
                 if (looksLikeErrorPage(head.copyOf(headLen)))
                     "server mengembalikan halaman error, bukan berkasnya " +
@@ -281,9 +289,27 @@ object Downloader {
                     "doc", "xls", "ppt", "jpg", "jpeg", "htm", "apk", "exe", "dmg"))
             name = name.substringBeforeLast('.', name) + "." + ext
         val published = publish(ctx, tmp, name, finalMime)
-        tmp.delete()
+        if (deleteAfter) tmp.delete()
         return if (published) Result(true, name, size, "")
             else Result(false, name, size, "gagal menulis ke folder Download")
+    }
+
+    /** v0.7.5: berkas .part blob sudah lengkap di cache; validasi
+     *  kepala+ukuran lalu publish langsung. Jalur lama menyalin ulang
+     *  seluruh video ke .part kedua (saveStream) sehingga video besar
+     *  butuh 3x ruang (blob part + tmp + MediaStore) dan bisa gagal
+     *  di tengah. Sekarang cukup .part + MediaStore. */
+    fun saveExistingFile(ctx: Context, file: File, rawName: String,
+                         mime: String?): Result {
+        return try {
+            val head = ByteArray(512)
+            val headLen = file.inputStream().use { it.read(head) }
+                .coerceAtLeast(0)
+            finalize(ctx, file, rawName, mime, file.length(),
+                head, headLen, deleteAfter = false)
+        } catch (e: Exception) {
+            Result(false, rawName, 0, e.message ?: "gagal membaca berkas")
+        }
     }
 
     fun saveFile(ctx: Context, file: File, rawName: String,

@@ -1,4 +1,4 @@
-// v0.7.4 popup reaksi muse.ai tidak menutupi seleksi teks.
+// v0.7.3 popup reaksi muse.ai tidak menutupi seleksi teks.
 // Run: node tests/copywindow.test.js
 const fs=require('fs'),path=require('path'),assert=require('assert');
 const R=path.join(__dirname,'..');
@@ -25,6 +25,6 @@ const copies=['web/index.html','android/app/src/main/assets/web/index.html',
  'apple/ios/MuseTeam/web/index.html'];
 const html=read(copies[0]);
 copies.forEach(c=>assert.strictEqual(read(c),html,c+' out of sync'));
-assert(html.includes("APP_VER='0.7.4'"));
-assert(read('android/app/build.gradle').includes("versionCode 51;versionName '0.7.4'"));
-console.log('copy-window v0.7.4: all tests passed');
+assert(html.includes("APP_VER='0.7.5'"));
+assert(read('android/app/build.gradle').includes("versionCode 52;versionName '0.7.5'"));
+console.log('copy-window v0.7.3: all tests passed');

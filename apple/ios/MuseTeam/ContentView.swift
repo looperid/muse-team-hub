@@ -15,7 +15,7 @@ import UserNotifications
 // .default()). WKWebView tiap tab dipertahankan hidup selama tabnya ada,
 // jadi pindah tab tidak memuat ulang halaman.
 // Login manual oleh pengguna; tanpa otomasi login/kirim/persetujuan.
-let museTeamVersion = "0.7.4"
+let museTeamVersion = "0.7.5"
 
 /// v0.6.7: domain navigasi tepercaya (muse.ai/meta/facebook/google
 /// + subdomain, termasuk meta.ai/instagram.com/googleapis.com/
@@ -47,6 +47,43 @@ function sync(){var s=window.getSelection();var a=!!(s&&!s.isCollapsed&&String(s
 document.addEventListener('selectionchange',sync);
 try{new MutationObserver(function(){if(document.documentElement.classList.contains('mt-selecting'))hide();}).observe(document.documentElement,{childList:true,subtree:true});}catch(e){}
 })()
+(function(){if(window.__mtUploadSplit)return;window.__mtUploadSplit=1;
+var LIMIT=47185920;
+function toast(msg){try{var b=document.getElementById('mt-upbar');
+if(!b){b=document.createElement('div');b.id='mt-upbar';
+b.style.cssText='position:fixed;left:12px;right:12px;bottom:84px;z-index:999999;background:#0f766e;color:#fff;padding:10px 14px;border-radius:12px;font:14px system-ui;box-shadow:0 4px 18px rgba(0,0,0,.35)';
+document.body.appendChild(b);}
+b.textContent=msg;b.style.display='block';
+clearTimeout(b._t);b._t=setTimeout(function(){b.style.display='none';},20000);}catch(_){}}
+document.addEventListener('change',function(e){
+var inp=e.target;
+if(!inp||inp.tagName!=='INPUT'||inp.type!=='file'||inp.dataset.mtSplit)return;
+var files=[].slice.call(inp.files||[]);
+if(!files.some(function(f){return f.size>LIMIT;}))return;
+e.preventDefault();e.stopImmediatePropagation();
+var dt=new DataTransfer();var made=0;
+files.forEach(function(f){
+ if(f.size<=LIMIT){dt.items.add(f);return;}
+ var n=Math.ceil(f.size/LIMIT);
+ for(var i=0;i<n;i++){
+  var part=f.slice(i*LIMIT,(i+1)*LIMIT,'application/octet-stream');
+  dt.items.add(new File([part],
+   f.name+'.part'+String(i+1).padStart(3,'0')+'of'+String(n).padStart(3,'0'),
+   {type:'application/octet-stream',lastModified:f.lastModified}));
+  made++;toast('Menyiapkan unggahan besar: '+made+' bagian…');}
+ var man='MUSE TEAM UPLOAD BESAR / LARGE UPLOAD\n'+
+  'Berkas asli: '+f.name+'\nUkuran: '+f.size+' byte\nBagian: '+n+
+  ' (maks 45 MiB per bagian, batas unggah muse.ai ±50 MB)\n'+
+  'Gabung berurutan part001..part'+String(n).padStart(3,'0')+
+  ' menjadi berkas asli, manifest ini dibuang.\n'+
+  'Contoh: cat "'+f.name+'.part"* > "'+f.name+'"\n';
+ dt.items.add(new File([man],f.name+'.manifest.txt',{type:'text/plain'}));
+});
+inp.multiple=true;inp.dataset.mtSplit='1';inp.files=dt.files;
+toast('Mengunggah '+dt.files.length+' berkas bagian (tiap bagian <45 MiB)…');
+inp.dispatchEvent(new Event('change',{bubbles:true}));
+setTimeout(function(){delete inp.dataset.mtSplit;},1500);
+},true);})()
 """
     cfg.userContentController.addUserScript(WKUserScript(
         source: js, injectionTime: .atDocumentEnd, forMainFrameOnly: false))
@@ -569,7 +606,7 @@ struct TeamWebView: UIViewRepresentable {
                sha256:String(sha256||'')});
             return JSON.stringify({pending:true,name:String(name||'')}); }
         };
-        """
+"""
         addSelectionScript(cfg)
         cfg.userContentController.addUserScript(WKUserScript(
             source: shim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -912,7 +949,7 @@ struct AccountTabsView: View {
             .padding(.vertical, 8)
         }
         // Geser strip ke tab aktif saat berpindah; Beranda di ujung kiri
-        // tercapai dengan menggeser strip ke kiri (v0.7.4).
+        // tercapai dengan menggeser strip ke kiri (v0.7.5).
         .onAppear {
             if let id = model.activeId {
                 withAnimation { proxy.scrollTo(id, anchor: .center) }

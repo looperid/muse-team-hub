@@ -451,7 +451,7 @@ try{
     try{
       if(o&&typeof o==='object'&&typeof o.size==='number'){
         blobs.set(u,o);
-        while(blobs.size>24){var k=blobs.keys().next().value;blobs.delete(k);}
+        var total=0;blobs.forEach(function(b){total+=b.size||0;});while(blobs.size>24||total>268435456){var k=blobs.keys().next().value;if(k===u)break;total-=blobs.get(k).size||0;blobs.delete(k);}
       }
     }catch(_){}
     return u;
@@ -480,30 +480,40 @@ function family(ext,mime){
   return'file';
 }
 function sendChunk(id,part){
-  var bin='';
-  for(var j=0;j<part.length;j+=32768)
-    bin+=String.fromCharCode.apply(null,part.subarray(j,j+32768));
-  AndroidAccount.downloadChunk(id,btoa(bin));
+  /* v0.7.5: potongan bridge maks 96 KB + ack sinkron (backpressure).
+     Reader lama bisa menyerahkan chunk sangat besar; mengubahnya jadi
+     string biner+base64 utuh membuat renderer/bridge kehabisan memori
+     pada video >50 MB dan unduhan mati tanpa batas eksplisit. */
+  for(var off=0;off<part.length;off+=98304){
+    var sub=part.subarray(off,off+98304),bin='';
+    for(var j=0;j<sub.length;j+=32768)
+      bin+=String.fromCharCode.apply(null,sub.subarray(j,j+32768));
+    if(AndroidAccount.downloadChunk(id,btoa(bin))===false)
+      throw new Error('potongan unduhan ditolak penyimpanan');
+  }
 }
-async function streamBlob(blob,name,mime){
+async function streamBlob(blob,name,mime,srcUrl){
   var id='dl-'+Date.now()+'-'+Math.floor(Math.random()*1e9);
-  AndroidAccount.downloadBegin(id,name||'unduhan',
-    mime||blob.type||'',blob.size||0);
   try{
-    if(blob.stream){
-      var rd=blob.stream().getReader();
-      for(;;){var x=await rd.read();if(x.done)break;
-        if(x.value)sendChunk(id,x.value);}
-    }else{
-      var buf=new Uint8Array(await blob.arrayBuffer());
-      for(var i=0;i<buf.length;i+=196608)
-        sendChunk(id,buf.subarray(i,i+196608));
+    if(AndroidAccount.downloadBegin(id,name||'unduhan',
+        mime||blob.type||'',blob.size||0)===false)
+      throw new Error('ruang penyimpanan tidak cukup untuk berkas ini');
+    /* Slice 192 KB: tidak pernah memuat blob utuh (arrayBuffer) dan
+       tidak bergantung ukuran chunk reader yang tak terkendali. */
+    for(var i=0,n=0;i<blob.size;i+=196608,n++){
+      var part=new Uint8Array(
+        await blob.slice(i,i+196608).arrayBuffer());
+      sendChunk(id,part);
+      if(n%16===15)await new Promise(function(r){setTimeout(r,0);});
     }
     AndroidAccount.downloadFinish(id,true,'');
     return true;
   }catch(e){
-    AndroidAccount.downloadFinish(id,false,String(e&&e.message||e));
+    try{AndroidAccount.downloadFinish(id,false,
+      String(e&&e.message||e));}catch(_){}
     return false;
+  }finally{
+    if(srcUrl)blobs.delete(srcUrl);
   }
 }
 function domCandidates(fam){
@@ -582,7 +592,7 @@ window.__mtDownloadUrl=async function(url,name,mime){
   name=name||'';mime=mime||'';
   try{
     if(url.indexOf('blob:')===0&&blobs.has(url)){
-      await streamBlob(blobs.get(url),name,mime);return;
+      await streamBlob(blobs.get(url),name,mime,url);return;
     }
     if(url.indexOf('blob:')===0||url.indexOf('data:')===0){
       try{
@@ -687,7 +697,45 @@ function show(){document.querySelectorAll('[data-mt-hidden]').forEach(function(e
 function sync(){var s=window.getSelection();var a=!!(s&&!s.isCollapsed&&String(s).trim());document.documentElement.classList.toggle('mt-selecting',a);if(a)hide();else show();}
 document.addEventListener('selectionchange',sync);
 try{new MutationObserver(function(){if(document.documentElement.classList.contains('mt-selecting'))hide();}).observe(document.documentElement,{childList:true,subtree:true});}catch(e){}
-})()""")
+})()
+(function(){if(window.__mtUploadSplit)return;window.__mtUploadSplit=1;
+var LIMIT=47185920;
+function toast(msg){try{var b=document.getElementById('mt-upbar');
+if(!b){b=document.createElement('div');b.id='mt-upbar';
+b.style.cssText='position:fixed;left:12px;right:12px;bottom:84px;z-index:999999;background:#0f766e;color:#fff;padding:10px 14px;border-radius:12px;font:14px system-ui;box-shadow:0 4px 18px rgba(0,0,0,.35)';
+document.body.appendChild(b);}
+b.textContent=msg;b.style.display='block';
+clearTimeout(b._t);b._t=setTimeout(function(){b.style.display='none';},20000);}catch(_){}}
+document.addEventListener('change',function(e){
+var inp=e.target;
+if(!inp||inp.tagName!=='INPUT'||inp.type!=='file'||inp.dataset.mtSplit)return;
+var files=[].slice.call(inp.files||[]);
+if(!files.some(function(f){return f.size>LIMIT;}))return;
+e.preventDefault();e.stopImmediatePropagation();
+var dt=new DataTransfer();var made=0;
+files.forEach(function(f){
+ if(f.size<=LIMIT){dt.items.add(f);return;}
+ var n=Math.ceil(f.size/LIMIT);
+ for(var i=0;i<n;i++){
+  var part=f.slice(i*LIMIT,(i+1)*LIMIT,'application/octet-stream');
+  dt.items.add(new File([part],
+   f.name+'.part'+String(i+1).padStart(3,'0')+'of'+String(n).padStart(3,'0'),
+   {type:'application/octet-stream',lastModified:f.lastModified}));
+  made++;toast('Menyiapkan unggahan besar: '+made+' bagian…');}
+ var man='MUSE TEAM UPLOAD BESAR / LARGE UPLOAD\n'+
+  'Berkas asli: '+f.name+'\nUkuran: '+f.size+' byte\nBagian: '+n+
+  ' (maks 45 MiB per bagian, batas unggah muse.ai ±50 MB)\n'+
+  'Gabung berurutan part001..part'+String(n).padStart(3,'0')+
+  ' menjadi berkas asli, manifest ini dibuang.\n'+
+  'Contoh: cat "'+f.name+'.part"* > "'+f.name+'"\n';
+ dt.items.add(new File([man],f.name+'.manifest.txt',{type:'text/plain'}));
+});
+inp.multiple=true;inp.dataset.mtSplit='1';inp.files=dt.files;
+toast('Mengunggah '+dt.files.length+' berkas bagian (tiap bagian <45 MiB)…');
+inp.dispatchEvent(new Event('change',{bubbles:true}));
+setTimeout(function(){delete inp.dataset.mtSplit;},1500);
+},true);})()
+""")
     }
 
     /** Menu unduhan tekan-lama HANYA media/tautan berkas (v0.7.1).
@@ -1041,7 +1089,7 @@ try{new MutationObserver(function(){if(document.documentElement.classList.contai
         val keepScrollX = accountStripScroll.scrollX
         accountStrip.removeAllViews()
         // Chip Beranda di ujung kiri strip: geser kiri untuk kembali ke
-        // menu Beranda, geser kanan memilih tab agen lain (v0.7.4).
+        // menu Beranda, geser kanan memilih tab agen lain (v0.7.5).
         accountStrip.addView(TextView(this).apply {
             text = "⌂ Beranda"; textSize = 13f; maxLines = 1
             gravity = Gravity.CENTER
@@ -1105,7 +1153,7 @@ try{new MutationObserver(function(){if(document.documentElement.classList.contai
             accountStrip.addView(chip)
         }
         // Gulir chip aktif ke tampilan hanya pada refresh pertama;
-        // sesudah itu posisi geser pengguna dipertahankan (v0.7.4).
+        // sesudah itu posisi geser pengguna dipertahankan (v0.7.5).
         val chip = activeChip
         accountStripScroll.post {
             if (!stripScrolledOnce && chip != null) {
@@ -1378,32 +1426,42 @@ try{new MutationObserver(function(){if(document.documentElement.classList.contai
             }
         }
         @JavascriptInterface
-        fun downloadBegin(id: String, name: String, mime: String, size: Long) {
-            if (!currentPageTrusted()) return
+        fun downloadBegin(id: String, name: String, mime: String, size: Long): Boolean {
+            if (!currentPageTrusted()) return false
             // Sinkron di thread bridge: potongan pertama bisa tiba
             // sebelum runnable UI berjalan dan akan hilang.
-            try {
+            return try {
+                // v0.7.5: cek ruang sebelum mulai (berkas .part + salinan
+                // MediaStore sesudahnya); gagal jujur di awal, bukan mati
+                // di tengah video besar.
+                if (size > 0 && cacheDir.usableSpace < size + 16L*1024*1024)
+                    return false
                 val f = File(cacheDir, "$id.part")
                 blobDownloads[id] = BlobDownload(
                     f, FileOutputStream(f), name, mime.ifBlank { null }, size)
+                true
             } catch (e: Exception) {
                 runOnUiThread { Toast.makeText(this@AccountActivity,
                     "Unduhan gagal: ${e.message}", Toast.LENGTH_LONG).show() }
+                false
             }
         }
         @JavascriptInterface
-        fun downloadChunk(id: String, base64: String) {
-            if (!currentPageTrusted()) return
-            // Tulis sinkron di thread bridge agar urutan potongan terjaga.
-            try {
-                val dl = blobDownloads[id]
+        fun downloadChunk(id: String, base64: String): Boolean {
+            if (!currentPageTrusted()) return false
+            // Tulis sinkron + ack: JS menunggu ack tiap potongan
+            // (backpressure), antrean bridge tidak menumpuk video utuh.
+            return try {
+                val dl = blobDownloads[id] ?: return false
+                if (dl.failed != null) return false
                 val bytes = Base64.decode(base64, Base64.DEFAULT)
-                dl?.out?.write(bytes)
-                if (dl != null) dl.received += bytes.size
+                dl.out.write(bytes); dl.received += bytes.size
+                true
             } catch (e: Exception) {
                 blobDownloads[id]?.failed = e.message ?: "potongan unduhan rusak"
                 CrashLog.record(this@AccountActivity, "panel-$accountId",
                     "downloadChunk", e)
+                false
             }
         }
         @JavascriptInterface
@@ -1424,7 +1482,7 @@ try{new MutationObserver(function(){if(document.documentElement.classList.contai
                 return
             }
             Thread {
-                val r = Downloader.saveFile(
+                val r = Downloader.saveExistingFile(
                     this@AccountActivity, dl.file, dl.name, dl.mime)
                 dl.file.delete()
                 runOnUiThread { reportDownload(r) }

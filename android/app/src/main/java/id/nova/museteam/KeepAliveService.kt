@@ -1,5 +1,5 @@
 package id.nova.museteam
-// v0.7.4 keep-alive opt-in jujur (prinsip Muse Deck 0.5.5, implementasi
+// v0.7.5 keep-alive opt-in jujur (prinsip Muse Deck 0.5.5, implementasi
 // orisinal): mati bawaan, hanya menyala atas toggle Nova di Pengaturan.
 // Menjaga proses aplikasi tetap hidup di latar dengan notifikasi permanen
 // + aksi Stop. TIDAK ada auto-approve: keputusan tetap klik Nova.

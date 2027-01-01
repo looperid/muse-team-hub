@@ -1,9 +1,9 @@
-// v0.7.4 strip tab akun agen bisa digeser/slide kiri-kanan semua platform.
+// v0.7.5 strip tab akun agen bisa digeser/slide kiri-kanan semua platform.
 const fs=require('fs'),path=require('path'),assert=require('assert');
 const R=path.join(__dirname,'..');const read=p=>fs.readFileSync(path.join(R,p),'utf8');
 const copies=['web/index.html','android/app/src/main/assets/web/index.html','windows/web/index.html','apple/macos/web/index.html','apple/ios/MuseTeam/web/index.html'];
 const html=read(copies[0]);copies.forEach(c=>assert.strictEqual(read(c),html,c));
-assert(html.includes("APP_VER='0.7.4'")&&html.includes("{v:'0.7.4'"),'changelog 0.7.4');
+assert(html.includes("APP_VER='0.7.5'")&&html.includes("{v:'0.7.5'"),'changelog 0.7.5');
 // Windows/macOS: tab tidak menyusut, seret/roda/tombol geser, posisi dipertahankan
 for(const p of ['windows/main.js','apple/macos/main.js']){
  const m=read(p);
@@ -25,5 +25,5 @@ assert(kt.includes('isHorizontalFadingEdgeEnabled = true'),'fading edge Android'
 const sw=read('apple/ios/MuseTeam/ContentView.swift');
 assert(sw.includes('ScrollViewReader')&&sw.includes('proxy.scrollTo(id, anchor: .center)'),'iOS scroll ke tab aktif');
 assert(sw.includes('.id("beranda")')&&sw.includes('.fixedSize()'),'iOS Beranda + chip tetap');
-assert(read('android/app/build.gradle').includes("versionCode 51;versionName '0.7.4'"));
-console.log('tab-slide v0.7.4: all tests passed');
+assert(read('android/app/build.gradle').includes("versionCode 52;versionName '0.7.5'"));
+console.log('tab-slide v0.7.5: all tests passed');

@@ -45,7 +45,7 @@ function tabsList(){const list=[{id:'home',title:'Beranda',active:activeTabId===
  return list;}
 function renderTabs(){if(tabBarView&&!isGone(tabBarView))
  tabBarView.webContents.send('team:tabs',JSON.stringify(tabsList()));}
-/* v0.7.4: daftar akun terdaftar disinkronkan UI Beranda (localStorage)
+/* v0.7.3: daftar akun terdaftar disinkronkan UI Beranda (localStorage)
    ke main. Sebelumnya syncAccountTabs hanya bridge Android, desktop
    tidak punya handler, jadi accountTabs kosong tiap aplikasi dibuka
    dan strip hanya Beranda; tab akun baru muncul sesudah panel dibuka
@@ -161,7 +161,7 @@ function ensureView(id,url){const e=accountTabs.get(id);if(!e)return null;
  const dest=e.url||'https://muse.ai';
  const ses=session.fromPartition('persist:'+id);configureSession(ses,id);
  applyRoute(ses,id);
- const view=new WebContentsView({webPreferences:{session:ses,contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:true}});
+ const view=new WebContentsView({webPreferences:{session:ses,preload:path.join(__dirname,'account-preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:true}});
  e.view=view;e.lastUsed=Date.now();
  try{mainWin.contentView.addChildView(view,1);}
  catch(_){mainWin.contentView.addChildView(view);}
@@ -180,7 +180,86 @@ function show(){document.querySelectorAll('[data-mt-hidden]').forEach(function(e
 function sync(){var s=window.getSelection();var a=!!(s&&!s.isCollapsed&&String(s).trim());document.documentElement.classList.toggle('mt-selecting',a);if(a)hide();else show();}
 document.addEventListener('selectionchange',sync);
 try{new MutationObserver(function(){if(document.documentElement.classList.contains('mt-selecting'))hide();}).observe(document.documentElement,{childList:true,subtree:true});}catch(e){}
-})()`).catch(()=>{});setTimeout(()=>probe(id,view),1500);});
+})()`).catch(()=>{});
+  view.webContents.executeJavaScript(`(function(){if(window.__mtDlHook||!window.mtDownload)return;window.__mtDlHook=1;
+var blobs=new Map();
+try{var oc=URL.createObjectURL.bind(URL);URL.createObjectURL=function(o){var u=oc(o);
+ try{if(o&&typeof o.size==='number'){blobs.set(u,o);var total=0;blobs.forEach(function(b){total+=b.size||0;});
+  while(blobs.size>24||total>268435456){var k=blobs.keys().next().value;if(k===u)break;total-=blobs.get(k).size||0;blobs.delete(k);}}}catch(_){}
+ return u;};}catch(_){}
+async function stream(blob,name,mime,src){
+ var id='dl-'+Date.now()+'-'+Math.floor(Math.random()*1e9);
+ try{var b=await mtDownload.begin(id,name||'unduhan',mime||blob.type||'',blob.size||0);
+  if(!b||!b.ok)throw new Error((b&&b.detail)||'unduhan dibatalkan');
+  /* v0.7.5 slice 256 KB + ack IPC tiap potongan (backpressure):
+     blob video >50 MB tidak lagi diserahkan utuh ke download manager
+     Chromium yang bisa mati saat URL di-revoke/memori renderer penuh. */
+  for(var i=0;i<blob.size;i+=262144){
+   var buf=await blob.slice(i,i+262144).arrayBuffer();
+   var r=await mtDownload.chunk(id,buf);
+   if(!r||!r.ok)throw new Error((r&&r.detail)||'potongan ditolak');}
+  await mtDownload.finish(id,true,'');
+ }catch(e){try{await mtDownload.finish(id,false,String(e&&e.message||e));}catch(_){}}
+ finally{if(src)blobs.delete(src);}}
+var clickAt=0;
+document.addEventListener('click',function(e){
+ var el=e.target&&e.target.closest?e.target.closest('button,a,[role=button]'):null;
+ if(!el)return;var lab=((el.getAttribute&&((el.getAttribute('aria-label')||'')+' '+(el.getAttribute('title')||'')))||'')+' '+(el.innerText||'');
+ if(/download|unduh/i.test(lab)){clickAt=Date.now();
+  /* Jeda Save As: muse.ai mengambil/membuat blob utuh dulu sebelum
+     anchor download lahir; tanpa umpan balik tampak macet. Tampilkan
+     indikator menyiapkan seketika, dialog simpan menyusul saat blob siap. */
+  try{mtDownload.prepare();}catch(_){}}},true);
+async function go(url,name,mime){
+ if(url.indexOf('blob:')===0&&blobs.has(url))return stream(blobs.get(url),name,mime,url);
+ if(url.indexOf('blob:')===0||url.indexOf('data:')===0){
+  try{var r=await fetch(url,{credentials:'include'});if(!r.ok)throw new Error('HTTP '+r.status);
+   return stream(await r.blob(),name,mime||r.headers.get('content-type')||'',url);}
+  catch(e){location.href=url;}}}
+function isDl(a){return a&&a.href&&(a.hasAttribute('download')||a.href.indexOf('blob:')===0||a.href.indexOf('data:')===0);}
+try{var orig=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){
+ if(isDl(this)){go(this.href,this.getAttribute('download')||'',this.type||'');return;}
+ return orig.apply(this,arguments);};}catch(_){}
+document.addEventListener('click',function(e){var a=e.target&&e.target.closest?e.target.closest('a[href]'):null;
+ if(!isDl(a))return;e.preventDefault();e.stopPropagation();
+ go(a.href,a.getAttribute('download')||'',a.type||'');},true);
+})()`).catch(()=>{});view.webContents.executeJavaScript(`(function(){if(window.__mtUploadSplit)return;window.__mtUploadSplit=1;
+var LIMIT=47185920;
+function toast(msg){try{var b=document.getElementById('mt-upbar');
+if(!b){b=document.createElement('div');b.id='mt-upbar';
+b.style.cssText='position:fixed;left:12px;right:12px;bottom:84px;z-index:999999;background:#0f766e;color:#fff;padding:10px 14px;border-radius:12px;font:14px system-ui;box-shadow:0 4px 18px rgba(0,0,0,.35)';
+document.body.appendChild(b);}
+b.textContent=msg;b.style.display='block';
+clearTimeout(b._t);b._t=setTimeout(function(){b.style.display='none';},20000);}catch(_){}}
+document.addEventListener('change',function(e){
+var inp=e.target;
+if(!inp||inp.tagName!=='INPUT'||inp.type!=='file'||inp.dataset.mtSplit)return;
+var files=[].slice.call(inp.files||[]);
+if(!files.some(function(f){return f.size>LIMIT;}))return;
+e.preventDefault();e.stopImmediatePropagation();
+var dt=new DataTransfer();var made=0;
+files.forEach(function(f){
+ if(f.size<=LIMIT){dt.items.add(f);return;}
+ var n=Math.ceil(f.size/LIMIT);
+ for(var i=0;i<n;i++){
+  var part=f.slice(i*LIMIT,(i+1)*LIMIT,'application/octet-stream');
+  dt.items.add(new File([part],
+   f.name+'.part'+String(i+1).padStart(3,'0')+'of'+String(n).padStart(3,'0'),
+   {type:'application/octet-stream',lastModified:f.lastModified}));
+  made++;toast('Menyiapkan unggahan besar: '+made+' bagian…');}
+ var man='MUSE TEAM UPLOAD BESAR / LARGE UPLOAD\n'+
+  'Berkas asli: '+f.name+'\nUkuran: '+f.size+' byte\nBagian: '+n+
+  ' (maks 45 MiB per bagian, batas unggah muse.ai ±50 MB)\n'+
+  'Gabung berurutan part001..part'+String(n).padStart(3,'0')+
+  ' menjadi berkas asli, manifest ini dibuang.\n'+
+  'Contoh: cat "'+f.name+'.part"* > "'+f.name+'"\n';
+ dt.items.add(new File([man],f.name+'.manifest.txt',{type:'text/plain'}));
+});
+inp.multiple=true;inp.dataset.mtSplit='1';inp.files=dt.files;
+toast('Mengunggah '+dt.files.length+' berkas bagian (tiap bagian <45 MiB)…');
+inp.dispatchEvent(new Event('change',{bubbles:true}));
+setTimeout(function(){delete inp.dataset.mtSplit;},1500);
+},true);})()`).catch(()=>{});setTimeout(()=>probe(id,view),1500);});
  e.recovery=attachRendererRecovery(view,id,dest);
  attachContextMenu(view);attachOpen(view,id);
  view.webContents.loadURL(dest).catch(err=>e.recovery.fail(err,dest));
@@ -325,8 +404,10 @@ function configureSession(ses,accountId){
   const extByMime={'video/mp4':'mp4','video/webm':'webm','video/quicktime':'mov','audio/mpeg':'mp3','audio/mp4':'m4a','image/png':'png','image/jpeg':'jpg','application/pdf':'pdf','application/json':'json','application/zip':'zip'};
   let fname=path.basename(item.getFilename()||'unduhan').replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_');
   if(extByMime[mime]&&!/\.[a-z0-9]{2,5}$/i.test(fname))fname+='.'+extByMime[mime];
+  try{item.pause();}catch(_){} /* dialog tidak menahan aliran blob/http */
   const target=dialog.showSaveDialogSync({defaultPath:path.join(app.getPath('downloads'),fname)});
-  if(!target){item.cancel();return;} item.setSavePath(target);
+  if(!target){item.cancel();return;} item.setSavePath(target);try{item.resume();}catch(_){}
+  item.on('updated',(e,state)=>{if(state==='interrupted'&&item.canResume()){try{item.resume();}catch(_){}}});
   item.once('done',(e,state)=>{
    let finalPath=target,detail='';
    try{
@@ -764,7 +845,7 @@ function openAccount(accountId,url,opts={}){
 // login, muat ulang agar sesi baru terbaca.
 function openPopup(id,url){const ses=session.fromPartition('persist:'+id);configureSession(ses,id);
  const p=new BrowserWindow({width:900,height:760,title:'Masuk / Sign in — '+id,
-  webPreferences:{session:ses,contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:true}});
+  webPreferences:{session:ses,preload:path.join(__dirname,'account-preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:true}});
  const recovery=attachRendererRecovery(p,id,url);attachContextMenu(p);attachOpen(p,id);
  p.on('closed',()=>{if(!accountTabs.has(id)||!mainWin||mainWin.isDestroyed())return;
   activateTab(id);mainWin.show();mainWin.focus();
@@ -1020,6 +1101,74 @@ function ipc(){const h=(ch,fn)=>ipcMain.on('team:'+ch,(e,...a)=>{e.returnValue=f
   wakeAll(ids);return 'ok';});
  h('notify',(title,body)=>{notify(String(title||'Muse Team').slice(0,120),String(body||'').slice(0,300));return 'ok';});
  h('diagnostics',()=>diagnosticsText());
+
+ // v0.7.5 unduhan blob streaming desktop (video >50 MB): potongan
+ // 256 KB di-ack satu-satu ke berkas .part, validasi ukuran+magic
+ // bytes, baru rename. Origin pengirim wajib muse.ai tepercaya dan
+ // Nova memilih lokasi lewat dialog sebelum byte pertama ditulis.
+ const blobDls=new Map();let prepWin=null,prepTimer=null;
+ const closePrep=()=>{if(prepTimer)clearTimeout(prepTimer);prepTimer=null;
+  try{if(prepWin&&!prepWin.isDestroyed())prepWin.close();}catch(_){}prepWin=null;};
+ ipcMain.handle('team:blobPrepare',async e=>{
+  if(!senderOk(e))return{ok:false};
+  try{if(!prepWin||prepWin.isDestroyed()){
+   prepWin=new BrowserWindow({width:360,height:120,title:'Muse Team Hub',
+    alwaysOnTop:true,resizable:false,minimizable:false,maximizable:false,
+    webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true}});
+   prepWin.setMenuBarVisibility(false);
+   prepWin.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(
+    '<body style="font-family:system-ui;padding:18px"><b>Menyiapkan unduhan… / Preparing download…</b><p>Video sedang diambil dari agen. Jendela Save As muncul sesudah berkas siap; unduhan besar memang butuh waktu di tahap ini.</p></body>'));
+   prepWin.on('closed',()=>{prepWin=null;});}
+  prepWin.show();prepWin.focus();
+  if(prepTimer)clearTimeout(prepTimer);
+  prepTimer=setTimeout(closePrep,180000);return{ok:true};
+  }catch(_){return{ok:false};}});
+ const senderOk=e=>{try{return OK_ORIGIN.test(e.senderFrame.url||e.sender.getURL());}catch(_){return false;}};
+ ipcMain.handle('team:blobBegin',async(e,id,name,mime,size)=>{
+  closePrep();
+  if(!senderOk(e))return{ok:false,detail:'origin tidak tepercaya'};
+  id=String(id||'').replace(/[^A-Za-z0-9_-]/g,'');size=+size||0;
+  if(!id||size<0||size>8*1024*1024*1024)return{ok:false,detail:'ukuran tidak valid'};
+  let fname=path.basename(String(name||'unduhan')).replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_')||'unduhan';
+  const extByMime={'video/mp4':'mp4','video/webm':'webm','video/quicktime':'mov','audio/mpeg':'mp3','audio/mp4':'m4a','image/png':'png','image/jpeg':'jpg','application/pdf':'pdf','application/zip':'zip'};
+  const m=String(mime||'').split(';')[0].trim().toLowerCase();
+  if(extByMime[m]&&!/\.[a-z0-9]{2,5}$/i.test(fname))fname+='.'+extByMime[m];
+  const r=await dialog.showSaveDialog({defaultPath:path.join(app.getPath('downloads'),fname)});
+  if(r.canceled||!r.filePath)return{ok:false,detail:'dibatalkan Nova'};
+  const part=r.filePath+'.part';
+  try{const out=fs.createWriteStream(part);
+   blobDls.set(id,{out,part,target:r.filePath,mime:m,expected:size,received:0,failed:''});
+   return{ok:true};}catch(err){return{ok:false,detail:String(err.message||err)};}});
+ ipcMain.handle('team:blobChunk',async(e,id,buf)=>{
+  if(!senderOk(e))return{ok:false,detail:'origin tidak tepercaya'};
+  const d=blobDls.get(String(id||''));if(!d)return{ok:false,detail:'unduhan tidak dikenal'};
+  const b=Buffer.isBuffer(buf)?buf:Buffer.from(buf);
+  if(b.length>524288)return{ok:false,detail:'potongan terlalu besar'};
+  if(d.expected>0&&d.received+b.length>d.expected)return{ok:false,detail:'byte melebihi ukuran blob'};
+  d.received+=b.length;
+  return new Promise(res=>{const ok=d.out.write(b,err=>res(err?{ok:false,detail:String(err.message||err)}:{ok:true}));
+   if(!ok)d.out.once('drain',()=>{});});});
+ ipcMain.handle('team:blobFinish',async(e,id,ok,detail)=>{
+  if(!senderOk(e))return{ok:false};
+  const d=blobDls.get(String(id||''));if(!d)return{ok:false};
+  blobDls.delete(String(id||''));
+  await new Promise(res=>d.out.end(res));
+  const fail=msg=>{try{fs.unlinkSync(d.part);}catch(_){}
+   ST.downloads.unshift({name:path.basename(d.target),accountId:'',ts:Date.now(),size:d.received,state:'gagal: '+msg});saveState();
+   dialog.showErrorBox('Unduhan gagal / Download failed',msg);return{ok:false,detail:msg};};
+  if(!ok)return fail(String(detail||'blob tidak terbaca'));
+  if(d.expected>0&&d.received!==d.expected)
+   return fail('unduhan terputus ('+d.received+'/'+d.expected+' byte) — coba lagi');
+  try{const fd=fs.openSync(d.part,'r');const head=Buffer.alloc(512);
+   const n=fs.readSync(fd,head,0,512,0);fs.closeSync(fd);const h=head.subarray(0,n);
+   const sniff=(h.length>=12&&h.toString('ascii',4,8)==='ftyp')?'video/mp4'
+    :(h[0]===0x1a&&h[1]===0x45&&h[2]===0xdf&&h[3]===0xa3)?'video/webm':null;
+   if((/^video\//.test(d.mime)||/\.(mp4|webm|mov|mkv)$/i.test(d.target))&&!sniff)
+    return fail('isi berkas bukan video valid — muat ulang chat lalu unduh lagi');
+   fs.renameSync(d.part,d.target);
+   ST.downloads.unshift({name:path.basename(d.target),accountId:'',ts:Date.now(),size:d.received,state:'completed'});saveState();
+   return{ok:true,path:d.target};
+  }catch(err){return fail(String(err.message||err));}});
  ipcMain.handle('team:downloadUpdate',(_e,url,name,sha)=>downloadUpdate(url,name,sha));
  h('enqueue',(a,t,k)=>{const item={id:'q'+Date.now(),accountId:a,text:t,kind:k||'broadcast',status:'antre',ts:Date.now()};
   ST.queue.unshift(item);saveState();processQueue(item);return item.id;});
