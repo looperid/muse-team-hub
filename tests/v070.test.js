@@ -1,4 +1,4 @@
-// v0.7.0: Muse Deck 0.5.5 principles + catalog 2027-01-01 + per-agent
+// v0.7.1: Muse Deck 0.5.5 principles + catalog 2027-01-01 + per-agent
 // skill version markers. No auto-approve, no cookie import.
 // Run: node tests/v070.test.js
 const fs=require('fs'),path=require('path'),assert=require('assert');
@@ -6,7 +6,7 @@ const R=path.join(__dirname,'..');
 const copies=['web/index.html','android/app/src/main/assets/web/index.html','windows/web/index.html','apple/macos/web/index.html','apple/ios/MuseTeam/web/index.html'];
 const html=fs.readFileSync(path.join(R,copies[0]),'utf8');
 copies.forEach(c=>assert.strictEqual(fs.readFileSync(path.join(R,c),'utf8'),html,c+' out of sync'));
-assert(html.includes("APP_VER='0.7.0'"));
+assert(/APP_VER='0\.7\.[0-9]+'/.test(html));
 // no public phone in footer
 assert(!/Nova Teddy C \(0/.test(html),'phone must not be in public footer');
 // catalog additions
@@ -36,4 +36,4 @@ assert(acc.includes('downloadBlockedByRoute')&&acc.includes('route-gate'));
 // import rollback + tour side card
 assert(html.includes('museteam-backup-preimport')&&html.includes('importRollback'));
 assert(html.includes('justify-content:flex-end')&&html.includes('pointer-events:none'));
-console.log('v0.7.0: all tests passed');
+console.log('v0.7.1: all tests passed');

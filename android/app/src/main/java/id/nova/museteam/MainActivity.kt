@@ -18,6 +18,8 @@ package id.nova.museteam
 // Event balik: window.__nativeEvent(jsonString)
 import android.Manifest
 import android.app.ActivityManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -337,13 +339,30 @@ class MainActivity : ComponentActivity() {
     }
 
     inner class Bridge {
-        /** v0.7.0 keep-alive opt-in (mati bawaan, tanpa auto-approve). */
+        /** v0.7.1 clipboard native UI lokal: file:// WebView sering
+         *  menolak navigator.clipboard, jadi tombol Salin/Tempel UI
+         *  memakai ClipboardManager sistem. Hanya UI utama lokal yang
+         *  punya bridge ini; panel muse.ai memakai seleksi native. */
+        @JavascriptInterface
+        fun copyText(text: String): Boolean = try {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("Muse Team", text)); true
+        } catch (_: Exception) { false }
+
+        @JavascriptInterface
+        fun pasteText(): String = try {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.primaryClip?.takeIf { it.itemCount > 0 }
+                ?.getItemAt(0)?.coerceToText(this@MainActivity)?.toString() ?: ""
+        } catch (_: Exception) { "" }
+
+        /** v0.7.1 keep-alive opt-in (mati bawaan, tanpa auto-approve). */
         @JavascriptInterface
         fun setKeepAlive(on: Boolean) {
             KeepAliveService.set(this@MainActivity, on)
         }
 
-        /** v0.7.0 gerbang unduhan fail-closed: UI menulis status rute;
+        /** v0.7.1 gerbang unduhan fail-closed: UI menulis status rute;
          *  unduhan panel ditahan bila VPN dipilih tapi belum terbukti. */
         @JavascriptInterface
         fun setRouteGate(desired: String, state: String) {

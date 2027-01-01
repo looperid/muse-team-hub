@@ -1,9 +1,10 @@
 import SwiftUI
+import UIKit
 import WebKit
 import CryptoKit
 import UserNotifications
 
-// Muse Team Hub iOS v0.7.0 — kerangka orisinal SwiftUI + WKWebView.
+// Muse Team Hub iOS v0.6.8 — kerangka orisinal SwiftUI + WKWebView.
 // Layar utama memuat UI tim penuh dari bundle (web/index.html, sama dengan
 // prototipe web/Android/Windows/macOS). Tombol "buka panel" di UI web
 // memanggil window.open('https://muse.ai/#akun-<id>', 'akun-<id>'):
@@ -14,7 +15,7 @@ import UserNotifications
 // .default()). WKWebView tiap tab dipertahankan hidup selama tabnya ada,
 // jadi pindah tab tidak memuat ulang halaman.
 // Login manual oleh pengguna; tanpa otomasi login/kirim/persetujuan.
-let museTeamVersion = "0.7.0"
+let museTeamVersion = "0.7.1"
 
 /// v0.6.7: domain navigasi tepercaya (muse.ai/meta/facebook/google
 /// + subdomain, termasuk meta.ai/instagram.com/googleapis.com/
@@ -27,6 +28,26 @@ func isTrustedNavURL(_ url: URL?) -> Bool {
             "instagram.com", "google.com", "googleusercontent.com",
             "googleapis.com", "gstatic.com"]
         .contains { h == $0 || h.hasSuffix("." + $0) }
+}
+
+/// v0.7.1 seleksi teks percakapan agen di WKWebView: sebagian UI chat
+/// memasang user-select/touch-callout none sehingga tekan-lama tidak
+/// memunculkan handle + Salin. Paksa isi teks bisa diseleksi; kontrol
+/// tetap tidak. Copy/paste sendiri native iOS (callout sistem).
+func addSelectionScript(_ cfg: WKWebViewConfiguration) {
+    let js = """
+    (function(){if(document.getElementById('mt-selection'))return;
+     var st=document.createElement('style');st.id='mt-selection';
+     st.textContent='body,main,article,p,li,pre,code,blockquote,td,th,'+
+      '[class*="message"],[class*="markdown"],[contenteditable]{'+
+      '-webkit-user-select:text!important;user-select:text!important;'+
+      '-webkit-touch-callout:default!important}'+
+      'button,[role="button"],nav,header,footer{'+
+      '-webkit-user-select:none;user-select:none}';
+     (document.head||document.documentElement).appendChild(st);})();
+    """
+    cfg.userContentController.addUserScript(WKUserScript(
+        source: js, injectionTime: .atDocumentEnd, forMainFrameOnly: false))
 }
 
 /// UUID stabil dari accountId agar data store akun yang sama selalu sama
@@ -42,7 +63,7 @@ func stableUUID(for accountId: String) -> UUID {
                        bytes[12], bytes[13], bytes[14], bytes[15]))
 }
 
-/// State native iOS v0.7.0 (probe/unduhan/antrean/keputusan) di UserDefaults.
+/// State native iOS v0.6.8 (probe/unduhan/antrean/keputusan) di UserDefaults.
 enum NativeStore {
     static var json: String {
         get { UserDefaults.standard.string(forKey: "nativeState") ??
@@ -354,7 +375,7 @@ class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDe
         state.loadError = "Tersimpan di Documents: \(dest.lastPathComponent) " +
             "/ Saved to Documents"
     }
-    /// v0.7.0 unduh aset update resmi + verifikasi SHA-256 ke Documents.
+    /// v0.6.8 unduh aset update resmi + verifikasi SHA-256 ke Documents.
     /// Hanya rilis looperid/muse-team-hub; checksum wajib cocok, berkas
     /// salah checksum dihapus. Tidak pasang otomatis (iOS/TestFlight).
     func verifyUpdate(url: String, name: String, sha256: String) {
@@ -439,6 +460,19 @@ class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDe
                                    body["body"] as? String ?? "",
                                    after: body["after"] as? TimeInterval ?? 1)
             }
+            if action == "copyText" {
+                UIPasteboard.general.string = body["value"] as? String ?? ""
+            }
+            if action == "pasteText" {
+                let value = UIPasteboard.general.string ?? ""
+                let data = (try? JSONSerialization.data(
+                    withJSONObject: [value])) ?? Data("[\"\"]".utf8)
+                let json = String(data: data, encoding: .utf8) ?? "[\"\"]"
+                DispatchQueue.main.async {
+                    self.mainWebView?.evaluateJavaScript(
+                        "window.__pasteResolve&&window.__pasteResolve((\(json))[0])")
+                }
+            }
             if action == "downloadUpdate" {
                 verifyUpdate(url: body["url"] as? String ?? "",
                              name: body["name"] as? String ?? "",
@@ -519,6 +553,14 @@ struct TeamWebView: UIViewRepresentable {
           notify: (title,body) => window.webkit.messageHandlers.teamNative.postMessage(
             {action:'notify',title:String(title||'Muse Team'),body:String(body||''),after:1}),
           diagnostics: () => window.__iosDiag || '',
+          copyText: t => { window.webkit.messageHandlers.teamNative
+            .postMessage({action:'copyText',value:String(t ?? '')});
+            return true; },
+          pasteText: () => new Promise(resolve => {
+            window.__pasteResolve = resolve;
+            window.webkit.messageHandlers.teamNative
+              .postMessage({action:'pasteText'});
+            setTimeout(() => resolve(''), 1500); }),
           downloadUpdate: (url,name,sha256) => {
             window.webkit.messageHandlers.teamNative.postMessage(
               {action:'downloadUpdate',url:String(url||''),name:String(name||''),
@@ -526,6 +568,7 @@ struct TeamWebView: UIViewRepresentable {
             return JSON.stringify({pending:true,name:String(name||'')}); }
         };
         """
+        addSelectionScript(cfg)
         cfg.userContentController.addUserScript(WKUserScript(
             source: shim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         cfg.websiteDataStore = .default()
@@ -616,6 +659,7 @@ final class AccountTab: Identifiable {
         cfg.allowsInlineMediaPlayback = true
         cfg.mediaTypesRequiringUserActionForPlayback = []
         cfg.userContentController.add(coordinator, name: "saveExport")
+        addSelectionScript(cfg)
         if #available(iOS 17.0, *) {
             cfg.websiteDataStore = WKWebsiteDataStore(
                 forIdentifier: stableUUID(for: id))

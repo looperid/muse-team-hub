@@ -16,7 +16,6 @@ import android.os.Message
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.view.ContextMenu
 import android.view.Gravity
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceResponse
@@ -287,7 +286,20 @@ open class AccountActivity : ComponentActivity() {
             setAcceptCookie(true)
             setAcceptThirdPartyCookies(view, true)
         }
-        registerForContextMenu(view)
+        // v0.7.1: JANGAN registerForContextMenu global. Itu penyebab
+        // tekan-lama teks chat selalu membuka menu "Unduh" dan seleksi
+        // teks/copy tidak pernah muncul. Menu unduhan kini hanya untuk
+        // gambar/tautan berkas; teks/edit dikembalikan ke seleksi
+        // native WebView (handle + Salin/Tempel sistem).
+        view.setOnLongClickListener {
+            val hit = view.hitTestResult
+            val extra = hit.extra ?: ""
+            val media = hit.type == WebView.HitTestResult.IMAGE_TYPE ||
+                hit.type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE ||
+                (hit.type == WebView.HitTestResult.SRC_ANCHOR_TYPE &&
+                    Regex("(?i)\\.(mp4|webm|mov|mkv|mp3|m4a|wav|ogg|png|jpe?g|webp|gif|pdf|zip|docx?|xlsx?|pptx?|txt|md|csv|json)(\\?|#|$)").containsMatchIn(extra))
+            if (media) { showDownloadMenu(view); true } else false
+        }
         view.setOnTouchListener { _, ev ->
             if (ev.action == android.view.MotionEvent.ACTION_DOWN ||
                 ev.action == android.view.MotionEvent.ACTION_MOVE) {
@@ -342,7 +354,7 @@ open class AccountActivity : ComponentActivity() {
         safeEvaluate(view, js)
     }
 
-    /** v0.7.0 unduhan fail-closed: bila Nova memilih rute VPN tetapi
+    /** v0.7.1 unduhan fail-closed: bila Nova memilih rute VPN tetapi
      *  IP belum terbukti berubah, unduhan ditahan (bukan jatuh direct). */
     private fun downloadBlockedByRoute(): Boolean {
         val g = NativeStore.getSingleton(this, "route-gate") ?: return false
@@ -657,36 +669,57 @@ document.addEventListener('click',function(e){
         safeEvaluate(view, downloadHooksJs())
     }
 
-    override fun onCreateContextMenu(menu: ContextMenu, v: View,
-                                     info: ContextMenu.ContextMenuInfo?) {
-        super.onCreateContextMenu(menu, v, info)
-        val wv = v as? WebView ?: return
-        val hit = wv.hitTestResult
-        val extra = hit.extra
-        // Tekan-lama semua tipe: gambar, video, audio, tautan berkas.
-        menu.setHeaderTitle("Unduh / Download")
-        menu.add(0, 9101, 0, "Simpan ke Download").setOnMenuItemClickListener {
-            val density = resources.displayMetrics.density
-            val x = (lastTouchX / density).toInt()
-            val y = (lastTouchY / density).toInt()
-            // Elemen asli di titik sentuh dulu (src CDN -> native
-            // ber-cookie / blob registry / canvas); hit.extra cadangan.
-            val js = downloadHooksJs() +
-                ";window.__mtDownloadAtPoint($x,$y)||" +
-                (if (!extra.isNullOrBlank())
-                    "window.__mtDownloadUrl(" + JSONObject.quote(extra) +
-                        ",'','')"
-                 else "false") + ";"
-            safeEvaluate(wv, js)
-            true
-        }
+    /** v0.7.1 seleksi teks percakapan agen: sebagian UI chat memasang
+     *  user-select:none/touch-callout none. Paksa teks isi bisa
+     *  diseleksi; tombol/kontrol tetap tidak ikut terseleksi. */
+    private fun installSelectionCss(view: WebView) {
+        safeEvaluate(view, """(function(){
+          if(document.getElementById('mt-selection'))return;
+          var st=document.createElement('style');st.id='mt-selection';
+          st.textContent='body,main,article,p,li,pre,code,blockquote,td,th,[class*="message"],[class*="markdown"],[contenteditable]{-webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default!important}button,[role="button"],nav,header,footer{-webkit-user-select:none;user-select:none}';
+          (document.head||document.documentElement).appendChild(st);
+        })()""")
+    }
+
+    /** Menu unduhan tekan-lama HANYA media/tautan berkas (v0.7.1).
+     *  Teks chat tidak masuk sini: seleksi native WebView yang jalan. */
+    private fun showDownloadMenu(wv: WebView) {
+        val extra = wv.hitTestResult.extra
+        val items = mutableListOf("Simpan ke Download / Save to Downloads")
         if (!extra.isNullOrBlank() &&
-            (extra.startsWith("https://") || extra.startsWith("http://"))) {
-            menu.add(0, 9102, 0, "Simpan tautan langsung (native)")
-                .setOnMenuItemClickListener {
-                    handleDownloadRequest(wv, extra, "", null); true
+            (extra.startsWith("https://") || extra.startsWith("http://")))
+            items.add("Simpan tautan langsung (native)")
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Unduh / Download")
+            .setItems(items.toTypedArray()) { _, which ->
+                if (which == 1 && !extra.isNullOrBlank()) {
+                    handleDownloadRequest(wv, extra, "", null)
+                } else {
+                    val density = resources.displayMetrics.density
+                    val x = (lastTouchX / density).toInt()
+                    val y = (lastTouchY / density).toInt()
+                    val js = downloadHooksJs() +
+                        ";window.__mtDownloadAtPoint($x,$y)||" +
+                        (if (!extra.isNullOrBlank())
+                            "window.__mtDownloadUrl(" + JSONObject.quote(extra) +
+                                ",'','')"
+                         else "false") + ";"
+                    safeEvaluate(wv, js)
                 }
-        }
+            }.show()
+    }
+
+    /** Tombol header ⬇: unduh media di titik sentuh terakhir, pengganti
+     *  tekan-lama video yang kini tidak lagi menimpa seleksi teks. */
+    private fun downloadAtLastTouch() {
+        val wv = tabs.getOrNull(activeTab)?.webView ?: return
+        val density = resources.displayMetrics.density
+        val x = (lastTouchX / density).toInt()
+        val y = (lastTouchY / density).toInt()
+        safeEvaluate(wv, downloadHooksJs() +
+            ";if(!window.__mtDownloadAtPoint($x,$y))" +
+            "AndroidAccount.downloadFinish('dl-gagal',false," +
+            "'sentuh gambar/video yang mau diunduh dulu, lalu tekan tombol unduh');")
     }
 
     private fun webViewClient(isMain: Boolean): WebViewClient = object : WebViewClient() {
@@ -722,8 +755,9 @@ document.addEventListener('click',function(e){
         override fun onPageFinished(view: WebView?, url: String?) {
             if (isMain) { lastMainUrl = url; progressBar.visibility = View.GONE; statusText.text = "muse.ai" }
             flushCookies()
-            if (view != null && isTrustedHost(try { Uri.parse(url ?: "").host } catch (_: Exception) { null }))
-                installDownloadInterceptor(view)
+            if (view != null && isTrustedHost(try { Uri.parse(url ?: "").host } catch (_: Exception) { null })) {
+                installDownloadInterceptor(view); installSelectionCss(view)
+            }
             if (isMain && view != null && (url?.contains("muse.ai") == true)) {
                 mainLoaded = true
                 // SPA butuh waktu render; probe + proses antrean sesudahnya.
@@ -1493,6 +1527,8 @@ document.addEventListener('click',function(e){
                 ViewGroup.LayoutParams.MATCH_PARENT, px(36))
             addView(headerButton("⌂", "Kembali ke Beranda Muse Team") { goHome() })
             addView(statusText)
+            addView(headerButton("⬇", "Unduh media yang disentuh") {
+                downloadAtLastTouch() })
             addView(headerButton("⟳", "Muat ulang") {
                 errorBox.visibility = View.GONE
                 rendererRecoveryTimes.clear()

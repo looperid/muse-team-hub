@@ -115,13 +115,20 @@ Indonesian–English, full-height side menu.*
   meta/facebook/google di popup internal sesi akun yang sama.
   Subframe/embed tidak dilempar keluar; hanya domain tak tepercaya
   yang dibuka di browser luar. Izin perangkat/bridge tetap sempit.
-  v0.7.0 (lokal, belum publish): prinsip Muse Deck 0.5.5 — keep-alive
+  v0.7.1 (lokal, belum publish): copy-paste dua arah semua platform —
+  seleksi teks percakapan/chat agen lalu salin, tempel ke kotak pesan;
+  Android tekan-lama teks tidak lagi tertimpa menu unduhan (menu hanya
+  gambar/tautan berkas, tombol ⬇ header untuk media disentuh),
+  Windows/macOS menu klik-kanan Cut/Copy/Paste/Select All + izin
+  clipboard origin tepercaya, iOS seleksi WKWebView + UIPasteboard,
+  UI bersama tombol Salin per bubble + Tempel di composer.
+  v0.7.1: prinsip Muse Deck 0.5.5 — keep-alive
   opt-in tanpa auto-approve, status menunggu dibuktikan ulang (tombol
   nonaktif bukan prompt hidup), unduhan fail-closed saat rute VPN belum
   terbukti, tour di samping target, rollback impor; katalog +24
   skill/repo baru Winova versi 2027-01-01 (metadata saja) dan penanda
   versi skill per agen (⬆️ update belum terpasang per skill/per agen).
-  v0.7.0: Tahap 0 kejujuran status (prinsip RJ Musmul, adaptasi
+  v0.6.9: Tahap 0 kejujuran status (prinsip RJ Musmul, adaptasi
   orisinal) — VPN/proxy hanya ON/hijau bila probe IP membuktikan IP
   keluar berubah dari baseline; selain itu pending/blocked
   fail-closed (desktop dead-end socks5://127.0.0.1:9, kegagalan muat

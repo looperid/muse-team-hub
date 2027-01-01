@@ -45,6 +45,10 @@ button.mini{background:var(--soft);color:var(--tx);border:1px solid var(--line);
 button.mini:hover{border-color:var(--acc)}
 .badge{font-size:11px;padding:2px 9px;border-radius:99px;background:#14532d;color:#d1fae5;font-weight:700}
 .badge.sleep{background:#475569;color:#e2e8f0}.badge.wait{background:#854d0e;color:#fef3c7}.badge.beta{background:var(--acc2);color:#fff}
+/* Copy-paste dua arah: isi/chat selalu bisa diseleksi; kontrol saja yang tidak. */
+body,main,.card,.bub,.bubmeta,.quoteBox,.qrow,.wfout,pre,code,table,p,li,textarea,input,[contenteditable]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+header button,#drawer button,.bottom button,button.act,button.mini,.chatpart,.wfchip{user-select:none;-webkit-user-select:none}
+.bub{cursor:text}
 footer{padding:14px 18px;color:var(--mut);font-size:12px;border-top:1px solid var(--line);text-align:center}
 .warn{background:#fef9c3;border:1px solid #eab308;border-radius:12px;padding:11px;font-size:13px;color:#713f12}
 body:not(.light) .warn{background:#3b2f0b;border-color:#854d0e;color:#fde68a}
@@ -125,7 +129,7 @@ body.sheetOpen{overflow:hidden}.sheetOverlay{position:fixed;inset:0;z-index:80;b
 </header>
 <div id="scrim" onclick="document.body.classList.remove('open')"></div>
 <div class="layout">
- <nav id="drawer"><div class="dhead"><div class="dbrand"><div class="brandmark">🤝</div><div><div class="dtitle">Muse Team</div><div class="dsub">Nova–Winova · v0.7.0</div></div></div><input id="mq" oninput="renderNav()"></div><div id="nav"></div><div class="dfoot">Nova–Winova · v0.7.0</div></nav>
+ <nav id="drawer"><div class="dhead"><div class="dbrand"><div class="brandmark">🤝</div><div><div class="dtitle">Muse Team</div><div class="dsub">Nova–Winova · v0.7.1</div></div></div><input id="mq" oninput="renderNav()"></div><div id="nav"></div><div class="dfoot">Nova–Winova · v0.7.1</div></nav>
  <main id="main"></main>
 </div>
 <footer>Aplikasi ini dibuat oleh Nova Teddy C &amp; Winova (AI agent/assistant)</footer>
@@ -133,6 +137,36 @@ body.sheetOpen{overflow:hidden}.sheetOverlay{position:fixed;inset:0;z-index:80;b
 <dialog id="infoDlg"><h3 id="infoT"></h3><p id="infoB"></p><button class="act" id="infoOk" onclick="infoDlg.close()"></button></dialog>
 <script>
 const $=s=>document.querySelector(s);
+/* Clipboard andal lintas WebView/Electron/WKWebView: bridge native dulu
+   (file:// sering menolak navigator.clipboard), lalu Clipboard API,
+   terakhir execCommand dengan seleksi/fokus pengguna dipulihkan. */
+window.copyText=async(text,quiet)=>{
+ const value=String(text??'');
+ const done=ok=>{if(!quiet)alert(ok?t('copied'):(S.lang=='en'?'Copy failed — select the text manually.':'Salin gagal — seleksi teksnya manual.'));return ok};
+ try{const n=window.teamNative||window.AndroidTeam;
+  if(n&&n.copyText){const r=n.copyText(value);if(r!==false&&r!=='false')return done(true)}}catch(e){}
+ try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(value);return done(true)}}catch(e){}
+ try{const ta=document.createElement('textarea');ta.value=value;ta.setAttribute('readonly','');
+  ta.style.cssText='position:fixed;left:-9999px;top:0;opacity:0';document.body.appendChild(ta);
+  const sel=document.getSelection(),ranges=[];
+  if(sel)for(let i=0;i<sel.rangeCount;i++)ranges.push(sel.getRangeAt(i).cloneRange());
+  const active=document.activeElement;ta.focus();ta.select();ta.setSelectionRange(0,ta.value.length);
+  const ok=document.execCommand('copy');ta.remove();
+  if(sel){sel.removeAllRanges();ranges.forEach(r=>sel.addRange(r))}
+  if(active&&active.focus)active.focus({preventScroll:true});
+  return done(!!ok)}catch(e){return done(false)}};
+window.copyChat=i=>{const c=S.chat[i];if(c)copyText(c.text)};
+window.pasteInto=async(id)=>{
+ const el=document.getElementById(id);if(!el)return;
+ let value='';
+ try{const n=window.teamNative||window.AndroidTeam;
+  if(n&&n.pasteText){const r=n.pasteText();
+   value=(r&&typeof r.then=='function')?await r:String(r||'')}}catch(e){}
+ if(!value){try{if(navigator.clipboard&&navigator.clipboard.readText)value=await navigator.clipboard.readText()}catch(e){}}
+ if(!value){el.focus();alert(S.lang=='en'?'Paste is blocked here — long-press/right-click in the box and choose Paste.':'Tempel diblokir di sini — tekan lama/klik kanan di kotak lalu pilih Tempel.');return}
+ const start=el.selectionStart??el.value.length,end=el.selectionEnd??start;
+ el.setRangeText(value,start,end,'end');el.focus();
+ el.dispatchEvent(new Event('input',{bubbles:true}))};
 try{const _r=localStorage.getItem('museteam');if(_r&&!localStorage.getItem('museteam-backup-0.5.3'))localStorage.setItem('museteam-backup-0.5.3',_r)}catch(e){}
 let S=JSON.parse(localStorage.getItem('museteam')||'null')||{};
 S.accounts??=[{id:1,name:'Winova (utama)',role:'Koordinator',pin:true,sleep:false,status:'Aktif',plan:'',used:0},
@@ -242,7 +276,7 @@ S.workflows??=[];S.workflowJobs??=[];S.wfQuota??={limit:20,baseTs:0};S.wfSel??=0
 if(!S.skillCatalogV||S.skillCatalogV<5){for(const c of SKILL_CATALOG)
   if(!S.skills.some(k=>k.name==c.name))S.skills.push({...c,src:'Katalog orisinal Nova–Winova',on:[]});
  S.skillCatalogV=5;window.__catalogMigrated=true}
-/* v0.7.0: katalog 2027-01-01 + penanda versi skill per agen.
+/* v0.7.1: katalog 2027-01-01 + penanda versi skill per agen.
    k.ver = versi katalog terbaru; k.onVer[accId] = versi yang terpasang
    di agen itu. Agen yang punya versi lama = update belum terpasang. */
 if(!S.skillCatalogV||S.skillCatalogV<6){
@@ -608,8 +642,8 @@ mcpPairName:'Nama profil pasangan (mis. editor-karakter)',mcpPairCodePh:'Kode pa
 mcpPairBad:'Kode salah/kedaluwarsa. Buat kode baru.',mcpPairOk:'Pairing berhasil. Kode lama hangus.',mcpCheckpoint:'Buat checkpoint',mcpUndo:'↩ Undo checkpoint terakhir',mcpUndoQ:'Pulihkan tugas/workflow/room/proyek dari checkpoint terakhir?',
 mcpUndoNone:'Belum ada checkpoint.',mcpUndoDone:'Checkpoint dipulihkan.',mcpLog:'Log pairing/izin/undo',mcpNeedInspect:'MCP lokal aktif tanpa izin inspect — ambil papan ditolak.',mcpNeedControl:'MCP lokal aktif tanpa izin control — kirim papan ditolak. Nyalakan izin control dulu bila memang dikehendaki.',
 mcpCkptAuto:'otomatis sebelum papan ditimpa dari server',mcpCkptManual:'manual'});
-Object.assign(L.id,{protoVer:'Muse Team v0.7.0',
-hsub:'Tim produksi Muse · multi-akun tanpa batas · semua fitur terbuka · data lokal · v0.7.0',
+Object.assign(L.id,{protoVer:'Muse Team v0.6.9',
+hsub:'Tim produksi Muse · multi-akun tanpa batas · semua fitur terbuka · data lokal · v0.6.9',
 monSub:'Status nyata dari probe native (login, kuota, avatar) + laporan token semua akun: sisa mingguan gratis, sisa redeem/tambahan, dan tanggal reset bila terbaca. Tanpa bridge native / belum terbaca dinyatakan jujur; % manual hanya cadangan.',
 bcSub:'Satu pesan ke akun terpilih. Dengan bridge native: kirim terverifikasi lewat antrean, selalu dialog konfirmasi Nova dulu. Tanpa native: salin-tempel manual (dinyatakan jujur).',
 chatSub:'Satu window chat bersama: Nova dan semua akun dalam satu timeline. Kirim sekali diterima semua tercentang (@semua bawaan) lewat antrean native aman satu-satu setelah konfirmasi Nova; balasan akun masuk timeline dan di-relay ke akun lain dengan batas ronde; commander mengoordinasikan.',
@@ -668,8 +702,8 @@ mcpPairName:'Pairing profile name (e.g. character-editor)',mcpPairCodePh:'Pairin
 mcpPairBad:'Wrong/expired code. Create a new code.',mcpPairOk:'Pairing succeeded. The old code is void.',mcpCheckpoint:'Create checkpoint',mcpUndo:'↩ Undo last checkpoint',mcpUndoQ:'Restore tasks/workflows/rooms/projects from the last checkpoint?',
 mcpUndoNone:'No checkpoint yet.',mcpUndoDone:'Checkpoint restored.',mcpLog:'Pairing/permission/undo log',mcpNeedInspect:'Local MCP is enabled without inspect permission — board fetch refused.',mcpNeedControl:'Local MCP is enabled without control permission — board push refused. Enable control first if intended.',
 mcpCkptAuto:'automatic before board overwritten from server',mcpCkptManual:'manual'});
-Object.assign(L.en,{protoVer:'Muse Team v0.7.0',
-hsub:'Muse production team · unlimited accounts · all features open · local data · v0.7.0',
+Object.assign(L.en,{protoVer:'Muse Team v0.6.9',
+hsub:'Muse production team · unlimited accounts · all features open · local data · v0.6.9',
 monSub:'Real status from the native probe (sign-in, quota, avatar) + token report for all accounts: free weekly left, redeem/extra left, and reset date when readable. Without the native bridge / not yet read is stated honestly; manual % is only a fallback.',
 bcSub:'One message to selected accounts. With the native bridge: verified send via the queue, always after Nova\u2019s confirmation dialog. Without native: manual copy-paste (stated honestly).',
 chatSub:'One shared chat window: Nova and every account on one timeline. Send once and everyone checked receives it (@all by default) via the safe one-at-a-time native queue after Nova\u2019s confirmation; account replies join the timeline and relay to the others within the round cap; the commander coordinates.',
@@ -752,7 +786,7 @@ const accCard=a=>{const p=probeOf(a);const used=(p&&p.used!=null)?p.used:(a.used
  <button class="mini" onclick="openAccPanel(${a.id})">${t('openPanel')}</button>${radarOf(a)=='done'?`<button class="mini" onclick="markRadarSeen(${a.id})">✓ ${t('markSeen')}</button>`:''}
  <button class="mini" onclick="go('accounts')">${t('manage')}</button></div>`};
 /* ---------- v0.2.0 native bridge (AndroidTeam / teamNative) ---------- */
-const APP_VER='0.7.0';
+const APP_VER='0.7.1';
 const NAT=()=>window.AndroidTeam||window.teamNative||null;
 let NS={probes:{},downloads:[],decisions:[],queue:[],vpn:{},ip:{},tokenProbe:{},updateDownload:{}};
 function refreshNative(){const n=NAT();if(!n||!n.getNativeState)return false;
@@ -937,7 +971,7 @@ const deliveryHtml=c=>{if(!c.targets||!c.targets.length)return c.local?` <span c
    Tanpa native: fallback salin-tempel dinyatakan jujur. */
 window.confirmEnqueue=(items,kind)=>{items=items.filter(x=>x.text&&x.text.trim());
  if(!items.length)return false;const n=NAT();
- if(!n){try{const p=navigator.clipboard&&navigator.clipboard.writeText(items.map(x=>x.text).join('\n---\n'));if(p&&p.catch)p.catch(()=>{})}catch(e){}
+ if(!n){copyText(items.map(x=>x.text).join('\n---\n'),true)
   alert(t('fallbackCopy'));return false}
  const preview=items.map(x=>accName(x.acc)+':\n'+x.text.slice(0,400)).join('\n---\n');
  if(!confirm(t('confirmSendQ')+'\n\n'+preview))return false;
@@ -1144,9 +1178,11 @@ window.clearQuote=()=>{window._quote=null;views[cur]()};
 const quoteHtml=c=>c&&c.quote?`<div class="quoteBox"><b>${t('quoteFrom')} ${esc(c.quote.from)}:</b> ${esc(c.quote.text)}</div>`:'';
 /* Changelog + tour per topik (dwibahasa, orisinal). */
 const CHANGELOG=[
- {v:'0.7.0',id:['Prinsip Muse Deck 0.5.5: keep-alive opt-in tanpa auto-approve, status menunggu dibuktikan ulang, unduhan fail-closed, probe murah-dulu, tour di samping target, rollback impor','Katalog +24 skill/repo baru Winova (metadata saja) versi 2027-01-01','Penanda versi skill per agen: ⬆️ update belum terpasang terlihat per skill dan per agen, filter + pilih sekaligus','Favorit/kategori akun + bulk setup profil aman (Aurelia) ikut versi ini','Auto-approve tetap ditolak; semua atas klik Nova'],
+ {v:'0.7.1',id:['Copy-paste dua arah semua platform: seleksi teks percakapan agen lalu salin, tempel ke kotak pesan','Android tekan-lama teks tidak lagi tertimpa menu unduhan; unduhan media tetap ada','Windows/macOS menu klik-kanan Cut/Copy/Paste/Select All; iOS seleksi teks native diperkuat'],
+  en:['Two-way copy-paste on every platform: select agent chat text and copy it, paste into the message box','Android long-press on text is no longer overridden by the download menu; media downloads remain','Windows/macOS right-click Cut/Copy/Paste/Select All; iOS native text selection reinforced']},
+ {v:'0.7.1',id:['Prinsip Muse Deck 0.5.5: keep-alive opt-in tanpa auto-approve, status menunggu dibuktikan ulang, unduhan fail-closed, probe murah-dulu, tour di samping target, rollback impor','Katalog +24 skill/repo baru Winova (metadata saja) versi 2027-01-01','Penanda versi skill per agen: ⬆️ update belum terpasang terlihat per skill dan per agen, filter + pilih sekaligus','Favorit/kategori akun + bulk setup profil aman (Aurelia) ikut versi ini','Auto-approve tetap ditolak; semua atas klik Nova'],
   en:['Muse Deck 0.5.5 principles: opt-in keep-alive without auto-approve, waiting status re-proven, fail-closed downloads, cheap-first probe, side tour card, import rollback','Catalog +24 new Winova skills/repos (metadata only) version 2027-01-01','Per-agent skill version markers: ⬆️ update not installed shown per skill and per agent, with filter + bulk pick','Account favourites/categories + safe bulk profile setup (Aurelia) included','Auto-approve still refused; everything on Nova’s click']},
- {v:'0.7.0',id:['Tahap 0 kejujuran status: VPN/proxy hanya ON bila IP terbukti berubah, selain itu pending/blocked fail-closed','Generation counter anti-balapan rute, parser .conf whitelist (tolak PostUp/Table/dll), redaksi secret diperkuat + teruji','Auto-approve tetap ditolak; semua atas klik Nova'],
+ {v:'0.6.9',id:['Tahap 0 kejujuran status: VPN/proxy hanya ON bila IP terbukti berubah, selain itu pending/blocked fail-closed','Generation counter anti-balapan rute, parser .conf whitelist (tolak PostUp/Table/dll), redaksi secret diperkuat + teruji','Auto-approve tetap ditolak; semua atas klik Nova'],
   en:['Stage 0 honest status: VPN/proxy is ON only when the IP is proven changed, otherwise pending/blocked fail-closed','Route generation counter, .conf whitelist parser (rejects PostUp/Table etc), stronger tested secret redaction','Auto-approve still refused; everything on Nova’s click']},
  {v:'0.6.8',id:['Radar status agen + chip/lonceng Perlu keputusan','Account Hub: pin di atas, filter, urutan, folder beragregat radar, bulk sleep/wake yang terlihat','Notifikasi room mute/nada/unread, tombol skenario, balas-mengutip','Papan changelog + tour per topik, diagnostik teredaksi, cek update GitHub berchecksum','Auto-approve tetap ditolak; semua atas klik Nova'],
   en:['Agent status radar + Needs-decision chip/bell','Account Hub: pinned first, filter, sort, folders with radar aggregates, bulk sleep/wake visible','Room notifications mute/tone/unread, scenario buttons, quote replies','Changelog board + per-topic tour, redacted diagnostics, checksum GitHub update check','Auto-approve still refused; everything on Nova’s click']},
@@ -1275,7 +1311,7 @@ const diagnosticsHtml=()=>`<div class="card"><b>🩺 ${t('diagTitle')}</b>
  <button class="mini" onclick="S.clientLog=[];window._diag='';save();views[cur]()">${t('diagClear')}</button>
  ${window._diag?`<textarea readonly rows="14" style="width:100%">${esc(window._diag)}</textarea>`:''}</div>`;
 window.copyDiagnostics=async()=>{window._diag=buildDiagnostics();
- try{await navigator.clipboard.writeText(window._diag);alert(t('diagCopied'))}
+ try{await copyText(window._diag,true);alert(t('diagCopied'))}
  catch(e){alert(window._diag.slice(0,1000))}views[cur]()};
 window.downloadDiagnostics=()=>{window._diag=buildDiagnostics();
  saveExportFile(window._diag,'muse-team-diagnostics-v'+APP_VER+'.txt','text/plain');views[cur]()};
@@ -1429,7 +1465,7 @@ chat(){const room=activeRoom();const mem=roomMembers(room);
    const ava=own?`<span class="ava avaInit">N</span>`:avatarHtml(acc||{name:c.from},acc?probeOf(acc):null);
    return ED=='chat-'+i?`<div class="bubrow ${own?'own':''}">${ava}<div class="bub"><select id="e1"><option ${own?'selected':''}>Nova</option>${S.accounts.map(a=>`<option ${a.name==c.from?'selected':''}>${esc(a.name)}</option>`).join('')}</select>
    <input id="e2" value="${esc(c.text)}" size="42">${saveCancel(`saveChat(${i})`)}</div></div>`
-   :`<div class="bubrow ${own?'own':''}">${ava}<div class="bub"><div class="bubmeta"><b>${esc(c.from)}${acc&&acc.id==cmd?' 👑':''}</b>${c.ts?' · '+fmtTs(c.ts):''}${c.roomId&&!room?' · 🏠 '+esc((S.rooms.find(r=>r.id==c.roomId)||{}).name||''):''}</div>${quoteHtml(c)}${esc(c.text)}${deliveryHtml(c)}<div><button class="mini" onclick="quoteChat(${i})">↩ ${t('quoteReply')}</button>${edDel('chat-'+i,`delItem('chat',${i})`)}</div></div></div>`}).join('')
+   :`<div class="bubrow ${own?'own':''}">${ava}<div class="bub"><div class="bubmeta"><b>${esc(c.from)}${acc&&acc.id==cmd?' 👑':''}</b>${c.ts?' · '+fmtTs(c.ts):''}${c.roomId&&!room?' · 🏠 '+esc((S.rooms.find(r=>r.id==c.roomId)||{}).name||''):''}</div>${quoteHtml(c)}${esc(c.text)}${deliveryHtml(c)}<div><button class="mini" onclick="copyChat(${i})">📋 ${t('copy')}</button><button class="mini" onclick="quoteChat(${i})">↩ ${t('quoteReply')}</button>${edDel('chat-'+i,`delItem('chat',${i})`)}</div></div></div>`}).join('')
   :`<div class="chatempty">💬<br>${t('chatEmpty')}</div>`;
  M.innerHTML=head('chat',t('chatSub'))
  +`<div class="card chatwin"><div class="chathead"><b>💬 ${t('chatWindow')}</b>
@@ -1450,6 +1486,7 @@ chat(){const room=activeRoom();const mem=roomMembers(room);
  ${scenarioHtml('#ct')}<br>${window._quote?`<div class="quoteBox"><b>${t('quoteFrom')} ${esc(window._quote.from)}:</b> ${esc(window._quote.text)} <button class="mini" onclick="clearQuote()">${t('quoteCancel')}</button></div>`:''}
  <textarea id="ct" rows="3" placeholder="${t('msgPh')}" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key=='Enter')sendChat()"></textarea>
  <button class="act" onclick="sendChat()">${t('sendAll')}</button>
+ <button class="mini" onclick="pasteInto('ct')">📋 ${S.lang=='en'?'Paste':'Tempel'}</button>
  <button class="mini" onclick="askTokensAll()">${t('tokAskAll')}</button>
  <div class="sub">${t('chatHint')}</div></div></div>`
  +queueHtml('relay');
@@ -1512,7 +1549,7 @@ mcp(){M.innerHTML=head('mcp',t('mcpSub'))+mcpLocalHtml()
  ${saveCancel(`saveTask(${i})`)}</div>`
  :`<div class="card"><b>#${x.id} ${esc(x.title)}</b><br><span class="sub">${esc(accName(x.acc))} · ${stMap(x.status)}${x.chain?' · ⛓ '+esc(x.chain):''}</span><br>
  ${['Antre','Berjalan','Menunggu persetujuan Nova','Selesai'].map(s=>`<button class="mini" onclick="setTask(${x.id},'${s}')">${stMap(s)}</button>`).join('')}
- <button class="mini" onclick="navigator.clipboard.writeText('Tugas #${x.id}: '+S.tasks[${i}].title);alert(t('copied'))">${t('copyInstr')}</button>
+ <button class="mini" onclick="copyText('Tugas #${x.id}: '+S.tasks[${i}].title)">${t('copyInstr')}</button>
  ${edDel('task-'+i,`delItem('tasks',${i})`)}</div>`).join('')},
 pairing(){M.innerHTML=head('pairing',t('pairSub'))
  +`<div class="card"><b>${t('pairServer')}</b><br>
@@ -1534,7 +1571,7 @@ presets(){M.innerHTML=head('presets',t('presetSub'))
  +S.presets.map((p,i)=>ED=='preset-'+i?`<div class="card"><input id="e1" value="${esc(p.name)}"><br>
  <textarea id="e2" rows="4" cols="60">${esc(p.text)}</textarea><br>${saveCancel(`savePreset(${i})`)}</div>`
  :`<div class="card"><b>${esc(p.name)}</b><pre>${esc(p.text)}</pre>
- <button class="mini" onclick="navigator.clipboard.writeText(S.presets[${i}].text);alert(t('copied'))">${t('useCopy')}</button>
+ <button class="mini" onclick="copyText(S.presets[${i}].text)">${t('useCopy')}</button>
  ${edDel('preset-'+i,`delItem('presets',${i})`)}</div>`).join('')},
 workspace(){M.innerHTML=head('workspace',t('wsSub'))
  +`<div class="card"><input id="nn" placeholder="${t('noteName')}"><button class="act" onclick="addNote()">${t('create')}</button></div>`
@@ -1555,7 +1592,7 @@ broadcast(){M.innerHTML=head('broadcast',t('bcSub'))
  ${S.accounts.map(a=>`<label><input type="checkbox" class="baccEdit" value="${a.id}" ${b.to.includes(a.id)?'checked':''}> ${esc(a.name)}</label>`).join(' ')}<br>
  ${saveCancel(`saveBc(${i})`)}</div>`
  :`<div class="card">${esc(b.text)}<br><span class="sub">${t('forWord')}: ${b.to.map(accName).join(', ')}</span><br>
- <button class="mini" onclick="navigator.clipboard.writeText(S.broadcasts[${i}].text);alert(t('copied'))">${t('copy')}</button>
+ <button class="mini" onclick="copyText(S.broadcasts[${i}].text)">${t('copy')}</button>
  <button class="mini" onclick="confirmEnqueue(S.broadcasts[${i}].to.map(acc=>({acc,text:S.broadcasts[${i}].text})),'broadcast')">${t('sendVerified')}</button>
  ${edDel('bc-'+i,`delItem('broadcasts',${i})`)}</div>`).join('')},
 workflow(){const w=S.workflows.find(x=>x.id==S.wfSel)||S.workflows[0];
@@ -1605,7 +1642,7 @@ chains(){M.innerHTML=head('chains',t('chainSub'))
  :`<div class="qrow">${j+1}. <b>${esc(accName(s.acc))}</b> — ${esc(s.text)} <span class="badge ${s.done?'':'wait'}">${s.done?t('done'):t('waiting')}</span><br>
  <button class="mini" onclick="sendStep(${i},${j})">${t('sendStep')}</button>
  <button class="mini" onclick="S.chains[${i}].steps[${j}].done=!S.chains[${i}].steps[${j}].done;save();views[cur]()">${t('mark')}</button>
- <button class="mini" onclick="navigator.clipboard.writeText(S.chains[${i}].steps[${j}].text);alert(t('copied'))">${t('copy')}</button>
+ <button class="mini" onclick="copyText(S.chains[${i}].steps[${j}].text)">${t('copy')}</button>
  <button class="mini" onclick="edStep='${i}-${j}';edChain=-1;views[cur]()">${t('edit')}</button>
  <button class="mini" onclick="delStep(${i},${j})">${t('del')}</button><br>
  <textarea rows="2" cols="56" placeholder="${t('replyPh')}" onchange="S.chains[${i}].steps[${j}].reply=this.value;save()">${esc(s.reply||'')}</textarea>
@@ -1742,7 +1779,7 @@ stock(){M.innerHTML=head('stock',t('stockSub'))
  ${saveCancel(`saveStock(${i})`)}</div>`
  :`<div class="card"><b>${esc(s.title)}</b> <span class="badge">${stMap(s.status)}</span><p>${esc(s.body)}</p>
  ${['Draft','Siap','Terpakai'].map(x=>`<button class="mini" onclick="S.stock[${i}].status='${x}';save();views[cur]()">${stMap(x)}</button>`).join('')}
- <button class="mini" onclick="navigator.clipboard.writeText(S.stock[${i}].body);alert(t('copied'))">${t('copy')}</button>
+ <button class="mini" onclick="copyText(S.stock[${i}].body)">${t('copy')}</button>
  ${edDel('stock-'+i,`delItem('stock',${i})`)}</div>`).join('')},
 approval(){M.innerHTML=head('approval',t('apprSub'))
  +`<div class="card"><b>${t('broadcast')}</b> — ${t('apprBc')}</div>
@@ -1965,7 +2002,7 @@ window.sendChat=()=>{const x=$('#ct').value.trim();if(!x)return;
 window.relayReply=()=>sendChat();
 window.bcast=()=>{const x=$('#bt').value.trim();if(!x)return;
  const to=[...document.querySelectorAll('.bacc:checked')].map(y=>+y.value);
- S.broadcasts.unshift({text:x,to});navigator.clipboard.writeText(x);save();views[cur]()};
+ S.broadcasts.unshift({text:x,to});copyText(x,true);save();views[cur]()};
 window.addPreset=()=>{if(!$('#pn').value.trim())return;S.presets.push({name:$('#pn').value,text:$('#pt').value});save();views[cur]()};
 window.addSched=()=>{if(!$('#jt').value.trim())return;
  const item={id:Date.now(),title:$('#jt').value,when:$('#jw').value,acc:+$('#ja').value,native:false};

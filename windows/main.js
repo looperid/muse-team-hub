@@ -25,7 +25,7 @@
 // tab bar di atas, view aktif di bawahnya), bukan BrowserWindow terpisah.
 // Session partition persist:akun-<id> tidak berubah, sesi login tetap.
 // Popup login OAuth tetap window terpisah (kebutuhan alur OAuth).
-const {app,BrowserWindow,WebContentsView,Menu,session,shell,dialog,ipcMain,Notification}=require('electron');
+const {app,BrowserWindow,WebContentsView,Menu,session,shell,dialog,ipcMain,Notification,clipboard}=require('electron');
 const path=require('path'),fs=require('fs'),https=require('https'),crypto=require('crypto');
 const accountTabs=new Map(); // id -> {view|null,title,lastUsed,url,recovery}
 const LIVE_BUDGET=4; // maks view renderer hidup; jumlah TAB tidak dibatasi
@@ -94,6 +94,36 @@ function enforceLiveBudget(keepId){
    .sort((a,b)=>a[1].lastUsed-b[1].lastUsed)[0];
   if(!cand||!hibernateTab(cand[0]))break;
   live=[...accountTabs].filter(([,e])=>e.view&&!isGone(e.view));}}
+/* v0.7.1 menu klik-kanan copy-paste: Electron tidak menyediakan menu
+   konteks bawaan, jadi seleksi teks chat agen sebelumnya tidak punya
+   jalur Copy/Paste selain shortcut keyboard. Menu mengikuti konteks:
+   teks terseleksi, kolom edit, tautan, dan media. */
+function attachContextMenu(target){
+ const wc=wcOf(target);if(!wc||wc.__mtContextMenu)return;wc.__mtContextMenu=true;
+ wc.on('context-menu',(_ev,params)=>{
+  const f=params.editFlags||{};const items=[];
+  if(params.isEditable){
+   items.push({label:'Potong / Cut',accelerator:'CmdOrCtrl+X',enabled:!!f.canCut,click:()=>wc.cut()});
+   items.push({label:'Salin / Copy',accelerator:'CmdOrCtrl+C',enabled:!!f.canCopy,click:()=>wc.copy()});
+   items.push({label:'Tempel / Paste',accelerator:'CmdOrCtrl+V',enabled:!!f.canPaste,click:()=>wc.paste()});
+   if(process.platform==='darwin')items.push({label:'Tempel & Samakan Gaya / Paste and Match Style',enabled:!!f.canPaste,click:()=>wc.pasteAndMatchStyle()});
+   items.push({type:'separator'});
+   items.push({label:'Pilih Semua / Select All',accelerator:'CmdOrCtrl+A',enabled:!!f.canSelectAll,click:()=>wc.selectAll()});
+  }else if(params.selectionText){
+   items.push({label:'Salin / Copy',accelerator:'CmdOrCtrl+C',enabled:!!f.canCopy,click:()=>wc.copy()});
+   items.push({label:'Pilih Semua / Select All',accelerator:'CmdOrCtrl+A',enabled:!!f.canSelectAll,click:()=>wc.selectAll()});
+  }
+  if(params.linkURL){
+   if(items.length)items.push({type:'separator'});
+   items.push({label:'Salin Alamat Tautan / Copy Link Address',click:()=>clipboard.writeText(params.linkURL)});
+  }
+  if(params.srcURL&&(params.mediaType==='image'||params.mediaType==='video'||params.mediaType==='audio')){
+   if(items.length)items.push({type:'separator'});
+   items.push({label:'Salin Alamat Media / Copy Media Address',click:()=>clipboard.writeText(params.srcURL)});
+   items.push({label:'Simpan Media / Save Media',click:()=>wc.downloadURL(params.srcURL)});
+  }
+  if(items.length)Menu.buildFromTemplate(items).popup();
+ });}
 // Buat view renderer tab bila belum hidup (lazy). Tab yang sudah hidup
 // hanya dinavigasi bila URL spesifik diminta (akar muse.ai tidak
 // menavigasi tab yang sedang membuka chat tertentu).
@@ -118,9 +148,9 @@ function ensureView(id,url){const e=accountTabs.get(id);if(!e)return null;
   e.title=prettyTabTitle(id,title);renderTabs();});
  view.webContents.on('did-finish-load',()=>{try{const u=view.webContents.getURL();
    if(u&&OK_ORIGIN.test(u))e.url=u;}catch(_){}
-  view.webContents.executeJavaScript(`(()=>{if(document.getElementById('mt-bar'))return;const b=document.createElement('div');b.id='mt-bar';b.style.cssText='position:fixed;top:6px;right:6px;z-index:99999;display:flex;gap:6px';b.innerHTML='<button title="Beranda Muse Team" style="width:34px;height:34px;border-radius:50%;border:1px solid #ccc;background:#fff;cursor:pointer">⌂</button><button title="Refresh" style="width:34px;height:34px;border-radius:50%;border:1px solid #ccc;background:#fff;cursor:pointer">⟳</button>';b.children[0].onclick=()=>window.open('https://muse.ai/#mt-beranda','mt-beranda');b.children[1].onclick=()=>location.reload();document.body.appendChild(b)})()`).catch(()=>{});setTimeout(()=>probe(id,view),1500);});
+  view.webContents.executeJavaScript(`(()=>{if(document.getElementById('mt-bar'))return;const b=document.createElement('div');b.id='mt-bar';b.style.cssText='position:fixed;top:6px;right:6px;z-index:99999;display:flex;gap:6px';b.innerHTML='<button title="Beranda Muse Team" style="width:34px;height:34px;border-radius:50%;border:1px solid #ccc;background:#fff;cursor:pointer">⌂</button><button title="Refresh" style="width:34px;height:34px;border-radius:50%;border:1px solid #ccc;background:#fff;cursor:pointer">⟳</button>';b.children[0].onclick=()=>window.open('https://muse.ai/#mt-beranda','mt-beranda');b.children[1].onclick=()=>location.reload();document.body.appendChild(b);if(!document.getElementById('mt-selection')){const st=document.createElement('style');st.id='mt-selection';st.textContent='body,main,article,p,li,pre,code,blockquote,td,th,[class*=\"message\"],[class*=\"markdown\"],[contenteditable]{-webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default!important}button,[role=\"button\"],nav,header,footer{-webkit-user-select:none;user-select:none}';(document.head||document.documentElement).appendChild(st)}})()`).catch(()=>{});setTimeout(()=>probe(id,view),1500);});
  e.recovery=attachRendererRecovery(view,id,dest);
- attachOpen(view,id);
+ attachContextMenu(view);attachOpen(view,id);
  view.webContents.loadURL(dest).catch(err=>e.recovery.fail(err,dest));
  enforceLiveBudget(id);renderTabs();
  return view;}
@@ -222,8 +252,13 @@ function httpsUrl(url){try{const u=new URL(url);u.protocol='https:';return u.hre
 function isMuseHost(url){const h=navHost(url);return h==='muse.ai'||h.endsWith('.muse.ai');}
 function configureSession(ses,accountId){
  ses.setUserAgent(chromeUA());
+ const clipPerms=['notifications','media','geolocation','clipboard-sanitized-write','clipboard-read'];
  ses.setPermissionRequestHandler((wc,permission,cb)=>{const url=wc.getURL();
-  cb(OK_ORIGIN.test(url)&&['notifications','media','geolocation','clipboard-sanitized-write'].includes(permission));});
+  cb(OK_ORIGIN.test(url)&&clipPerms.includes(permission));});
+ /* v0.7.1 copy-paste dua arah: Clipboard API muse.ai butuh izin
+    baca+tulis; hanya origin tepercaya, situs lain tetap ditolak. */
+ if(ses.setPermissionCheckHandler)ses.setPermissionCheckHandler((wc,permission,origin)=>
+  OK_ORIGIN.test(origin||'')&&clipPerms.includes(permission));
  if(ses.__hooked)return; ses.__hooked=true;
  ses.on('will-download',(ev,item)=>{
   // v0.6.0: nama aman + ekstensi dari MIME; sesudah selesai berkas
@@ -673,7 +708,7 @@ function openAccount(accountId,url,opts={}){
 function openPopup(id,url){const ses=session.fromPartition('persist:'+id);configureSession(ses,id);
  const p=new BrowserWindow({width:900,height:760,title:'Masuk / Sign in — '+id,
   webPreferences:{session:ses,contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:true}});
- const recovery=attachRendererRecovery(p,id,url);attachOpen(p,id);
+ const recovery=attachRendererRecovery(p,id,url);attachContextMenu(p);attachOpen(p,id);
  p.on('closed',()=>{if(!accountTabs.has(id)||!mainWin||mainWin.isDestroyed())return;
   activateTab(id);mainWin.show();mainWin.focus();
   const e=accountTabs.get(id);
@@ -914,6 +949,8 @@ function downloadUpdate(url,name,sha256){
  });}
 
 function ipc(){const h=(ch,fn)=>ipcMain.on('team:'+ch,(e,...a)=>{e.returnValue=fn(...a);});
+ h('copyText',t=>{try{clipboard.writeText(String(t??''));return true}catch(e){return false}});
+ h('pasteText',()=>{try{return clipboard.readText()}catch(e){return ''}});
  h('state',()=>JSON.stringify(ST));
  h('tabsState',()=>JSON.stringify(tabsList()));
  h('tabSelect',id=>{activateTab(String(id||'home'));return 'ok';});
@@ -1002,7 +1039,7 @@ function menu(){const mac=process.platform==='darwin';
    click:()=>{if(activeTabId!=='home')closeTab(activeTabId);}},
   ...(mac?[]:[{type:'separator'},closeWin])]},
  {label:'Help',submenu:[{label:'GitHub',click:()=>shell.openExternal('https://github.com/looperid/muse-team-hub')},
- {label:'Tentang / About v0.6.8',enabled:false}]}]));}
+ {label:'Tentang / About v0.7.1',enabled:false}]}]));}
 // Jendela utama: tab bar (44px) di atas, view aktif di bawahnya.
 // webContents bawaan jendela tidak dipakai (tertutup view).
 function createMain(){
@@ -1014,8 +1051,8 @@ function createMain(){
  mainWin.contentView.addChildView(homeView);
  mainWin.contentView.addChildView(tabBarView); // tab bar paling atas
  activeTabId='home';
- attachRendererRecovery(homeView,'main-ui','');attachOpen(homeView);
- attachRendererRecovery(tabBarView,'tab-bar','');
+ attachRendererRecovery(homeView,'main-ui','');attachContextMenu(homeView);attachOpen(homeView);
+ attachRendererRecovery(tabBarView,'tab-bar','');attachContextMenu(tabBarView);
  tabBarView.webContents.on('did-finish-load',()=>renderTabs());
  homeView.webContents.loadFile(path.join(__dirname,'web','index.html'))
   .catch(()=>setTimeout(()=>recoverInternal('main-ui'),2000));
