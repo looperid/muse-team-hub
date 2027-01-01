@@ -47,7 +47,7 @@ function sync(){var s=window.getSelection();var a=!!(s&&!s.isCollapsed&&String(s
 document.addEventListener('selectionchange',sync);
 try{new MutationObserver(function(){if(document.documentElement.classList.contains('mt-selecting'))hide();}).observe(document.documentElement,{childList:true,subtree:true});}catch(e){}
 })()
-    """
+"""
     cfg.userContentController.addUserScript(WKUserScript(
         source: js, injectionTime: .atDocumentEnd, forMainFrameOnly: false))
 }
